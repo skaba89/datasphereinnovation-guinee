@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {validateMediaAssignments,mediaSlots} from './public-media-slots.mjs';
+const item={id:'hero-photo',kind:'hero',status:'DRAFT',rights_review:'PENDING',publication_authorized:false,sha256:'a'.repeat(64)};
+const entry={slot:'home-hero',mediaId:item.id};
+assert.deepEqual(validateMediaAssignments([entry],[item])[0].pages,['index.html','en.html']);
+assert.equal(validateMediaAssignments([entry],[item])[0].publication_authorized,false);
+assert.equal(mediaSlots['home-hero'].current,'digital-mockup.svg');
+assert.deepEqual(validateMediaAssignments([],[]),[]);
+for(const bad of [{...entry,slot:'../index.html'},{...entry,mediaId:'missing'},{...entry,publication_authorized:true}])assert.throws(()=>validateMediaAssignments([bad],[item]));
+assert.throws(()=>validateMediaAssignments([entry,entry],[item]));
+assert.throws(()=>validateMediaAssignments([entry],[{...item,kind:'logo'}]));
+assert.throws(()=>validateMediaAssignments([entry],[{...item,publication_authorized:true}]));
+console.log('Public media slot contract PASS');
