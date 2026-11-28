@@ -26,6 +26,18 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Capture actual public export
         run: python scripts/capture-public-preview.py public-preview-evidence
+      - name: Capture contrast-validated custom palette
+        run: |
+          printf '%s\n' '{"night":"#102C26","primary":"#245B43","accent":"#006E69","gold":"#C6A467","surface":"#F1F6F2"}' > "$RUNNER_TEMP/dsig-palette.json"
+          python scripts/capture-public-preview.py custom-preview-evidence --palette "$RUNNER_TEMP/dsig-palette.json"
+      - name: Upload custom visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsig-custom-palette-preview
+          path: custom-preview-evidence/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Upload visual evidence
         if: always()
         uses: actions/upload-artifact@v4
