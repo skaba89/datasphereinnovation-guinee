@@ -50,3 +50,20 @@ for(const [slot,config] of solutionEntries){
 assert.equal(validateMediaAssignments(solutionEntries.map(([slot])=>({slot,mediaId:solutionDraft.id})),[solutionDraft]).length,12);
 assert.throws(()=>validateMediaAssignments([{slot:'solution-unknown',mediaId:solutionDraft.id}],[solutionDraft]));
 console.log('Solution media slots PASS');
+
+import {createThemeDraft} from './public-theme-drafts.mjs';
+import {createDesignDraft,verifyDesignDraft} from './public-design-draft.mjs';
+const theme=createThemeDraft({night:'#102C26',primary:'#245B43',accent:'#006E69',gold:'#C6A467',surface:'#F1F6F2'});
+const mixed=[entry,{slot:'solution-mines',mediaId:solutionDraft.id}];
+const inventory=[item,solutionDraft];
+const design=createDesignDraft(theme,mixed,inventory);
+assert.equal(design.publication_authorized,false);
+assert.equal(design.id,createDesignDraft(theme,[...mixed].reverse(),inventory).id);
+assert.deepEqual(verifyDesignDraft(JSON.parse(JSON.stringify(design)),inventory),design);
+assert.notEqual(createDesignDraft(null,mixed,inventory).id,design.id);
+assert.throws(()=>verifyDesignDraft({...design,publication_authorized:true},inventory));
+assert.throws(()=>verifyDesignDraft(design,[{...item,sha256:'b'.repeat(64)},solutionDraft]));
+assert.throws(()=>verifyDesignDraft({...design,media:design.media.map(m=>({...m,source_sha256:'b'.repeat(64)}))},inventory));
+assert.throws(()=>createDesignDraft({...theme,id:'x'},mixed,inventory));
+assert.throws(()=>createDesignDraft(theme,[entry,entry],inventory));
+console.log('Unified design draft PASS');
