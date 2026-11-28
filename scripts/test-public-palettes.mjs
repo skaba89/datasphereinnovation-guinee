@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {palettes,defaultPalette,getPalette,paletteCss} from './public-palettes.mjs';
+import {palettes,defaultPalette,getPalette,paletteCss,applyPalette} from './public-palettes.mjs';
 assert.equal(defaultPalette,'corporate');
 assert.equal(getPalette().night,'#08182F');
 for(const id of Object.keys(palettes)){
@@ -11,3 +11,30 @@ for(const id of Object.keys(palettes)){
 }
 for(const id of ['__proto__','constructor','unknown','</style>',null,{}])assert.throws(()=>getPalette(id));
 console.log('Public palette registry PASS');
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {build} from './build-public-site.mjs';
+const sample='.x{color:#08182f;background:#F3F6FA;border:1px solid #1249a0;font-size:28px}';
+assert.equal(applyPalette(sample),sample);
+assert(applyPalette(sample,'ocean').includes('color:#092638'));
+assert(applyPalette(sample,'ocean').includes('font-size:28px'));
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-palette-'));
+try{
+ const invalid=path.join(tmp,'invalid');
+ assert.throws(()=>build(invalid,'contact@dsig-consulting.com',{palette:'invalid'}));
+ assert(!fs.existsSync(invalid));
+ for(const id of Object.keys(palettes)){
+  const out=path.join(tmp,id);
+  assert.equal(build(out,'contact@dsig-consulting.com',{palette:id}),120);
+  for(const name of fs.readdirSync(out).filter(n=>n.endsWith('.html'))){
+   const html=fs.readFileSync(path.join(out,name),'utf8');
+   const link=html.match(/<link rel="stylesheet" href="\/([^"\/]+)">/);
+   assert(link,name);
+   const css=fs.readFileSync(path.join(out,link[1]),'utf8');
+   if(id!==defaultPalette)assert(css.includes(paletteCss(id)),name+' missing palette');
+  }
+ }
+}finally{fs.rmSync(tmp,{recursive:true,force:true});}
+console.log('Public palette export PASS');

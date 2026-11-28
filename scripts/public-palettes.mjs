@@ -14,3 +14,11 @@ export function paletteCss(id=defaultPalette){
  const p=getPalette(id);
  return ':root{'+Object.entries(p).map(([key,value])=>'--dsig-theme-'+key+':'+value).join(';')+'}';
 }
+
+// Replace only complete semantic brand color tokens; preserve default output exactly.
+export function applyPalette(css,id=defaultPalette){
+ const selected=getPalette(id);
+ if(id===defaultPalette)return css;
+ const lookup=Object.fromEntries(Object.entries(getPalette()).map(([role,color])=>[color.toLowerCase(),selected[role]]));
+ return paletteCss(id)+'\n'+css.replace(/#[0-9a-f]{6}(?![0-9a-z_-])/gi,token=>lookup[token.toLowerCase()]??token);
+}

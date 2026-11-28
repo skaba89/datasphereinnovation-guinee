@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {posts} from './blog-content.mjs';
+import {defaultPalette,getPalette,applyPalette} from './public-palettes.mjs';
 import {sectors} from './sector-content.mjs';
 import {offers,offerUseCases} from './offer-content.mjs';
 import {publicSolutionFamilies} from './public-solution-families.mjs';
@@ -37,7 +38,7 @@ function metadata(html,title,description,fr,en,lang){
 }
 function put(out,name,content){fs.writeFileSync(path.join(out,name),content);}
 // Bundle in original cascade order, at the same directory depth as the source CSS.
-function optimizePublicPages(out){
+function optimizePublicPages(out,palette){
  for(const name of fs.readdirSync(out).filter(n=>n.endsWith('.html'))){
   const file=path.join(out,name);let html=fs.readFileSync(file,'utf8');
   // Harmonize generated editorial pages only; never alter the REC templates or legal notices.
@@ -65,6 +66,7 @@ function optimizePublicPages(out){
   if(['index.html','en.html'].includes(name))css+='\n.corporate-premium .corporate-institution,.corporate-premium .corporate-leadership{min-width:0;grid-column:1/-1;padding:clamp(20px,4vw,36px);border:1px solid #dce5ef;border-radius:16px;background:#f3f6fa;color:#08182f}.corporate-premium .corporate-institution h3,.corporate-premium .corporate-leadership h3{color:#08182f;line-height:1.3}.corporate-premium .corporate-institution .tag,.corporate-premium .corporate-leadership .tag{color:#006e69}.corporate-premium .corporate-institution-grid,.corporate-premium .corporate-leadership-grid{display:grid;gap:16px;margin:20px 0}.corporate-premium .corporate-institution-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.corporate-premium .corporate-leadership-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.corporate-premium .corporate-institution-grid article,.corporate-premium .corporate-leadership-grid article{min-width:0;padding:20px;background:#fff;border:1px solid #dce5ef;border-radius:12px;overflow-wrap:anywhere}.corporate-premium .corporate-institution-grid article{border-top:3px solid #008f8a}.corporate-premium .corporate-institution-grid h4,.corporate-premium .corporate-leadership-grid h4{color:#08182f;font-size:19px;line-height:1.35}.corporate-premium .corporate-institution-grid p,.corporate-premium .corporate-leadership-grid p{color:#42566e;line-height:1.65}.corporate-premium .corporate-leadership-grid article{display:flex;align-items:center;gap:16px}.corporate-premium .leadership-monogram{display:grid;place-items:center;flex-shrink:0;width:60px;height:60px;background:#08182f;color:#fff;border:2px solid #c6a467;border-radius:12px;font-weight:700}.corporate-premium .corporate-institution .btn:focus-visible{outline:2px solid #1249a0;outline-offset:3px}@media(max-width:760px){.corporate-premium .corporate-institution-grid,.corporate-premium .corporate-leadership-grid{grid-template-columns:1fr}.corporate-premium .corporate-institution-grid article,.corporate-premium .corporate-leadership-grid article{padding:16px}}';
   css+='\nbody h1,body .sector-intro h1,body.corporate-expertise .expertise-detail-hero h1{font-size:clamp(24px,2.2vw,28px);line-height:1.2;letter-spacing:-.025em}body.corporate-premium .hero h1{font-size:clamp(26px,2.8vw,36px);line-height:1.18;letter-spacing:-.025em}body h2,body .sector-insight h2,body .sector-directory h2,body.corporate-premium .section h2,body.corporate-premium .about h2{font-size:clamp(21px,1.9vw,26px);line-height:1.25;letter-spacing:-.02em}body h3,body.corporate-premium .corporate-pillar-grid h3,body.corporate-premium .corporate-institution>h3,body.corporate-premium .corporate-leadership>h3,body.corporate-premium .expertise-group>h3{font-size:clamp(18px,1.5vw,20px);line-height:1.35}body h4,body.corporate-premium .corporate-leadership-grid h4,body.corporate-premium .corporate-institution-grid h4,body.corporate-premium .expertise-grid h4{font-size:clamp(16px,1.3vw,17px);line-height:1.4}@media(max-width:480px){body h1,body .sector-intro h1,body.corporate-expertise .expertise-detail-hero h1{font-size:24px}body.corporate-premium .hero h1{font-size:26px}}';
   if(['index.html','en.html'].includes(name))css+='\n.corporate-premium .public-expertise-disclosure{margin:12px 0;border:1px solid #dce5ef;border-radius:12px;background:#fff}.corporate-premium .public-expertise-disclosure>summary{display:flex;align-items:center;gap:12px;min-height:56px;padding:14px 18px;cursor:pointer;list-style:none}.corporate-premium .public-expertise-disclosure>summary::-webkit-details-marker{display:none}.corporate-premium .public-expertise-disclosure>summary h3{font-size:clamp(18px,1.5vw,20px);line-height:1.35;color:#08182f;margin:0;flex:1}.public-expertise-count{font-size:13px;color:#42566e}.public-expertise-disclosure>summary:after{content:"+";font-size:22px;color:#006e69;flex-shrink:0}.public-expertise-disclosure[open]>summary:after{content:"−"}.public-expertise-disclosure>summary:focus-visible{outline:2px solid #1249a0;outline-offset:3px}.public-expertise-disclosure>.expertise-grid{padding:0 16px 16px}@media(max-width:580px){.public-expertise-disclosure>summary{flex-wrap:wrap;padding:12px}.public-expertise-count{font-size:12px}}';
+  css=applyPalette(css,palette);
   const hash=createHash('sha256').update(css).digest('hex').slice(0,16);
   const bundle='public-'+hash+'.css';
   put(out,bundle,css);
@@ -244,6 +246,8 @@ form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;
 export function build(out,contact,options={}){
  if(contact!==approvedContact)throw Error('Provide the approved DSIG contact mailbox.');
  const form=options.form===true,fields=options.fields??legalFields;
+ const palette=options.palette??defaultPalette;
+ getPalette(palette);
  // The public form can only be published once every legal field is officially validated (V161).
  if(form&&!legalReadiness(fields).complete)throw Error('Public contact form refused: legal information is incomplete ('+legalReadiness(fields).missing.length+' missing).');
  const logos=loadReferenceLogos(source);
@@ -425,7 +429,7 @@ export function build(out,contact,options={}){
  buildBlog(out,contact);
  buildSectors(out,contact);
  buildOffers(out,contact);
- optimizePublicPages(out);
+ optimizePublicPages(out,palette);
  put(out,'public-menu.js',`const menu=document.querySelector('#menu'),nav=document.querySelector('#links');function closeMenu(){nav.classList.remove('open');menu.setAttribute('aria-expanded','false')}menu.onclick=()=>menu.setAttribute('aria-expanded',String(nav.classList.toggle('open')));nav.addEventListener('click',e=>{if(e.target.closest('a'))closeMenu()});document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();menu.focus()}});document.querySelectorAll('.corporate-mega').forEach(d=>{d.addEventListener('click',e=>{if(e.target.closest('a'))d.open=false});document.addEventListener('click',e=>{if(!d.contains(e.target))d.open=false});d.addEventListener('keydown',e=>{if(e.key==='Escape'&&d.open){e.preventDefault();e.stopPropagation();d.open=false;d.querySelector('summary').focus()}})});`);
  if(form)put(out,'public-contact.js',publicContactScript);
  put(out,'robots.txt','User-agent: *\nAllow: /\nSitemap: '+origin+'/sitemap.xml\n');
