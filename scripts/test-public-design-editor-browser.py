@@ -61,11 +61,18 @@ class DesignEditorTests(unittest.TestCase):
                                 self.assertTrue(page.locator("#export").is_disabled())
                                 page.select_option("#preset","violet")
                                 self.assertTrue(page.locator("#export").is_enabled())
+                                page.locator("#type-heroDesktop").fill("90")
+                                self.assertTrue(page.locator("#export").is_disabled())
+                                page.locator("#typography-reset").click()
+                                self.assertEqual(page.locator("#type-heroDesktop").input_value(),"36")
+                                page.locator("#type-heroDesktop").fill("40")
+                                self.assertTrue(page.locator("#export").is_enabled())
                                 with page.expect_download() as event:
                                     page.locator("#export").click()
                                 target=root/("config-"+str(width)+".json")
                                 event.value.save_as(target)
                                 config=json.loads(target.read_text())
+                                self.assertEqual(config["typography"]["heroDesktop"],40)
                                 self.assertEqual(config["colors"],{"night":"#350950","primary":"#4A1590","accent":"#622A96","gold":"#C6A467","surface":"#F3EFFB"})
                                 self.assertEqual({a["slot"]:a["mediaId"] for a in config["assignments"]},{"home-hero":"hero-test","sector-mines":"sector-test","expertise-data-engineering":"photo-test","solution-mines":"illustration-test"})
                                 page.locator("#slot-home-hero").select_option("")
@@ -73,6 +80,7 @@ class DesignEditorTests(unittest.TestCase):
                                 page.locator("#config-import").set_input_files(str(target))
                                 page.wait_for_function("document.querySelector('#config-status').textContent.includes('Configuration rouverte')")
                                 self.assertEqual(page.locator("#slot-home-hero").input_value(),"hero-test")
+                                self.assertEqual(page.locator("#type-heroDesktop").input_value(),"40")
                                 bad={**config,"assignments":[{"slot":"home-hero","mediaId":"sector-test"}]}
                                 page.locator("#config-import").set_input_files({"name":"bad.json","mimeType":"application/json","buffer":json.dumps(bad).encode()})
                                 page.wait_for_function("document.querySelector('#config-status').textContent.includes('Import refusé')")
@@ -84,6 +92,11 @@ class DesignEditorTests(unittest.TestCase):
                                 page.wait_for_function("document.querySelector('#config-status').textContent.includes('Configuration rouverte')")
                                 self.assertEqual(page.locator("#slot-home-hero").input_value(),"hero-test")
                                 self.assertEqual(page.locator("#slot-sector-mines").input_value(),"")
+                                self.assertEqual(page.locator("#type-heroDesktop").input_value(),"36")
+                                payload2={**payload,"schema_version":2,"typography":config["typography"]}
+                                saved2={**payload2,"id":hashlib.sha256(json.dumps(payload2,separators=(",",":")).encode()).hexdigest(),"status":"DRAFT","publication_authorized":False}
+                                page.locator("#config-import").set_input_files({"name":"saved2.json","mimeType":"application/json","buffer":json.dumps(saved2).encode()})
+                                page.wait_for_function("document.querySelector('#type-heroDesktop').value==='40'")
                                 page.locator("#config-import").set_input_files({"name":"tampered.json","mimeType":"application/json","buffer":json.dumps({**saved,"id":"b"*64}).encode()})
                                 page.wait_for_function("document.querySelector('#config-status').textContent.includes('Import refusé')")
                                 self.assertEqual(page.locator("#slot-home-hero").input_value(),"hero-test")
