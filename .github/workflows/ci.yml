@@ -139,7 +139,18 @@ jobs:
       - name: Qualify consolidated REC workload in real isolated Docker
         run: |
           image_id=$(docker image inspect --format '{{.Id}}' dsig-ci)
-          "$RUNNER_TEMP/dsig-prod-check/bin/python" scripts/qualify-rec-consolidated-docker.py "$(git rev-parse HEAD)" "$image_id"
+          evidence=$(mktemp -d "$RUNNER_TEMP/dsig-rec-ci.XXXXXXXX")
+          "$RUNNER_TEMP/dsig-prod-check/bin/python" scripts/qualify-rec-consolidated-docker.py "$(git rev-parse HEAD)" "$image_id" > "$evidence/report.json"
+          cat "$evidence/report.json"
+          "$RUNNER_TEMP/dsig-prod-check/bin/python" scripts/bind-rec-ci-evidence.py "$evidence/report.json" "$evidence/evidence.json" "$image_id"
+          echo "DSIG_REC_CI_EVIDENCE=$evidence" >> "$GITHUB_ENV"
+      - name: Preserve consolidated REC qualification evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsig-rec-qualification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.DSIG_REC_CI_EVIDENCE }}/*.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Qualify private signed handoff inside isolated Docker
         run: bash scripts/qualify-private-docker.sh dsig-ci
       - name: Qualify host-to-container signed handoff
