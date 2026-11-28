@@ -43,6 +43,7 @@ jobs:
           node scripts/test-public-media-inventory.mjs
           node scripts/test-public-media-store.mjs
           node scripts/test-public-media-pipeline.mjs
+          node scripts/test-public-media-thumbnail-catalog.mjs
           node scripts/test-public-indexing.mjs
           node scripts/test-public-release-gate.mjs
           node scripts/test-legal-compliance.mjs
@@ -77,6 +78,7 @@ jobs:
         run: |
           python -m pip install -r scripts/requirements-public-media.txt
           python scripts/test-public-media-editor-browser.py -v
+          python scripts/test-public-media-gallery-browser.py -v
   docker-smoke:
     runs-on: ubuntu-latest
     steps:
