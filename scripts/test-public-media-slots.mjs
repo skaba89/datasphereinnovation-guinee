@@ -37,3 +37,16 @@ for(const [slot,config] of expertiseEntries){
 }
 assert.throws(()=>validateMediaAssignments([{slot:'expertise-unknown',mediaId:item.id}],[item]));
 console.log('Expertise media slots PASS');
+
+const solutionEntries=Object.entries(mediaSlots).filter(([key])=>key.startsWith('solution-'));
+assert.equal(solutionEntries.length,12);
+const solutionDraft={...item,id:'solution-visual',kind:'illustration'};
+for(const [slot,config] of solutionEntries){
+ assert.deepEqual(config.pages,['offres-saas.html','offers-saas.html']);
+ const result=validateMediaAssignments([{slot,mediaId:solutionDraft.id}],[solutionDraft])[0];
+ assert.equal(result.publication_authorized,false);
+ assert.throws(()=>validateMediaAssignments([{slot,mediaId:item.id}],[item]));
+}
+assert.equal(validateMediaAssignments(solutionEntries.map(([slot])=>({slot,mediaId:solutionDraft.id})),[solutionDraft]).length,12);
+assert.throws(()=>validateMediaAssignments([{slot:'solution-unknown',mediaId:solutionDraft.id}],[solutionDraft]));
+console.log('Solution media slots PASS');
