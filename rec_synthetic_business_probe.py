@@ -4,6 +4,7 @@ No external mail delivery, no live credentials, no existing database.
 """
 import json
 import re
+from datetime import date,timedelta
 from urllib.error import HTTPError
 from urllib.request import Request
 
@@ -86,7 +87,57 @@ def exercise(opener,base,token,conn_factory):
             raise ValueError('organization trace rejected')
         if db.execute('SELECT kind FROM organizations').fetchall()!=[('PROSPECT',)]:
             raise ValueError('premature client conversion')
-    return dict(request_conversion=True,conversion_idempotent=True,
+    # Quote lifecycle: server-side arithmetic, transmission before acceptance,
+    # version protection, then explicitly convert the won organization.
+    oid=leads[a][0]
+    quote=dict(opportunity_id=oid,title='Synthetic quote',scope='Synthetic scope',
+        mode='REGIE',currency='EUR',days='10',rate='500',daily_cost='300',
+        expenses='100',fixed_price='0',status='BROUILLON',
+        valid_until=(date.today()+timedelta(days=30)).isoformat(),terms='Synthetic terms')
+    quotes='/api/admin/quotes'
+    created=call(quotes,'POST',quote,True,201)
+    amounts=dict(revenue='5000.00',direct_cost='3100.00',margin='1900.00',margin_pct='38.00')
+    if created['version']!=1 or any(created[k]!=v for k,v in amounts.items()):
+        raise ValueError('quote arithmetic rejected')
+    qpath=quotes+'/'+created['id']
+    proposed=call(qpath,'PATCH',dict(quote,status='PROPOSE',version=1),True)
+    if proposed['version']!=2:
+        raise ValueError('quote proposal rejected')
+    transmission=qpath+'/transmission'
+    decision=dict(version=2,action='ACCEPTE',evidence='Synthetic acceptance')
+    call(transmission,'POST',decision,True,409)
+    sent=dict(version=2,action='TRANSMIS',evidence='Synthetic transmission')
+    if call(transmission,'POST',sent,True)!={'status':'TRANSMIS'}:
+        raise ValueError('transmission rejected')
+    call(transmission,'POST',sent,True,409)
+    if call(transmission,'POST',decision,True)!={'status':'ACCEPTE'}:
+        raise ValueError('acceptance rejected')
+    call(qpath,'PATCH',dict(quote,status='PROPOSE',version=3),True,409)
+    with conn_factory() as db:
+        import crm
+        keys=list(crm.FIELDS)
+        row=db.execute('SELECT '+','.join(keys)+',version FROM opportunities WHERE id=?',(oid,)).fetchone()
+        update=dict(zip(keys,row[:-1]),version=row[-1])
+    won=call('/api/admin/crm/'+oid,'PATCH',dict(update,status='GAGNE'),True)
+    if won['id']!=oid or won['version']!=update['version']+1:
+        raise ValueError('won opportunity rejected')
+    client_path=directory+'/'+org['id']+'/convert'
+    client=call(client_path,'POST',{'version':org['version']},True)
+    if client!={'id':org['id'],'kind':'CLIENT','version':org['version']+1}:
+        raise ValueError('client conversion rejected')
+    call(client_path,'POST',{'version':client['version']},True,409)
+    with conn_factory() as db:
+        if db.execute('SELECT status,version FROM quotes WHERE id=?',(created['id'],)).fetchone()!=('ACCEPTE',3):
+            raise ValueError('quote state rejected')
+        if db.execute('SELECT version FROM quote_events WHERE quote_id=? ORDER BY version',(created['id'],)).fetchall()!=[(1,),(2,),(3,)]:
+            raise ValueError('quote history rejected')
+        if db.execute('SELECT decision FROM quote_decisions WHERE quote_id=?',(created['id'],)).fetchall()!=[('ACCEPTE',)]:
+            raise ValueError('quote decision rejected')
+        if db.execute('SELECT organization_id,opportunity_id,version FROM organization_conversions').fetchall()!=[(org['id'],oid,client['version'])]:
+            raise ValueError('client history rejected')
+    return dict(quote_arithmetic=True,quote_transmission=True,quote_acceptance=True,
+                quote_version_protection=True,won_opportunity=True,client_conversion=True,
+                request_conversion=True,conversion_idempotent=True,
                 organization_link=True,organization_deduplication=True,
                 premature_client_conversion_refused=True,intake=True,crm_deduplication=True,status_transition=True,
                 authorization_negative=True,optimistic_conflict=True)
