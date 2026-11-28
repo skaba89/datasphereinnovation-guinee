@@ -15,6 +15,7 @@ from playwright.sync_api import sync_playwright
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=pathlib.Path)
+    parser.add_argument("--palette", type=pathlib.Path, help="Validated local custom palette JSON")
     args = parser.parse_args()
     root = pathlib.Path(__file__).resolve().parents[1]
     args.output.mkdir(parents=True, exist_ok=False)
@@ -22,7 +23,19 @@ def main():
     report = {"sha": sha, "publication_authorized": False, "human_review": "PENDING", "checks": []}
     with tempfile.TemporaryDirectory(prefix="dsig-public-preview-") as tmp:
         export = pathlib.Path(tmp) / "public"
-        subprocess.run(["node", "scripts/build-public-site.mjs", str(export), "contact@dsig-consulting.com"], cwd=root, check=True)
+        if args.palette:
+            if args.palette.stat().st_size > 4096:
+                raise ValueError("Palette file too large")
+            palette_bytes = args.palette.read_bytes()
+            palette_file = pathlib.Path(tmp) / "palette.json"
+            palette_file.write_bytes(palette_bytes)
+            result = subprocess.run(["node", "scripts/preview-custom-palette.mjs", str(palette_file), str(export)], cwd=root, check=True, text=True, capture_output=True)
+            details = json.loads(result.stdout)
+            report["palette"] = details["colors"]
+            report["palette_sha256"] = hashlib.sha256(palette_bytes).hexdigest()
+        else:
+            subprocess.run(["node", "scripts/build-public-site.mjs", str(export), "contact@dsig-consulting.com"], cwd=root, check=True)
+            report["palette"] = "corporate"
         handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(export))
         with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
             thread = threading.Thread(target=server.serve_forever, daemon=True)
