@@ -184,7 +184,63 @@ def exercise(opener,base,token,conn_factory):
             raise ValueError('activity trace rejected')
         if db.execute('SELECT entity_id,event FROM mission_events ORDER BY id').fetchall()!=[(mid,'MISSION_CREEE'),(aid,'CRA_SOUMIS'),(aid,'CRA_VALIDE')]:
             raise ValueError('mission events rejected')
-    return dict(contract_registration=True,contract_version_protection=True,
+    # Billing qualification: only validated activity is billable.
+    from decimal import Decimal
+    billing='/api/admin/billing'
+    due=(date.today()-timedelta(days=1)).isoformat()
+    invoice=dict(mission_id=mid,reference='SYNTHETIC-INV-001',amount='500',due_date=due)
+    call(billing+'/invoices','POST',dict(invoice,amount='501'),True,409)
+    iid=call(billing+'/invoices','POST',invoice,True,201)['id']
+    call(billing+'/invoices','POST',dict(invoice,reference='SYNTHETIC-INV-002',amount='1'),True,409)
+    schedule=dict(mission_id=mid,label='Synthetic billing schedule',kind='PERIODIQUE',
+                  amount='500',due_date=due)
+    sid=call(billing+'/schedule','POST',schedule,True,201)['id']
+    call(billing+'/schedule','POST',schedule,True,409)
+    call(billing+'/schedule/'+sid,'PATCH',{'invoice_reference':invoice['reference']},True)
+    call(billing+'/schedule/'+sid,'PATCH',{'invoice_reference':invoice['reference']},True,409)
+    payment=dict(invoice_id=iid,reference='SYNTHETIC-PAY-001',amount='200',paid_date=today)
+    call(billing+'/payments','POST',payment,expected=401)
+    pid=call(billing+'/payments','POST',payment,True,201)['id']
+    call(billing+'/payments','POST',payment,True,409)
+    call(billing+'/payments','POST',dict(payment,reference='SYNTHETIC-OVERPAY',amount='301'),True,409)
+    receivables=call(billing+'/receivables',authorized=True)
+    if (receivables['total']!=1 or receivables['items'][0]['id']!=iid
+            or Decimal(receivables['items'][0]['balance'])!=Decimal('300')
+            or receivables['items'][0]['bucket']!='d1_30'
+            or Decimal(receivables['aging']['EUR']['d1_30'])!=Decimal('300')):
+        raise ValueError('receivables rejected')
+    reminder=dict(invoice_id=iid,channel='AUTRE',note='Synthetic reminder, no delivery')
+    rid=call(billing+'/reminders','POST',reminder,True,201)['id']
+    final_payment=call(billing+'/payments','POST',
+        dict(payment,reference='SYNTHETIC-PAY-002',amount='300'),True,201)['id']
+    call(billing+'/reminders','POST',reminder,True,409)
+    if call(billing+'/receivables',authorized=True)['total']!=0:
+        raise ValueError('paid invoice still outstanding')
+    paid=call(billing+'?state=PAID',authorized=True)
+    if paid['total']!=1 or paid['items'][0]['id']!=iid:
+        raise ValueError('paid filter rejected')
+    totals=paid['totals']['EUR']
+    if any(Decimal(totals[k])!=Decimal(v) for k,v in
+           dict(invoiced='500',paid='500',balance='0',overdue='0').items()):
+        raise ValueError('billing totals rejected')
+    contracts=call(billing+'/contracts',authorized=True)
+    if contracts['total']!=1 or contracts['items'][0]['mission_id']!=mid:
+        raise ValueError('contract finance rejected')
+    summary=contracts['items'][0]
+    if any(Decimal(summary[k])!=Decimal(v) for k,v in
+           dict(earned='500',invoiced='500',paid='500',balance='0',
+                remaining_billable='0',earned_margin='180').items()):
+        raise ValueError('contract finance totals rejected')
+    with conn_factory() as db:
+        if db.execute('SELECT state,invoice_id FROM billing_schedule WHERE id=?',(sid,)).fetchone()!=('RAPPROCHE',iid):
+            raise ValueError('schedule trace rejected')
+        if db.execute('SELECT entity_id,event FROM billing_events ORDER BY id').fetchall()!=[
+            (iid,'CREANCE_ENREGISTREE'),(sid,'ECHEANCE_PLANIFIEE'),(sid,'ECHEANCE_RAPPROCHEE'),
+            (pid,'PAIEMENT_ENREGISTRE'),(rid,'RELANCE_MANUELLE'),(final_payment,'PAIEMENT_ENREGISTRE')]:
+            raise ValueError('billing history rejected')
+    return dict(invoice_limit=True,schedule_reconciliation=True,payment_protection=True,
+                receivables_aging=True,manual_reminder=True,financial_totals=True,
+                contract_registration=True,contract_version_protection=True,
                 mission_creation=True,mission_duplicate_refused=True,
                 activity_approval=True,mission_arithmetic=True,
                 quote_arithmetic=True,quote_transmission=True,quote_acceptance=True,
