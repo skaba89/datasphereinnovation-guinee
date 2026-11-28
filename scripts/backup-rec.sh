@@ -41,7 +41,18 @@ remote=$(docker exec "$cid" mktemp -d /tmp/dsig-backup.XXXXXXXX)
 [[ "$remote" =~ ^/tmp/dsig-backup\.[a-zA-Z0-9]+$ ]]
 stage=$(mktemp "$directory/.partial.XXXXXXXX")
 docker exec "$cid" python server.py --backup-encrypted "$remote/archive.dsigbak"
-docker exec "$cid" python server.py --restore-isolated "$remote/archive.dsigbak" "$remote/restored.sqlite3"
+# Probe the pinned image's CLI; a failed probe is not an old-version signal.
+help=$(docker exec "$cid" python server.py --help)
+assert_source
+if grep -Fq -- '--verify-encrypted-backup' <<< "$help"; then
+  # Never fall back if the new verification itself fails.
+  docker exec "$cid" python server.py --verify-encrypted-backup "$remote/archive.dsigbak"
+elif grep -Fq -- '--restore-isolated' <<< "$help"; then
+  docker exec "$cid" python server.py --restore-isolated "$remote/archive.dsigbak" "$remote/restored.sqlite3"
+else
+  echo 'Unsupported backup verification CLI' >&2
+  exit 1
+fi
 docker exec "$cid" cat "$remote/archive.dsigbak" > "$stage"
 [[ -s "$stage" ]]
 expected=$(docker exec "$cid" sha256sum "$remote/archive.dsigbak")
