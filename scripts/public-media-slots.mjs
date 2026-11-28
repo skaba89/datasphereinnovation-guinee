@@ -1,5 +1,15 @@
 // Public-only placement contract. Draft assignments never authorize publication.
 import {sectors} from './sector-content.mjs';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const expertiseSource=fs.readFileSync(new URL('../dist/expertise.js',import.meta.url),'utf8');
+const expertiseContext=vm.createContext({document:{documentElement:{lang:'fr'},querySelector:()=>null}});
+const expertiseSlugs=vm.runInContext(expertiseSource+'\n;expertiseGroups.flatMap(group=>group.items.map(item=>expertiseId(item[1])))',expertiseContext);
+const expertiseSlots=Object.fromEntries(expertiseSlugs.map(slug=>{
+ if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))throw Error('Invalid expertise slug');
+ return ['expertise-'+slug,Object.freeze({pages:Object.freeze(['expertise-'+slug+'.html','expertise-en-'+slug+'.html']),kind:'photo',current:null})];
+}));
+if(Object.keys(expertiseSlots).length!==expertiseSlugs.length)throw Error('Duplicate expertise slots');
 const sectorSlots=Object.fromEntries(sectors.map(({slug})=>{
  if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))throw Error('Invalid sector slug');
  return ['sector-'+slug,Object.freeze({pages:Object.freeze(['secteurs-'+slug+'.html','sectors-'+slug+'.html']),kind:'sector',current:null})];
@@ -7,7 +17,8 @@ const sectorSlots=Object.fromEntries(sectors.map(({slug})=>{
 if(Object.keys(sectorSlots).length!==sectors.length)throw Error('Duplicate sector slots');
 export const mediaSlots=Object.freeze({
  'home-hero':Object.freeze({pages:Object.freeze(['index.html','en.html']),kind:'hero',current:'digital-mockup.svg'}),
- ...sectorSlots
+ ...sectorSlots,
+ ...expertiseSlots
 });
 export function validateMediaAssignments(input,items){
  if(!Array.isArray(input)||!Array.isArray(items)||input.length>Object.keys(mediaSlots).length)throw Error('Invalid media assignments');
