@@ -1,0 +1,1 @@
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}.gallery article{border:1px solid #dce5ef;border-radius:8px;padding:14px;min-width:0;overflow-wrap:anywhere}.gallery h2{margin:0;font-size:18px}.gallery p{margin:8px 0}.gallery small{display:block;color:#42566e}
