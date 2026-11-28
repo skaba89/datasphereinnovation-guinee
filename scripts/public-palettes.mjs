@@ -22,10 +22,18 @@ export function applyPalette(css,id=defaultPalette){
  if(id==='corporate')return css;
  const lookup=Object.fromEntries(Object.entries(getPalette('corporate')).map(([role,color])=>[color.toLowerCase(),selected[role]]));
  const variables=':root{'+Object.entries(selected).map(([key,value])=>'--dsig-theme-'+key+':'+value).join(';')+'}';
- const mapped=css.replace(/#[0-9a-f]{6}(?![0-9a-z_-])/gi,token=>lookup[token.toLowerCase()]??token);
+ let mapped=css.replace(/#[0-9a-f]{6}(?![0-9a-z_-])/gi,token=>lookup[token.toLowerCase()]??token);
  const official=id==='violet'||(typeof id==='object'&&Object.keys(palettes.violet).every(k=>selected[k]===palettes.violet[k]));
- const violetCss=official?'\nbody.corporate-premium .hero{background:linear-gradient(145deg,#350950 0%,#4A1590 58%,#622A96 100%)}body.corporate-premium .hero:before{background:radial-gradient(ellipse at 15% 95%,#2C3F80 0%,transparent 65%);opacity:1}body.corporate-premium .hero h1 em,body.corporate-premium .hero .eyebrow{color:#D1C6FF}body.corporate-premium .hero .btn:not(.outline){background:#D1C6FF;color:#350950}body.corporate-premium .nav .top-cta{background:#622A96;color:#fff}body.corporate-premium .hero .eyebrow i,body.corporate-premium .hero-note{border-color:#C6A467}body.corporate-premium .hero .eyebrow i{background:#C6A467}':'';
- return variables+'\n'+mapped+violetCss;
+ if(official){
+  // Substitute existing declarations rather than append duplicate selectors.
+  mapped=mapped.replaceAll('#83e4d8','#D1C6FF').replaceAll('#83E4D8','#D1C6FF');
+  mapped=mapped.replace('.corporate-premium .hero{background:var(--dsig-night);','.corporate-premium .hero{background:linear-gradient(145deg,#350950,#4A1590 58%,#622A96);');
+  mapped=mapped.replace('radial-gradient(ellipse at 90% 25%,#12496c55,transparent 65%)','radial-gradient(ellipse at 15% 95%,#2C3F80,transparent 65%)');
+  mapped=mapped.replace('.corporate-premium .hero .btn{background:#fff;','.corporate-premium .hero .btn{background:#D1C6FF;');
+  mapped=mapped.replace('.corporate-premium .nav .top-cta{background:#fff;color:#350950;','.corporate-premium .nav .top-cta{background:#622A96;color:#fff;');
+  mapped=mapped.replace('.corporate-premium .hero .eyebrow i{background:#D1C6FF}', '.corporate-premium .hero .eyebrow i{background:#C6A467}');
+ }
+ return variables+'\n'+mapped;
 }
 
 const roles=['night','primary','accent','gold','surface'];
