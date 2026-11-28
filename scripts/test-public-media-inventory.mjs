@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {validateMediaDraft,verifyMediaBytes} from './public-media-inventory.mjs';
+const bytes=Buffer.alloc(33);Buffer.from('89504e470d0a1a0a','hex').copy(bytes);bytes.write('IHDR',12);
+const input={id:'transport-photo',kind:'sector',sourceUrl:'https://example.com/photo.png',rights:'licensed',altFr:'Camion de transport',altEn:'Transport truck',sha256:createHash('sha256').update(bytes).digest('hex')};
+const d=validateMediaDraft(input);
+assert.equal(d.publication_authorized,false);
+assert.equal(d.rights_review,'PENDING');
+assert.equal(verifyMediaBytes(d,bytes).decode_review,'PENDING');
+for(const bad of [{...input,id:'../photo'},{...input,rights:'unknown'},{...input,sourceUrl:'http://example.com'},{...input,altEn:''},{...input,publication_authorized:true}])assert.throws(()=>validateMediaDraft(bad));
+assert.throws(()=>verifyMediaBytes(d,Buffer.alloc(33)));
+const invalid=Buffer.alloc(33);
+assert.throws(()=>verifyMediaBytes({...d,sha256:createHash('sha256').update(invalid).digest('hex')},invalid));
+console.log('Public media inventory draft checks PASS');
