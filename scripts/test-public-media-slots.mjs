@@ -11,3 +11,16 @@ assert.throws(()=>validateMediaAssignments([entry,entry],[item]));
 assert.throws(()=>validateMediaAssignments([entry],[{...item,kind:'logo'}]));
 assert.throws(()=>validateMediaAssignments([entry],[{...item,publication_authorized:true}]));
 console.log('Public media slot contract PASS');
+
+const sectorEntries=Object.entries(mediaSlots).filter(([key])=>key.startsWith('sector-'));
+assert.equal(sectorEntries.length,18);
+assert.equal(new Set(sectorEntries.flatMap(([,slot])=>slot.pages)).size,36);
+for(const [slot,config] of sectorEntries){
+ const draft={...item,id:'sector-photo',kind:'sector'};
+ const result=validateMediaAssignments([{slot,mediaId:draft.id}],[draft])[0];
+ assert.deepEqual(result.pages,config.pages);
+ assert.equal(result.publication_authorized,false);
+ assert.throws(()=>validateMediaAssignments([{slot,mediaId:item.id}],[item]));
+}
+assert.throws(()=>validateMediaAssignments([{slot:'sector-unknown',mediaId:item.id}],[item]));
+console.log('Sector media slots PASS');

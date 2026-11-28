@@ -1,6 +1,13 @@
 // Public-only placement contract. Draft assignments never authorize publication.
+import {sectors} from './sector-content.mjs';
+const sectorSlots=Object.fromEntries(sectors.map(({slug})=>{
+ if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))throw Error('Invalid sector slug');
+ return ['sector-'+slug,Object.freeze({pages:Object.freeze(['secteurs-'+slug+'.html','sectors-'+slug+'.html']),kind:'sector',current:null})];
+}));
+if(Object.keys(sectorSlots).length!==sectors.length)throw Error('Duplicate sector slots');
 export const mediaSlots=Object.freeze({
- 'home-hero':Object.freeze({pages:Object.freeze(['index.html','en.html']),kind:'hero',current:'digital-mockup.svg'})
+ 'home-hero':Object.freeze({pages:Object.freeze(['index.html','en.html']),kind:'hero',current:'digital-mockup.svg'}),
+ ...sectorSlots
 });
 export function validateMediaAssignments(input,items){
  if(!Array.isArray(input)||!Array.isArray(items)||input.length>Object.keys(mediaSlots).length)throw Error('Invalid media assignments');
