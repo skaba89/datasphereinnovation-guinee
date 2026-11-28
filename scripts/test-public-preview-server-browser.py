@@ -4,7 +4,7 @@ import pathlib
 import subprocess
 import tempfile
 import unittest
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 class PreviewServiceTests(unittest.TestCase):
     def test_preview(self):
@@ -27,17 +27,17 @@ class PreviewServiceTests(unittest.TestCase):
                         page.goto(base+"/public-design-editor/")
                         page.locator("#slots").set_input_files(str(registry))
                         page.locator("#catalog").set_input_files({"name":"catalog.json","mimeType":"application/json","buffer":json.dumps({"schema_version":1,"publication_authorized":False,"items":[]}).encode()})
-                        page.wait_for_function("!document.querySelector('#preview').disabled")
+                        expect(page.locator("#preview")).to_be_enabled(timeout=15000)
                         page.locator("#preview").click()
-                        page.wait_for_function("!document.querySelector('#preview-link').hidden")
+                        expect(page.locator("#preview-link")).to_be_visible(timeout=30000)
                         with context.expect_page() as event:
                             page.locator("#preview-link").click()
                         preview=event.value
                         preview.wait_for_load_state()
                         self.assertEqual(preview.locator("h1").count(),1)
                         self.assertEqual(preview.locator('meta[name="robots"]').get_attribute("content"),"noindex,nofollow")
-                        self.assertEqual(preview.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--dsig-theme-night').trim().toUpperCase()"),"#350950")
-                        self.assertTrue(preview.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"))
+                        self.assertEqual(preview.locator("html").evaluate("(element) => getComputedStyle(element).getPropertyValue('--dsig-theme-night').trim().toUpperCase()"),"#350950")
+                        self.assertTrue(preview.locator("html").evaluate("(element) => element.scrollWidth <= element.clientWidth + 1"))
                         self.assertEqual(preview.goto(base+"/en.html").status,200)
                         context.close()
                     browser.close()
