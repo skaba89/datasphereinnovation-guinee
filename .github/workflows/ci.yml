@@ -50,6 +50,7 @@ jobs:
           node scripts/test-public-expertise-preview.mjs
           node scripts/test-public-solution-preview.mjs
           node scripts/test-public-design-preview.mjs
+          node scripts/test-public-preview-server.mjs
           node scripts/test-public-design-store.mjs
           node scripts/test-public-design-library.mjs
           node scripts/test-public-indexing.mjs
@@ -93,6 +94,7 @@ jobs:
           python scripts/test-public-solution-preview-browser.py -v
           python scripts/test-public-design-preview-browser.py -v
           python scripts/test-public-design-editor-browser.py -v
+          python scripts/test-public-preview-server-browser.py -v
   docker-smoke:
     runs-on: ubuntu-latest
     steps:
