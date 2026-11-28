@@ -1,0 +1,30 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {createDesignDraft} from './public-design-draft.mjs';
+import {saveDesign,readDesign} from './public-design-store.mjs';
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-design-store-'));
+try{
+ const root=path.join(tmp,'drafts');
+ const item={id:'hero',kind:'hero',status:'DRAFT',rights_review:'PENDING',publication_authorized:false,sha256:'a'.repeat(64)};
+ const items=[item],draft=createDesignDraft(null,[{slot:'home-hero',mediaId:'hero'}],items);
+ assert.deepEqual(saveDesign(root,draft,items),draft);
+ const file=path.join(root,draft.id+'.json'),before=fs.readFileSync(file);
+ assert.deepEqual(readDesign(root,draft.id,items),draft);
+ assert.deepEqual(saveDesign(root,draft,items),draft);
+ assert.deepEqual(fs.readFileSync(file),before);
+ assert.equal(fs.statSync(file).mode&0o777,0o600);
+ assert.equal(fs.statSync(root).mode&0o777,0o700);
+ assert.throws(()=>readDesign(root,'../escape',items));
+ assert.throws(()=>readDesign(root,draft.id,[{...item,sha256:'b'.repeat(64)}]));
+ assert.throws(()=>saveDesign(root,{...draft,publication_authorized:true},items));
+ const other=createDesignDraft(null,[],items);
+ fs.symlinkSync(file,path.join(root,other.id+'.json'));
+ assert.throws(()=>saveDesign(root,other,items));
+ assert.throws(()=>readDesign(root,other.id,items));
+ fs.writeFileSync(file,JSON.stringify({...draft,id:'bad'}));
+ assert.throws(()=>saveDesign(root,draft,items));
+ assert.equal(fs.readdirSync(root).filter(n=>n.endsWith('.tmp')).length,0);
+}finally{fs.rmSync(tmp,{recursive:true,force:true});}
+console.log('Public design storage PASS');
