@@ -135,7 +135,59 @@ def exercise(opener,base,token,conn_factory):
             raise ValueError('quote decision rejected')
         if db.execute('SELECT organization_id,opportunity_id,version FROM organization_conversions').fetchall()!=[(org['id'],oid,client['version'])]:
             raise ValueError('client history rejected')
-    return dict(quote_arithmetic=True,quote_transmission=True,quote_acceptance=True,
+    # Contract and mission qualification: no mission before signed evidence.
+    consultant=dict(name='Synthetic consultant',email='consultant@example.invalid',
+        role='Data engineer',skills='SQL',location='Synthetic location',experience='5',
+        availability='Immediate',notes='',status='DISPONIBLE')
+    cid=call('/api/admin/consultants','POST',consultant,True,201)['id']
+    today=date.today().isoformat()
+    mission=dict(quote_id=created['id'],consultant_id=cid,
+        contract_ref='SYNTHETIC-CONTRACT-001',start_date=today,
+        end_date=(date.today()+timedelta(days=10)).isoformat())
+    missions='/api/admin/missions'
+    call(missions,'POST',mission,True,409)
+    contract=dict(version=3,reference=mission['contract_ref'],signed_date=today,
+                  evidence='Synthetic signed contract evidence')
+    call(qpath+'/contract','POST',contract,expected=401)
+    call(qpath+'/contract','POST',dict(contract,version=2),True,409)
+    call(qpath+'/contract','POST',contract,True,201)
+    call(qpath+'/contract','POST',contract,True,409)
+    call(missions,'POST',dict(mission,contract_ref='WRONG'),True,409)
+    eligible=call(missions+'/eligible',authorized=True)
+    if [r['id'] for r in eligible['items']]!=[created['id']]:
+        raise ValueError('eligible mission rejected')
+    mid=call(missions,'POST',mission,True,201)['id']
+    call(missions,'POST',mission,True,409)
+    if call(missions+'/eligible',authorized=True)['items']:
+        raise ValueError('used quote still eligible')
+    activity=dict(work_date=today,worked='1',billable='1',expenses='20',
+                  description='Synthetic work only')
+    aid=call(missions+'/'+mid+'/activity','POST',activity,True,201)['id']
+    call(missions+'/'+mid+'/activity','POST',activity,True,409)
+    call(missions+'/'+mid,'PATCH',{'status':'TERMINE'},True,409)
+    call(missions+'/activity/'+aid,'PATCH',{'status':'VALIDE'},True)
+    call(missions+'/activity/'+aid,'PATCH',{'status':'VALIDE'},True,409)
+    listing=call(missions,authorized=True)
+    if listing['total']!=1 or len(listing['items'])!=1:
+        raise ValueError('mission listing rejected')
+    item=listing['items'][0]
+    expected=dict(mission_id=mid,actual_cost='320.00',billable_revenue='500.00',
+                  actual_margin='180.00',planned_margin='1900.00')
+    if any(item[k]!=v for k,v in expected.items()):
+        raise ValueError('mission arithmetic rejected')
+    with conn_factory() as db:
+        if db.execute('SELECT quote_id,quote_version,reference FROM signed_contracts').fetchall()!=[(created['id'],3,contract['reference'])]:
+            raise ValueError('contract history rejected')
+        if db.execute('SELECT quote_id,opportunity_id,consultant_id,status FROM missions').fetchall()!=[(created['id'],oid,cid,'ACTIVE')]:
+            raise ValueError('mission trace rejected')
+        if db.execute('SELECT mission_id,status FROM activity').fetchall()!=[(mid,'VALIDE')]:
+            raise ValueError('activity trace rejected')
+        if db.execute('SELECT entity_id,event FROM mission_events ORDER BY id').fetchall()!=[(mid,'MISSION_CREEE'),(aid,'CRA_SOUMIS'),(aid,'CRA_VALIDE')]:
+            raise ValueError('mission events rejected')
+    return dict(contract_registration=True,contract_version_protection=True,
+                mission_creation=True,mission_duplicate_refused=True,
+                activity_approval=True,mission_arithmetic=True,
+                quote_arithmetic=True,quote_transmission=True,quote_acceptance=True,
                 quote_version_protection=True,won_opportunity=True,client_conversion=True,
                 request_conversion=True,conversion_idempotent=True,
                 organization_link=True,organization_deduplication=True,
