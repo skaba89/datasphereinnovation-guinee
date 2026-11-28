@@ -64,6 +64,8 @@ jobs:
           done
       - name: Browser acceptance tests
         run: python -m unittest -v browser_e2e
+      - name: Public theme editor browser tests
+        run: python scripts/test-public-theme-editor-browser.py -v
   docker-smoke:
     runs-on: ubuntu-latest
     steps:
