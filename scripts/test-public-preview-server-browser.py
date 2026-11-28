@@ -1,0 +1,50 @@
+"""End-to-end local preview with real Chromium and an empty private inventory."""
+import json
+import pathlib
+import subprocess
+import tempfile
+import unittest
+from playwright.sync_api import sync_playwright
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+class PreviewServiceTests(unittest.TestCase):
+    def test_preview(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)
+            for name in ("inventory","processed"):
+                (root/name).mkdir()
+            registry=root/"slots.json"
+            subprocess.run(["node","scripts/export-public-media-slots.mjs",str(registry)],cwd=ROOT,check=True)
+            code="import {createPreviewServer} from './scripts/public-design-preview-server.mjs';const s=createPreviewServer(process.argv[1],process.argv[2]);s.listen(0,'127.0.0.1',()=>console.log(s.address().port));process.on('SIGTERM',()=>s.close());"
+            proc=subprocess.Popen(["node","--input-type=module","-e",code,str(root/"inventory"),str(root/"processed")],cwd=ROOT,stdout=subprocess.PIPE,text=True)
+            try:
+                base="http://127.0.0.1:"+str(int(proc.stdout.readline().strip()))
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    for width in (390,1366):
+                        context=browser.new_context(viewport={"width":width,"height":900})
+                        context.route("**/*",lambda r:r.continue_() if r.request.url.startswith(base+"/") else r.abort())
+                        page=context.new_page()
+                        page.goto(base+"/public-design-editor/")
+                        page.locator("#slots").set_input_files(str(registry))
+                        page.locator("#catalog").set_input_files({"name":"catalog.json","mimeType":"application/json","buffer":json.dumps({"schema_version":1,"publication_authorized":False,"items":[]}).encode()})
+                        page.wait_for_function("!document.querySelector('#preview').disabled")
+                        page.locator("#preview").click()
+                        page.wait_for_function("!document.querySelector('#preview-link').hidden")
+                        with context.expect_page() as event:
+                            page.locator("#preview-link").click()
+                        preview=event.value
+                        preview.wait_for_load_state()
+                        self.assertEqual(preview.locator("h1").count(),1)
+                        self.assertEqual(preview.locator('meta[name="robots"]').get_attribute("content"),"noindex,nofollow")
+                        self.assertEqual(preview.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--dsig-theme-night').trim().toUpperCase()"),"#350950")
+                        self.assertTrue(preview.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"))
+                        self.assertEqual(preview.goto(base+"/en.html").status,200)
+                        context.close()
+                    browser.close()
+            finally:
+                proc.terminate()
+                try: proc.wait(timeout=10)
+                except subprocess.TimeoutExpired: proc.kill();proc.wait()
+                proc.stdout.close()
+if __name__=="__main__":
+    unittest.main()
