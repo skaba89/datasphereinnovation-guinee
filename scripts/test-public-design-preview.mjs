@@ -9,6 +9,7 @@ import {listMedia} from './public-media-store.mjs';
 import {createThemeDraft} from './public-theme-drafts.mjs';
 import {createDesignDraft} from './public-design-draft.mjs';
 import {previewDesign} from './public-design-preview.mjs';
+import {previewConfig} from './public-design-config-preview.mjs';
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-design-test-'));
 try{
  const root=path.join(tmp,'store'),processed=path.join(tmp,'processed'),out=path.join(tmp,'preview');
@@ -32,6 +33,14 @@ try{
   const css=html.match(/href="\/?(public-[a-f0-9]+\.css)"/)?.[1];
   assert(css&&fs.readFileSync(path.join(out,css),'utf8').includes('#245B43'));
  }
+ const config={colors:theme.colors,assignments};
+ const fromConfig=path.join(tmp,'from-config');
+ const configReport=previewConfig(root,processed,config,fromConfig);
+ assert.deepEqual(configReport,report);
+ assert.equal(fs.readFileSync(path.join(fromConfig,'index.html'),'utf8'),fs.readFileSync(path.join(out,'index.html'),'utf8'));
+ assert.throws(()=>previewConfig(root,processed,{...config,publication_authorized:true},path.join(tmp,'bad-config')));
+ assert(!fs.existsSync(path.join(tmp,'bad-config')));
+ assert.throws(()=>previewConfig(root,processed,config,fromConfig));
  assert.throws(()=>previewDesign(root,processed,draft,out));
  assert.throws(()=>previewDesign(root,processed,{...draft,id:'invalid'},path.join(tmp,'invalid')));
  assert(!fs.existsSync(path.join(tmp,'invalid')));
