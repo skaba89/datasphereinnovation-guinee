@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {posts} from './blog-content.mjs';
-import {defaultPalette,getPalette,applyPalette} from './public-palettes.mjs';
+import {defaultPalette,getPalette,applyPalette,requireCustomPalette} from './public-palettes.mjs';
 import {sectors} from './sector-content.mjs';
 import {offers,offerUseCases} from './offer-content.mjs';
 import {publicSolutionFamilies} from './public-solution-families.mjs';
@@ -246,8 +246,9 @@ form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;
 export function build(out,contact,options={}){
  if(contact!==approvedContact)throw Error('Provide the approved DSIG contact mailbox.');
  const form=options.form===true,fields=options.fields??legalFields;
- const palette=options.palette??defaultPalette;
- getPalette(palette);
+ if(options.customPalette!==undefined&&options.palette!==undefined)throw Error('Select one public palette source');
+ const palette=options.customPalette!==undefined?requireCustomPalette(options.customPalette):(options.palette??defaultPalette);
+ if(typeof palette==='string')getPalette(palette);
  // The public form can only be published once every legal field is officially validated (V161).
  if(form&&!legalReadiness(fields).complete)throw Error('Public contact form refused: legal information is incomplete ('+legalReadiness(fields).missing.length+' missing).');
  const logos=loadReferenceLogos(source);
