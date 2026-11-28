@@ -42,6 +42,7 @@ jobs:
           node scripts/test-public-theme-library.mjs
           node scripts/test-public-media-inventory.mjs
           node scripts/test-public-media-store.mjs
+          node scripts/test-public-media-pipeline.mjs
           node scripts/test-public-indexing.mjs
           node scripts/test-public-release-gate.mjs
           node scripts/test-legal-compliance.mjs
