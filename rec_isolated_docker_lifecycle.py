@@ -30,7 +30,30 @@ APPLICATION_RESULT=dict(status='PASS',health=True,ready=True,schema=True,
     activation_executed=False)
 
 
-def execute(record,source,target,*,expected_head,invoke=command,application=False):
+CONSOLIDATED_COMMAND=['-I','-B','/app/rec_consolidated_qualification.py']
+CONSOLIDATED_RESULT=dict(status='PASS',scope='consolidated_synthetic_qualification',
+    checks=dict(business=True,security=True),business_checks=33,security_tests=25,
+    synthetic_data_only=True,production_authorized=False,activation_executed=False,
+    operational_permit=False)
+
+
+def exact_result(actual,expected):
+    if type(actual) is not type(expected):
+        return False
+    if isinstance(expected,dict):
+        return set(actual)==set(expected) and all(exact_result(actual[k],v) for k,v in expected.items())
+    return actual==expected
+
+
+def qualification_command(args):
+    # Only the fixed attached qualification gets the longer timeout.
+    if args[1:4]==['container','start','--attach'] and len(args)==5:
+        return subprocess.run(args,check=True,capture_output=True,timeout=180,
+            env={'PATH':'/usr/bin:/bin','HOME':'/root','DOCKER_HOST':'unix:///var/run/docker.sock'}).stdout
+    return command(args)
+
+
+def execute(record,source,target,*,expected_head,invoke=command,application=False,consolidated=False):
     checks=dict.fromkeys(('plan','image','created','inspection','probe','cleanup'),False)
     workload=['-I','-B','-c',PROBE]
     scope='isolated_synthetic_lifecycle'
@@ -38,11 +61,16 @@ def execute(record,source,target,*,expected_head,invoke=command,application=Fals
     owned=False
     attempted=False
     try:
-        if type(application) is not bool:
+        if type(application) is not bool or type(consolidated) is not bool or (application and consolidated):
             raise ValueError('invalid workload selector')
         if application:
             workload=APPLICATION_COMMAND.copy()
             scope='isolated_application_lifecycle'
+        if consolidated:
+            workload=CONSOLIDATED_COMMAND.copy()
+            scope='isolated_consolidated_lifecycle'
+            if invoke is command:
+                invoke=qualification_command
         report=plan(record,source,target,expected_head=expected_head)
         checks['plan']=report['status']=='PASS'
         if not checks['plan']:
@@ -93,14 +121,11 @@ def execute(record,source,target,*,expected_head,invoke=command,application=Fals
         if not checks['inspection']:
             raise ValueError('inspection rejected')
         result=json.loads(invoke([DOCKER,'container','start','--attach',cid]))
-        expected_result=APPLICATION_RESULT if application else dict(status='PASS',synthetic_sqlite=True)
+        expected_result=CONSOLIDATED_RESULT if consolidated else APPLICATION_RESULT if application else dict(status='PASS',synthetic_sqlite=True)
         finished=inspect(cid,invoke)
         checks['probe']=(ownership(finished) and finished['State']['Status']=='exited'
             and finished['State']['Running'] is False and finished['State']['ExitCode']==0
-            and isinstance(result,dict)
-            and set(result)==set(expected_result)
-            and all(result[k] is v if type(v) is bool else result[k]==v
-                    for k,v in expected_result.items()))
+            and exact_result(result,expected_result))
     except ERRORS:
         pass
     finally:
