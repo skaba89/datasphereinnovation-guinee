@@ -68,6 +68,30 @@ try{
  }
  assert.throws(()=>previewConfig(root,processed,{colors:theme.colors,assignments,typography:{}},path.join(tmp,'invalid-typography')));
  assert(!fs.existsSync(path.join(tmp,'invalid-typography')));
+ const spacing={sectionMobile:24,sectionDesktop:40,gap:12,cardPadding:16};
+ const spaced=createDesignDraft(theme,assignments,listMedia(root),typography,spacing);
+ assert.equal(spaced.schema_version,3);
+ assert.notEqual(spaced.id,typed.id);
+ assert.deepEqual(verifyDesignDraft(spaced,listMedia(root)),spaced);
+ assert.deepEqual(verifyDesignDraft(typed,listMedia(root)),typed);
+ assert.deepEqual(verifyDesignDraft(draft,listMedia(root)),draft);
+ assert.throws(()=>verifyDesignDraft({...spaced,spacing:{...spacing,gap:13}},listMedia(root)));
+ saveDesign(storage,spaced,listMedia(root));
+ assert.deepEqual(readDesign(storage,spaced.id,listMedia(root)),spaced);
+ assert(compareDesigns(typed,spaced,listMedia(root)).spacing.every(x=>x.changed));
+ assert(compareDesigns(spaced,spaced,listMedia(root)).spacing.every(x=>!x.changed));
+ const spacedOut=path.join(tmp,'spaced');
+ const spacedReport=previewConfig(root,processed,{colors:theme.colors,assignments,typography,spacing},spacedOut);
+ assert.equal(spacedReport.design_id,spaced.id);
+ assert.deepEqual(spacedReport.spacing,spacing);
+ for(const name of ['index.html','en.html','secteurs-mines.html','expertise-data-engineering.html','offres-saas.html']){
+  const html=fs.readFileSync(path.join(spacedOut,name),'utf8');
+  const css=fs.readFileSync(path.join(spacedOut,html.match(/href="\/(public-[a-f0-9]+\.css)"/)[1]),'utf8');
+  assert(css.includes('padding-block:clamp(24px,5vw,40px)'),name);
+  assert(css.includes('clamp(24px,2.2vw,30px)'),name);
+ }
+ assert.throws(()=>previewConfig(root,processed,{...config,spacing:{}},path.join(tmp,'invalid-spacing')));
+ assert(!fs.existsSync(path.join(tmp,'invalid-spacing')));
  assert.throws(()=>previewDesign(root,processed,draft,out));
  assert.throws(()=>previewDesign(root,processed,{...draft,id:'invalid'},path.join(tmp,'invalid')));
  assert(!fs.existsSync(path.join(tmp,'invalid')));
