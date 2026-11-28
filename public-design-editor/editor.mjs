@@ -1,5 +1,6 @@
 import {palettes,defaultPalette,validateCustomPalette} from '../scripts/public-palettes.mjs';
 const $=id=>document.getElementById(id),roles=['night','primary','accent','gold','surface'],kinds=['hero','sector','photo','illustration'];
+let previewToken=null,previewBusy=false;
 let slots=[],items=[],assigned=new Map(),colors={...palettes[defaultPalette]},registryReady=false,catalogReady=false;
 const revision={slots:0,catalog:0,config:0};
 const names={violet:'DSIG Violet Premium — officiel',corporate:'Corporate Premium',ocean:'Ocean',forest:'Forest',graphite:'Graphite'};
@@ -8,7 +9,7 @@ for(const id of Object.keys(palettes))$('preset').append(option(id,names[id]??id
 $('preset').append(option('custom','Personnalisée'));
 const fields={};
 for(const role of roles){const wrap=document.createElement('div'),label=document.createElement('label'),input=document.createElement('input');label.htmlFor='color-'+role;label.textContent=role;input.id=label.htmlFor;input.type='color';input.addEventListener('input',()=>{colors[role]=input.value;$('preset').value='custom';update();});wrap.append(label,input);$('colors').append(wrap);fields[role]=input;}
-function update(){const v=validateCustomPalette(colors);$('contrast').textContent=v.valid?'Contrastes vérifiés — revue visuelle nécessaire.':'Contrastes insuffisants.';for(const [role,value] of Object.entries(v.colors))$('sample').style.setProperty('--'+role,value);$('export').disabled=!(v.valid&&registryReady&&catalogReady);$('config-import').disabled=!(registryReady&&catalogReady);}
+function update(){const v=validateCustomPalette(colors);$('contrast').textContent=v.valid?'Contrastes vérifiés — revue visuelle nécessaire.':'Contrastes insuffisants.';for(const [role,value] of Object.entries(v.colors))$('sample').style.setProperty('--'+role,value);$('export').disabled=!(v.valid&&registryReady&&catalogReady);$('config-import').disabled=!(registryReady&&catalogReady);$('preview').disabled=!previewToken||previewBusy||$('export').disabled;}
 function load(id){colors={...palettes[id]};$('preset').value=id;for(const role of roles)fields[role].value=colors[role];update();}
 $('preset').addEventListener('change',()=>{if(Object.hasOwn(palettes,$('preset').value))load($('preset').value);});
 function validateSlots(v){if(!v||v.schema_version!==1||v.publication_authorized!==false||!Array.isArray(v.slots)||v.slots.length>200)throw Error('Registre invalide');const seen=new Set();return v.slots.map(x=>{if(!x||typeof x.slot!=='string'||! /^[a-z0-9-]{1,100}$/.test(x.slot)||seen.has(x.slot)||!kinds.includes(x.kind))throw Error('Emplacement invalide');seen.add(x.slot);return {slot:x.slot,kind:x.kind};});}
@@ -67,4 +68,21 @@ $('config-import').addEventListener('change',async()=>{
   render();$('config-status').textContent='Configuration rouverte — brouillon non publié.';
  }catch{if(current===revision.config)$('config-status').textContent='Import refusé — configuration précédente conservée.';}
  finally{if(current===revision.config)$('config-import').value='';}
+});
+
+function currentConfig(){return {colors:validateCustomPalette(colors).colors,assignments:[...assigned].sort(([a],[b])=>a.localeCompare(b)).map(([slot,mediaId])=>({slot,mediaId}))};}
+if(location.hostname==='127.0.0.1'){
+ fetch('/api/preview-session',{cache:'no-store'}).then(async r=>{if(!r.ok)return;const v=await r.json();if(typeof v.token==='string'&&/^[a-f0-9]{64}$/.test(v.token)){previewToken=v.token;$('preview-status').textContent='Service local connecté.';update();}}).catch(()=>{});
+}
+$('preview').addEventListener('click',async()=>{
+ if($('preview').disabled)return;
+ previewBusy=true;update();$('preview-link').hidden=true;$('preview-status').textContent='Génération en cours…';
+ try{
+  const response=await fetch('/api/preview',{method:'POST',headers:{'Content-Type':'application/json','X-DSIG-Preview-Token':previewToken},body:JSON.stringify(currentConfig())});
+  if(!response.ok)throw Error('Preview rejected');
+  const result=await response.json();
+  if(result.publication_authorized!==false||result.url!=='/')throw Error('Invalid response');
+  $('preview-link').href='/';$('preview-link').hidden=false;$('preview-status').textContent='Prévisualisation générée — brouillon non publié.';
+ }catch{$('preview-status').textContent='Prévisualisation refusée. Vérifier les médias et les couleurs.';}
+ finally{previewBusy=false;update();}
 });

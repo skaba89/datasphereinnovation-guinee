@@ -6,3 +6,6 @@ Après import du registre et du catalogue, rouvrir un export CONFIG.json ou un b
 
 ## Prévisualisation en une commande
 Après export depuis l'atelier : `node scripts/preview-public-config.mjs PRIVATE_MEDIA_STORE PRIVATE_PROCESSED_ROOT CONFIG.json NEW_PREVIEW_DIR`. Servir uniquement NEW_PREVIEW_DIR sur une adresse loopback, jamais sur Internet. Aucun brouillon n'est enregistré automatiquement et aucun déploiement n'est effectué. Le moteur revalide les couleurs, les affectations et les fichiers traités.
+
+## Service de prévisualisation local
+Sur un poste de confiance, arrêter le serveur statique puis lancer `node scripts/public-design-preview-server.mjs PRIVATE_MEDIA_STORE PRIVATE_PROCESSED_ROOT`. Ouvrir http://127.0.0.1:8516/public-design-editor/. Le bouton génère un export temporaire et propose un lien. Le service ne sert que les ressources autorisées, remplace la preview précédente après succès et efface son espace temporaire à l’arrêt normal. Ne pas exposer via proxy, tunnel partagé ou interface publique. Le jeton local n’est pas une authentification utilisateur. En cas d’arrêt brutal, nettoyer manuellement les répertoires temporaires privés orphelins.
