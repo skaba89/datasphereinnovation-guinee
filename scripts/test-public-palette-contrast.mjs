@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {contrastRatio,validateCustomPalette,palettes} from './public-palettes.mjs';
+assert.equal(contrastRatio('#000000','#FFFFFF'),21);
+assert.equal(contrastRatio('#FFFFFF','#FFFFFF'),1);
+assert.throws(()=>contrastRatio('red','#FFFFFF'));
+const draft=validateCustomPalette({night:'#08182f',primary:'#1249a0',accent:'#006e69',gold:'#c6a467',surface:'#f3f6fa'});
+assert(draft.valid);
+assert.equal(draft.colors.night,'#08182F');
+assert.equal(draft.publication_authorized,false);
+assert(!validateCustomPalette({night:'#FFFFFF',primary:'#FFFFFF',accent:'#FFFFFF',gold:'#FFFFFF',surface:'#FFFFFF'}).valid);
+for(const bad of [null,[],{}, {...palettes.corporate,extra:'#000000'},{...palettes.corporate,accent:'red'},{...palettes.corporate,accent:'#123456;'}])assert.throws(()=>validateCustomPalette(bad));
+console.log('Public palette contrast validation PASS');

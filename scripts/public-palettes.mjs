@@ -22,3 +22,23 @@ export function applyPalette(css,id=defaultPalette){
  const lookup=Object.fromEntries(Object.entries(getPalette()).map(([role,color])=>[color.toLowerCase(),selected[role]]));
  return paletteCss(id)+'\n'+css.replace(/#[0-9a-f]{6}(?![0-9a-z_-])/gi,token=>lookup[token.toLowerCase()]??token);
 }
+
+const roles=['night','primary','accent','gold','surface'];
+const hex=/^#[0-9a-f]{6}$/i;
+export function contrastRatio(a,b){
+ if(typeof a!=='string'||typeof b!=='string'||!hex.test(a)||!hex.test(b))throw Error('Invalid HEX color');
+ const luminance=c=>{
+  const rgb=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
+  return 0.2126*rgb[0]+0.7152*rgb[1]+0.0722*rgb[2];
+ };
+ const x=luminance(a),y=luminance(b);
+ return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);
+}
+// Custom colors are drafts until the actual rendered pages have been reviewed.
+export function validateCustomPalette(input){
+ if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length!==roles.length||!roles.every(k=>Object.hasOwn(input,k)&&typeof input[k]==='string'&&hex.test(input[k])))throw Error('Expected exactly five HEX theme colors');
+ const colors=Object.freeze(Object.fromEntries(roles.map(k=>[k,input[k].toUpperCase()])));
+ const pairs=[['white/night','#FFFFFF',colors.night,4.5],['primary/surface',colors.primary,colors.surface,4.5],['night/surface',colors.night,colors.surface,4.5],['white/accent','#FFFFFF',colors.accent,4.5],['gold/night',colors.gold,colors.night,3]];
+ const checks=pairs.map(([pair,a,b,minimum])=>({pair,ratio:contrastRatio(a,b),minimum,pass:contrastRatio(a,b)>=minimum}));
+ return {colors,checks,valid:checks.every(c=>c.pass),publication_authorized:false};
+}
