@@ -2,6 +2,19 @@
 set -euo pipefail
 umask 077
 container=dsig-rec-dsig-1
+# Pin the source by engine ID and startup generation, never by mutable name.
+source_identity() {
+  docker container inspect --format '{{.Id}} {{.Image}} {{.State.StartedAt}} {{.State.Status}} {{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.service"}}' "$1"
+}
+identity=$(source_identity "$container")
+read -r cid image started state project service <<< "$identity"
+[[ "$cid" =~ ^[0-9a-f]{64}$ && "$image" =~ ^sha256:[0-9a-f]{64}$ ]]
+[[ -n "$started" && "$state" == running && "$project" == dsig-rec && "$service" == dsig ]]
+assert_source() {
+  [[ "$(source_identity "$container")" == "$identity" && "$(source_identity "$cid")" == "$identity" ]]
+}
+assert_source
+docker exec "$cid" python -c 'import os; assert os.environ.get("DSIG_ENV") == "REC"'
 directory="${DSIG_BACKUP_DIR:-$HOME/dsig-backups}"
 mkdir -p -m 700 -- "$directory"
 [[ -d "$directory" && ! -L "$directory" && -O "$directory" ]]
@@ -14,8 +27,8 @@ stage=''
 remote=''
 cleanup() {
   if [[ "$remote" =~ ^/tmp/dsig-backup\.[a-zA-Z0-9]+$ ]]; then
-    docker exec "$container" rm -f -- "$remote/archive.dsigbak" "$remote/restored.sqlite3" || true
-    docker exec "$container" rmdir -- "$remote" || true
+    docker exec "$cid" rm -f -- "$remote/archive.dsigbak" "$remote/restored.sqlite3" || true
+    docker exec "$cid" rmdir -- "$remote" || true
   fi
   if [[ -n "$stage" ]]; then rm -f -- "$stage"; fi
 }
@@ -23,17 +36,23 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 [[ ! -e "$destination" && ! -L "$destination" ]]
-docker exec "$container" python preflight.py
-remote=$(docker exec "$container" mktemp -d /tmp/dsig-backup.XXXXXXXX)
+docker exec "$cid" python preflight.py
+remote=$(docker exec "$cid" mktemp -d /tmp/dsig-backup.XXXXXXXX)
 [[ "$remote" =~ ^/tmp/dsig-backup\.[a-zA-Z0-9]+$ ]]
 stage=$(mktemp "$directory/.partial.XXXXXXXX")
-docker exec "$container" python server.py --backup-encrypted "$remote/archive.dsigbak"
-docker exec "$container" python server.py --restore-isolated "$remote/archive.dsigbak" "$remote/restored.sqlite3"
-docker exec "$container" cat "$remote/archive.dsigbak" > "$stage"
+docker exec "$cid" python server.py --backup-encrypted "$remote/archive.dsigbak"
+docker exec "$cid" python server.py --restore-isolated "$remote/archive.dsigbak" "$remote/restored.sqlite3"
+docker exec "$cid" cat "$remote/archive.dsigbak" > "$stage"
 [[ -s "$stage" ]]
-expected=$(docker exec "$container" sha256sum "$remote/archive.dsigbak")
+expected=$(docker exec "$cid" sha256sum "$remote/archive.dsigbak")
 actual=$(sha256sum "$stage")
 [[ "${expected%% *}" =~ ^[0-9a-f]{64}$ && "${expected%% *}" == "${actual%% *}" ]]
+assert_source
+# Remove the plaintext restore and encrypted temporary copy before publishing.
+docker exec "$cid" rm -f -- "$remote/archive.dsigbak" "$remote/restored.sqlite3"
+docker exec "$cid" rmdir -- "$remote"
+remote=''
+assert_source
 ln -T -- "$stage" "$destination"
 echo "Verified backup: $destination"
 sha256sum "$destination"
