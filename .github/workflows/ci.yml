@@ -48,6 +48,7 @@ jobs:
           node scripts/test-public-hero-preview.mjs
           node scripts/test-public-sector-preview.mjs
           node scripts/test-public-expertise-preview.mjs
+          node scripts/test-public-solution-preview.mjs
           node scripts/test-public-indexing.mjs
           node scripts/test-public-release-gate.mjs
           node scripts/test-legal-compliance.mjs
