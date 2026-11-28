@@ -6,6 +6,7 @@ Never reuse the configured application database or send external requests.
 import json
 import os
 import sqlite3
+import secrets
 import subprocess
 import sys
 import tempfile
@@ -17,16 +18,20 @@ if __name__=='__main__' and sys.flags.isolated:
     sys.path.insert(0,str(Path(__file__).resolve().parent))
 
 from operations import verify,readonly,REQUIRED_TABLES
+from rec_synthetic_business_probe import exercise
 
 
-def probe():
-    if os.environ.get('DSIG_ENV')!='REC':
+def probe(*,business=False):
+    if type(business) is not bool or os.environ.get('DSIG_ENV')!='REC':
         raise ValueError('REC only')
     with tempfile.TemporaryDirectory(prefix='dsig-app-probe-') as directory:
         db=Path(directory)/'synthetic.sqlite3'
         env=dict(PATH='/usr/local/bin:/usr/bin:/bin',DSIG_ENV='REC',
                  DSIG_DB=str(db),PYTHONDONTWRITEBYTECODE='1',
                  DSIG_CONTAINER='0',HOME=directory)
+        token=secrets.token_urlsafe(48)
+        if business:
+            env['DSIG_ADMIN_TOKEN']=token
         # Use the actual application handler and schema, with a loopback
         # server bound to an OS-assigned port. No workers or SMTP configuration.
         code="""import json,server
@@ -64,9 +69,17 @@ http.serve_forever()
                     raise ValueError('schema rejected')
                 if conn.execute('SELECT count(*) FROM requests').fetchone()!=(0,):
                     raise ValueError('unexpected data')
-            return dict(status='PASS',health=True,ready=True,schema=True,
+            result=dict(status='PASS',health=True,ready=True,schema=True,
                         sqlite_integrity=True,synthetic_data_only=True,
                         production_authorized=False,activation_executed=False)
+            if business:
+                result.update(exercise(opener,'http://127.0.0.1:'+str(port),token,
+                                       lambda: closing(readonly(db))))
+                verify(db)
+                with closing(readonly(db)) as conn:
+                    if conn.execute('PRAGMA foreign_key_check').fetchall():
+                        raise ValueError('business integrity rejected')
+            return result
         finally:
             if child.poll() is None:
                 child.terminate()
