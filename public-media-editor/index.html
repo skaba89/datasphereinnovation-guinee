@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DSIG — Atelier médias local</title><link rel="stylesheet" href="./media-editor.css"></head>
+<body><main><header><p>DSIG · ATELIER LOCAL</p><h1>Préparer un média</h1><p>Créer un dossier de métadonnées pour le traitement local. Aucun fichier n'est envoyé à un serveur ni publié.</p></header>
+<div class="workspace"><form id="editor"><label for="file">Image PNG ou WebP (2 Mio maximum)</label><input id="file" type="file" accept="image/png,image/webp" required>
+<label for="id">Identifiant</label><input id="id" required maxlength="64" pattern="[a-z0-9][a-z0-9-]{0,63}">
+<label for="kind">Catégorie</label><select id="kind"><option value="photo">Photographie</option><option value="sector">Secteur</option><option value="hero">Bannière</option><option value="illustration">Illustration</option><option value="logo">Logo</option></select>
+<label for="sourceUrl">Source HTTPS</label><input id="sourceUrl" type="url" maxlength="2048" required>
+<label for="rights">Droits déclarés (revue obligatoire)</label><select id="rights" required><option value="">Sélectionner</option><option value="owned">Propriété DSIG</option><option value="licensed">Licence</option><option value="permission-granted">Autorisation</option><option value="public-domain">Domaine public</option></select>
+<label for="altFr">Texte alternatif FR</label><input id="altFr" maxlength="250" required>
+<label for="altEn">Texte alternatif EN</label><input id="altEn" maxlength="250" required>
+<button type="submit" id="export" disabled>Exporter les métadonnées JSON</button><p id="status" role="status"></p></form>
+<section aria-label="Informations du fichier"><h2>Fichier sélectionné</h2><p id="file-info">Aucune image sélectionnée.</p><p>Le décodage, les dimensions, la compression et la détection des doublons seront contrôlés lors de l'import local par le moteur existant. L'empreinte ne valide ni le contenu ni les droits d'utilisation.</p><p id="checksum"></p></section></div></main><script type="module" src="./media-editor.mjs"></script></body></html>
