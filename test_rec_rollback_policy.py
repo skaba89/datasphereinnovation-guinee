@@ -75,7 +75,8 @@ class RollbackPolicyTests(unittest.TestCase):
         self.blocked()
 
     def test_wrong_target_image(self):
-        self.compatibility['target_image_id']='sha256:'+'c'*64
+        self.compatibility['target_image_id']=self.f.candidate['image_id']
+        self.assertNotEqual(self.compatibility['target_image_id'],self.f.active['image_id'])
         self.blocked()
 
     def test_real_scope_refused(self):
