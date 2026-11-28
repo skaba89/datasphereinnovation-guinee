@@ -84,8 +84,9 @@ try{
   assert.equal(html.split('class="public-reference-intro"').length,2);
   const sectorMega=html.match(/<details class="corporate-mega public-sector-mega">[\s\S]*?<\/details>/)?.[0];
   assert(sectorMega,name+' missing sector mega menu');
+  assert(sectorMega.includes('href="'+(name==='en.html'?'/sectors.html':'/secteurs.html')+'"'));
   for(const sector of sectors)assert(sectorMega.includes('href="/'+(name==='en.html'?'sectors':'secteurs')+'-'+sector.slug+'.html"'),name+' missing '+sector.slug);
-  assert.equal([...sectorMega.matchAll(/<a href=/g)].length,sectors.length);
+  assert.equal([...sectorMega.matchAll(/<a href=/g)].length,sectors.length+1);
   assert(!fs.readFileSync(new URL('../dist/'+name,import.meta.url),'utf8').includes('public-sector-mega'));
 
   assert.equal([...html.matchAll(/class="public-tech-benefit"/g)].length,6);

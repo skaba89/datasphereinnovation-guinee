@@ -322,7 +322,7 @@ export function build(out,contact,options={}){
    const items=family.slugs.map(slug=>sectors.find(sector=>sector.slug===slug)).filter(Boolean);
    return items.length?'<div><strong>'+esc(family[lang])+'</strong>'+items.map(sector=>'<a href="'+sectorPath(lang,sector.slug)+'">'+esc(sectorMenuLabels[sector.slug]?.[english?1:0]??sector[lang].title)+'</a>').join('')+'</div>':'';
   }).join('');
-  const sectorDropdown='<details class="corporate-mega public-sector-mega"><summary>'+(english?'Industries':'Secteurs')+'</summary><div class="corporate-mega-panel">'+sectorMenu+'</div></details>';
+  const sectorDropdown='<details class="corporate-mega public-sector-mega"><summary>'+(english?'Industries':'Secteurs')+'</summary><div class="corporate-mega-panel">'+sectorMenu+'<div><strong>'+(english?'Directory':'Annuaire')+'</strong><a href="'+sectorPath(lang)+'">'+(english?'All industries':'Tous les secteurs')+'</a></div></div></details>';
 
   // Public positioning only: retain the shared REC homepage unchanged.
   const publicHero=english?{
@@ -405,7 +405,7 @@ export function build(out,contact,options={}){
    .replace(/<form id="request">[\s\S]*?<\/form>/,form?publicForm(lang,contact):'<div class="contact-public"><p>'+(english?'Contact our team by email. Do not send sensitive information.':'Contactez notre équipe par e-mail. Ne transmettez pas de données sensibles.')+'</p><a class="btn" href="mailto:'+esc(contact)+'">'+esc(contact)+'</a></div>')
    .replace('<script src="expertise.js"></script>','').replace('<script src="app.js"></script>','<script src="public-menu.js"></script>'+(form?'<script defer src="public-contact.js"></script>':''))
    .replace('<a href="#offres">'+(english?'Our services':'Nos offres')+'</a>','<a href="'+offerPath(lang)+'">'+(english?'Our services':'Nos offres')+'</a>')
-   .replace('</nav>','<a href="'+offerPath(lang,'saas')+'">'+(english?'Solutions':'Solutions')+'</a>'+sectorDropdown+'<a href="'+sectorPath(lang)+'">'+(english?'All industries':'Tous les secteurs')+'</a><a href="'+blogPath(lang)+'">Blog</a><a href="'+home(english?'fr':'en')+'" hreflang="'+(english?'fr':'en')+'">'+(english?'Français':'English')+'</a></nav>')
+   .replace('</nav>','<a href="'+offerPath(lang,'saas')+'">'+(english?'Solutions':'Solutions')+'</a>'+sectorDropdown+'<a href="'+blogPath(lang)+'">Blog</a><a href="'+home(english?'fr':'en')+'" hreflang="'+(english?'fr':'en')+'">'+(english?'Français':'English')+'</a></nav>')
    .replaceAll('href="index.html','href="/');
   const title=english?'DSIG | Multiservice consulting, technology and business solutions':'DSIG Guinée | Conseil multiservices, technologies et solutions métiers';
   const description=english?'Consulting, data, AI, transport, logistics, industry and business solutions for organisations in Guinea, Africa and internationally.':'Conseil, Data, IA, transport, logistique, industrie et solutions métiers pour les organisations en Guinée, en Afrique et à l’international.';
