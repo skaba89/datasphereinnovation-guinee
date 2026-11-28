@@ -1,0 +1,82 @@
+"""Browser qualification of the local design studio, including export to the CLI."""
+import functools
+import http.server
+import json
+import pathlib
+import subprocess
+import tempfile
+import threading
+import unittest
+from playwright.sync_api import sync_playwright
+
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+
+class DesignEditorTests(unittest.TestCase):
+    def test_editor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp)
+            registry=root/"slots.json"
+            subprocess.run(["node","scripts/export-public-media-slots.mjs",str(registry)],cwd=ROOT,check=True)
+            slots=json.loads(registry.read_text())
+            self.assertEqual(len(slots["slots"]),60)
+            items=[{"id":kind+"-test","kind":kind,"status":"DRAFT","rights_review":"PENDING","publication_authorized":False,"sha256":"a"*64,"altFr":"Image "+kind} for kind in ("hero","sector","photo","illustration")]
+            catalog={"schema_version":1,"publication_authorized":False,"items":items}
+            handler=functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(ROOT))
+            with http.server.ThreadingHTTPServer(("127.0.0.1",0),handler) as server:
+                thread=threading.Thread(target=server.serve_forever,daemon=True)
+                thread.start()
+                base=f"http://127.0.0.1:{server.server_port}"
+                try:
+                    with sync_playwright() as pw:
+                        browser=pw.chromium.launch()
+                        for width in (390,768,1366,1920):
+                            with self.subTest(width=width):
+                                context=browser.new_context(viewport={"width":width,"height":900},accept_downloads=True)
+                                context.route("**/*",lambda r:r.continue_() if r.request.url.startswith(base+"/") else r.abort())
+                                page=context.new_page()
+                                errors=[]
+                                page.on("pageerror",lambda e:errors.append(str(e)))
+                                self.assertEqual(page.goto(base+"/public-design-editor/").status,200)
+                                page.locator("#color-night").wait_for()
+                                self.assertEqual(page.locator("#preset").input_value(),"violet")
+                                self.assertEqual(page.locator("#color-night").input_value().upper(),"#350950")
+                                self.assertTrue(page.locator("#export").is_disabled())
+                                page.locator("#slots").set_input_files(str(registry))
+                                page.wait_for_function("document.querySelectorAll('#assignments select').length===60")
+                                page.locator("#catalog").set_input_files({"name":"catalog.json","mimeType":"application/json","buffer":json.dumps(catalog).encode()})
+                                page.wait_for_function("!document.querySelector('#export').disabled")
+                                for slot,kind in (("home-hero","hero"),("sector-mines","sector"),("expertise-data-engineering","photo"),("solution-mines","illustration")):
+                                    select=page.locator("#slot-"+slot)
+                                    self.assertEqual(select.locator("option").count(),2)
+                                    select.select_option(kind+"-test")
+                                page.locator("#filter").fill("sector-mines")
+                                self.assertEqual(page.locator("#assignments select").count(),1)
+                                self.assertEqual(page.locator("#slot-sector-mines").input_value(),"sector-test")
+                                page.locator("#filter").fill("")
+                                self.assertEqual(page.locator("#assignments select").count(),60)
+                                page.locator("#catalog").set_input_files({"name":"bad.json","mimeType":"application/json","buffer":json.dumps({**catalog,"publication_authorized":True}).encode()})
+                                page.wait_for_function("document.querySelector('#status').textContent.includes('Import refusé')")
+                                self.assertEqual(page.locator("#slot-home-hero").input_value(),"hero-test")
+                                page.locator("#color-night").fill("#ffffff")
+                                self.assertTrue(page.locator("#export").is_disabled())
+                                page.select_option("#preset","violet")
+                                self.assertTrue(page.locator("#export").is_enabled())
+                                with page.expect_download() as event:
+                                    page.locator("#export").click()
+                                target=root/("config-"+str(width)+".json")
+                                event.value.save_as(target)
+                                config=json.loads(target.read_text())
+                                self.assertEqual(config["colors"],{"night":"#350950","primary":"#4A1590","accent":"#622A96","gold":"#C6A467","surface":"#F3EFFB"})
+                                self.assertEqual({a["slot"]:a["mediaId"] for a in config["assignments"]},{"home-hero":"hero-test","sector-mines":"sector-test","expertise-data-engineering":"photo-test","solution-mines":"illustration-test"})
+                                page.locator("#slot-home-hero").select_option("")
+                                self.assertEqual(page.locator("#slot-home-hero").input_value(),"")
+                                self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"))
+                                self.assertEqual(errors,[])
+                                context.close()
+                        browser.close()
+                finally:
+                    server.shutdown()
+                    thread.join(timeout=5)
+
+if __name__=="__main__":
+    unittest.main()

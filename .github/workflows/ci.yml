@@ -92,6 +92,7 @@ jobs:
           python scripts/test-public-expertise-preview-browser.py -v
           python scripts/test-public-solution-preview-browser.py -v
           python scripts/test-public-design-preview-browser.py -v
+          python scripts/test-public-design-editor-browser.py -v
   docker-smoke:
     runs-on: ubuntu-latest
     steps:
