@@ -82,6 +82,10 @@ try{
   assert(!/Offres de prestations à cadrer|Compétences issues des missions|Références issues du parcours|Services are scoped according|Skills drawn from the founder|References from the founder/.test(html));
   assert(html.includes(name==='en.html'?'they are not contractual references or partnerships':'elles ne constituent pas des références contractuelles ou des partenariats'));
   assert.equal(html.split('class="public-reference-intro"').length,2);
+  const disclosures=[...html.matchAll(/<details class="expertise-group public-expertise-disclosure"([^>]*)>/g)];
+  assert(disclosures.length>1,name+' missing expertise disclosures');
+  assert.equal(disclosures.filter(d=>d[1].includes(' open')).length,1);
+  assert(!fs.readFileSync(new URL('../dist/'+name,import.meta.url),'utf8').includes('public-expertise-disclosure'));
   const sectorMega=html.match(/<details class="corporate-mega public-sector-mega">[\s\S]*?<\/details>/)?.[0];
   assert(sectorMega,name+' missing sector mega menu');
   assert(sectorMega.includes('href="'+(name==='en.html'?'/sectors.html':'/secteurs.html')+'"'));
