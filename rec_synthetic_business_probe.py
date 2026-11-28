@@ -57,5 +57,36 @@ def exercise(opener,base,token,conn_factory):
             raise ValueError('CRM status rejected')
         if db.execute('SELECT previous_status,new_status FROM request_events WHERE request_id=?',(a,)).fetchall()!=[('NOUVELLE','QUALIFIEE')]:
             raise ValueError('audit history rejected')
-    return dict(intake=True,crm_deduplication=True,status_transition=True,
+    # A qualified request promotes its existing lead, and a repeated
+    # conversion must return the same opportunity without duplicate writes.
+    call('/api/admin/requests/'+b+'/convert','POST',{},True,409)
+    call(path+'/convert','POST',{},expected=401)
+    converted=call(path+'/convert','POST',{},True,201)
+    repeated=call(path+'/convert','POST',{},True,200)
+    if (converted!=repeated or converted['opportunity_id']!=leads[a][0]
+            or converted['status']!='QUALIFIE' or converted['quotes']!=0
+            or converted['missions']!=0):
+        raise ValueError('conversion rejected')
+    directory='/api/admin/crm/organizations'
+    organizations=call(directory,authorized=True)
+    if organizations['total']!=1 or len(organizations['items'])!=1:
+        raise ValueError('organization count rejected')
+    org=organizations['items'][0]
+    if org['name']!=payload['org'] or org['kind']!='PROSPECT' or org['opportunities']!=1:
+        raise ValueError('organization link rejected')
+    fields=dict(name='  SYNTHETIC   ORGANIZATION ',kind='PROSPECT',country='',notes='')
+    call(directory,'POST',fields,True,409)
+    call(directory+'/'+org['id']+'/convert','POST',{'version':org['version']},True,409)
+    with conn_factory() as db:
+        if db.execute('SELECT count(*) FROM opportunities').fetchone()!=(1,):
+            raise ValueError('duplicate opportunity')
+        if db.execute('SELECT request_id,opportunity_id FROM request_opportunities').fetchall()!=[(a,leads[a][0])]:
+            raise ValueError('conversion trace rejected')
+        if db.execute('SELECT opportunity_id,organization_id FROM organization_links').fetchall()!=[(leads[a][0],org['id'])]:
+            raise ValueError('organization trace rejected')
+        if db.execute('SELECT kind FROM organizations').fetchall()!=[('PROSPECT',)]:
+            raise ValueError('premature client conversion')
+    return dict(request_conversion=True,conversion_idempotent=True,
+                organization_link=True,organization_deduplication=True,
+                premature_client_conversion_refused=True,intake=True,crm_deduplication=True,status_transition=True,
                 authorization_negative=True,optimistic_conflict=True)
