@@ -73,6 +73,10 @@ jobs:
         run: python -m unittest -v browser_e2e
       - name: Public theme editor browser tests
         run: python scripts/test-public-theme-editor-browser.py -v
+      - name: Public media editor browser tests
+        run: |
+          python -m pip install -r scripts/requirements-public-media.txt
+          python scripts/test-public-media-editor-browser.py -v
   docker-smoke:
     runs-on: ubuntu-latest
     steps:
