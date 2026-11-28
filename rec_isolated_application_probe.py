@@ -9,10 +9,12 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
-import time
 import urllib.request
 from pathlib import Path
 from contextlib import closing
+
+if __name__=='__main__' and sys.flags.isolated:
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
 
 from operations import verify,readonly,REQUIRED_TABLES
 

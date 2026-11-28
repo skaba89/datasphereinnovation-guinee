@@ -24,12 +24,25 @@ def inventory(invoke):
     return ids
 
 
-def execute(record,source,target,*,expected_head,invoke=command):
+APPLICATION_COMMAND=['-I','-B','/app/rec_isolated_application_probe.py']
+APPLICATION_RESULT=dict(status='PASS',health=True,ready=True,schema=True,
+    sqlite_integrity=True,synthetic_data_only=True,production_authorized=False,
+    activation_executed=False)
+
+
+def execute(record,source,target,*,expected_head,invoke=command,application=False):
     checks=dict.fromkeys(('plan','image','created','inspection','probe','cleanup'),False)
+    workload=['-I','-B','-c',PROBE]
+    scope='isolated_synthetic_lifecycle'
     cid=None
     owned=False
     attempted=False
     try:
+        if type(application) is not bool:
+            raise ValueError('invalid workload selector')
+        if application:
+            workload=APPLICATION_COMMAND.copy()
+            scope='isolated_application_lifecycle'
         report=plan(record,source,target,expected_head=expected_head)
         checks['plan']=report['status']=='PASS'
         if not checks['plan']:
@@ -58,7 +71,7 @@ def execute(record,source,target,*,expected_head,invoke=command):
             args.extend(['--env',key+'='+value])
         for key,value in spec['labels'].items():
             args.extend(['--label',key+'='+value])
-        args.extend([image,'-I','-B','-c',PROBE])
+        args.extend([image,*workload])
         attempted=True
         cid=invoke(args).decode().strip()
         if not re.fullmatch(r'[0-9a-f]{64}',cid) or cid in initial:
@@ -75,16 +88,19 @@ def execute(record,source,target,*,expected_head,invoke=command):
         checks['inspection']=(inspect_policy(record,source,target,observed,
             expected_head=expected_head,container_id=cid)['status']=='PASS'
             and observed['Config']['Entrypoint']==['/usr/local/bin/python']
-            and observed['Config']['Cmd']==['-I','-B','-c',PROBE]
+            and observed['Config']['Cmd']==workload
             and observed['HostConfig']['RestartPolicy']['Name'] in ('','no'))
         if not checks['inspection']:
             raise ValueError('inspection rejected')
         result=json.loads(invoke([DOCKER,'container','start','--attach',cid]))
+        expected_result=APPLICATION_RESULT if application else dict(status='PASS',synthetic_sqlite=True)
         finished=inspect(cid,invoke)
         checks['probe']=(ownership(finished) and finished['State']['Status']=='exited'
             and finished['State']['Running'] is False and finished['State']['ExitCode']==0
-            and set(result)=={'status','synthetic_sqlite'} and result['status']=='PASS'
-            and result['synthetic_sqlite'] is True)
+            and isinstance(result,dict)
+            and set(result)==set(expected_result)
+            and all(result[k] is v if type(v) is bool else result[k]==v
+                    for k,v in expected_result.items()))
     except ERRORS:
         pass
     finally:
@@ -99,6 +115,6 @@ def execute(record,source,target,*,expected_head,invoke=command):
             except ERRORS:
                 pass
     return dict(status='PASS' if all(checks.values()) else 'BLOCKED',checks=checks,
-                scope='isolated_synthetic_lifecycle',cleanup_independently_verified=checks['cleanup'],
+                scope=scope,cleanup_independently_verified=checks['cleanup'],
                 manual_review_required=attempted and not checks['cleanup'],
                 operational_permit=False,live_state_verified=False,**FLAGS)
