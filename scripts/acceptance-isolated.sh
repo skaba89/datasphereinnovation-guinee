@@ -31,7 +31,7 @@ docker build --label "org.opencontainers.image.revision=$commit" -t "$image" "$s
 image_id=$(docker image inspect --format '{{.Id}}' "$image")
 [[ "$image_id" =~ ^sha256:[0-9a-f]{64}$ ]]
 python3 scripts/verify-prod-image.py "$commit" "$image_id" --qualification-local --require-revision
-# Test-only derivative: host-side release tooling needs Git in the isolated suite.
+# Test-only derivative: host-side release tooling needs Git and flock (util-linux) in the isolated suite.
 # Keep the deployable application image unchanged; install dependencies at build time only.
 test_image="dsig-rec-suite-git:$commit"
 [[ "$(docker image inspect --format '{{.Id}}' "$image")" == "$image_id" ]]
@@ -40,7 +40,7 @@ docker build --pull=false --build-arg BASE_IMAGE="$image" --label "com.dsig.imag
 ARG BASE_IMAGE
 FROM ${BASE_IMAGE}
 USER root
-RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends git util-linux && rm -rf /var/lib/apt/lists/*
 USER 10001:10001
 DOCKERFILE
 [[ "$(docker image inspect --format '{{.Id}}' "$image")" == "$image_id" ]]
@@ -48,7 +48,7 @@ test_id=$(docker image inspect --format '{{.Id}}' "$test_image")
 [[ "$test_id" =~ ^sha256:[0-9a-f]{64}$ ]]
 [[ "$(docker image inspect --format '{{index .Config.Labels "com.dsig.image.role"}}' "$test_id")" == test-only ]]
 echo "Candidate commit: $commit"
-docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=512m \
+docker run --rm --network none --read-only --tmpfs /tmp:rw,exec,nosuid,nodev,size=512m \
   --cap-drop ALL --security-opt no-new-privileges \
   --mount "type=bind,src=$stage,dst=/suite,readonly" \
   -e DSIG_ENV=REC -e PYTHONDONTWRITEBYTECODE=1 \
