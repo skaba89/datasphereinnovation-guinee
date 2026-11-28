@@ -1,7 +1,11 @@
+import {getSpacingPreset,requireSpacing} from '../scripts/public-spacing.mjs';
 import {defaultTypography,requireTypography} from '../scripts/public-typography.mjs';
 import {palettes,defaultPalette,validateCustomPalette} from '../scripts/public-palettes.mjs';
 const $=id=>document.getElementById(id),roles=['night','primary','accent','gold','surface'],kinds=['hero','sector','photo','illustration'];
-let typography={...defaultTypography};
+let typography={...defaultTypography},spacing=null;
+const spacingFields={};
+const spacingLabels={sectionMobile:['Sections mobile',20,48],sectionDesktop:['Sections ordinateur',32,88],gap:['Entre les cartes',10,28],cardPadding:['Marges internes',12,28]};
+
 let previewToken=null,previewBusy=false;
 let slots=[],items=[],assigned=new Map(),colors={...palettes[defaultPalette]},registryReady=false,catalogReady=false;
 const revision={slots:0,catalog:0,config:0};
@@ -15,7 +19,25 @@ const typeFields={};
 for(const [key,value] of Object.entries(defaultTypography)){const wrap=document.createElement('div'),label=document.createElement('label'),input=document.createElement('input');label.htmlFor='type-'+key;label.textContent=key.replace('Mobile',' — mobile').replace('Desktop',' — ordinateur');input.id=label.htmlFor;input.type='number';input.step='1';input.min='16';input.max='44';input.value=value;input.addEventListener('input',()=>{typography[key]=input.valueAsNumber;update();});wrap.append(label,input);$('typography-fields').append(wrap);typeFields[key]=input;}
 function loadTypography(value){typography={...value};for(const key of Object.keys(typeFields))typeFields[key].value=typography[key];}
 $('typography-reset').addEventListener('click',()=>{loadTypography(defaultTypography);update();});
-function update(){let typeValid=true;try{requireTypography(typography);}catch{typeValid=false;}$('typography-status').textContent=typeValid?'Tailles conformes.':'Tailles ou hiérarchie invalides.';if(typeValid)for(const node of $('type-sample').querySelectorAll('[data-heading]')){const key=node.dataset.heading;node.style.fontSize='clamp('+typography[key+'Mobile']+'px,2.8vw,'+typography[key+'Desktop']+'px)';}const v=validateCustomPalette(colors);$('contrast').textContent=v.valid?'Contrastes vérifiés — revue visuelle nécessaire.':'Contrastes insuffisants.';for(const [role,value] of Object.entries(v.colors))$('sample').style.setProperty('--'+role,value);$('export').disabled=!(v.valid&&typeValid&&registryReady&&catalogReady);$('config-import').disabled=!(registryReady&&catalogReady);$('preview').disabled=!previewToken||previewBusy||$('export').disabled;}
+for(const [key,[name,min,max]] of Object.entries(spacingLabels)){
+ const wrap=document.createElement('div'),label=document.createElement('label'),input=document.createElement('input');
+ label.htmlFor='spacing-'+key;label.textContent=name+' (px)';input.id=label.htmlFor;input.type='number';input.min=min;input.max=max;input.step='1';
+ input.addEventListener('input',()=>{if(spacing===null)return;spacing[key]=input.valueAsNumber;$('spacing-preset').value='custom';update();});
+ wrap.append(label,input);$('spacing-fields').append(wrap);spacingFields[key]=input;
+}
+function loadSpacing(value){
+ spacing=value===null?null:{...value};
+ const selected=spacing===null?'original':['compact','comfortable'].find(id=>Object.keys(spacingLabels).every(k=>getSpacingPreset(id)[k]===spacing[k]))??'custom';
+ $('spacing-preset').value=selected;
+ for(const [key,input] of Object.entries(spacingFields)){input.disabled=spacing===null;input.value=spacing===null?'':spacing[key];}
+}
+$('spacing-preset').addEventListener('change',()=>{const id=$('spacing-preset').value;if(id==='custom'){if(spacing===null)loadSpacing(getSpacingPreset('compact'));$('spacing-preset').value='custom';}else loadSpacing(getSpacingPreset(id));update();});
+$('spacing-reset').addEventListener('click',()=>{loadSpacing(null);update();});
+loadSpacing(null);
+function update(){let spacingValid=true;try{if(spacing!==null)requireSpacing(spacing);}catch{spacingValid=false;}
+ $('spacing-status').textContent=!spacingValid?'Espacements invalides.':spacing===null?'Design original conservé.':'Espacements conformes.';
+ if(spacingValid){const sample=$('spacing-sample');for(const k of Object.keys(spacingLabels))sample.style.removeProperty('--'+k);if(spacing!==null)for(const [k,v] of Object.entries(spacing))sample.style.setProperty('--'+k,v+'px');}
+ let typeValid=true;try{requireTypography(typography);}catch{typeValid=false;}$('typography-status').textContent=typeValid?'Tailles conformes.':'Tailles ou hiérarchie invalides.';if(typeValid)for(const node of $('type-sample').querySelectorAll('[data-heading]')){const key=node.dataset.heading;node.style.fontSize='clamp('+typography[key+'Mobile']+'px,2.8vw,'+typography[key+'Desktop']+'px)';}const v=validateCustomPalette(colors);$('contrast').textContent=v.valid?'Contrastes vérifiés — revue visuelle nécessaire.':'Contrastes insuffisants.';for(const [role,value] of Object.entries(v.colors))$('sample').style.setProperty('--'+role,value);$('export').disabled=!(v.valid&&typeValid&&spacingValid&&registryReady&&catalogReady);$('config-import').disabled=!(registryReady&&catalogReady);$('preview').disabled=!previewToken||previewBusy||$('export').disabled;}
 function load(id){colors={...palettes[id]};$('preset').value=id;for(const role of roles)fields[role].value=colors[role];update();}
 $('preset').addEventListener('change',()=>{if(Object.hasOwn(palettes,$('preset').value))load($('preset').value);});
 function validateSlots(v){if(!v||v.schema_version!==1||v.publication_authorized!==false||!Array.isArray(v.slots)||v.slots.length>200)throw Error('Registre invalide');const seen=new Set();return v.slots.map(x=>{if(!x||typeof x.slot!=='string'||! /^[a-z0-9-]{1,100}$/.test(x.slot)||seen.has(x.slot)||!kinds.includes(x.kind))throw Error('Emplacement invalide');seen.add(x.slot);return {slot:x.slot,kind:x.kind};});}
@@ -29,11 +51,12 @@ load(defaultPalette);
 const exact=(x,keys)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 async function digest(value){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value)))),b=>b.toString(16).padStart(2,'0')).join('');}
 async function readConfig(value){
- let nextColors,entries,saved=false,nextTypography=defaultTypography;
- if(exact(value,['colors','assignments'])||exact(value,['colors','assignments','typography'])){
+ let nextColors,entries,saved=false,nextTypography=defaultTypography,nextSpacing=null;
+ if(exact(value,['colors','assignments'])||exact(value,['colors','assignments','typography'])||exact(value,['colors','assignments','spacing'])||exact(value,['colors','assignments','typography','spacing'])){
+  if(Object.hasOwn(value,'spacing'))nextSpacing=requireSpacing(value.spacing);
   if(Object.hasOwn(value,'typography'))nextTypography=requireTypography(value.typography);
   nextColors=value.colors;entries=value.assignments;
- }else if([1,2].includes(value?.schema_version)&&exact(value,['schema_version','theme','media','id','status','publication_authorized',...(value.schema_version===2?['typography']:[])])&&value.status==='DRAFT'&&value.publication_authorized===false){
+ }else if([1,2,3].includes(value?.schema_version)&&exact(value,['schema_version','theme','media','id','status','publication_authorized',...(value.schema_version>=2?['typography']:[]),...(value.schema_version===3?['spacing']:[])])&&value.status==='DRAFT'&&value.publication_authorized===false){
   saved=true;
   let theme=null;
   if(value.theme!==null){
@@ -47,7 +70,8 @@ async function readConfig(value){
   nextColors=theme?.colors??null;entries=value.media;
   if(!Array.isArray(entries))throw Error('Invalid media');
   const media=entries.map(m=>{if(!exact(m,['slot','mediaId','source_sha256']))throw Error('Invalid media');return {slot:m.slot,mediaId:m.mediaId,source_sha256:m.source_sha256};});
-  const payload={schema_version:value.schema_version,theme,media};if(value.schema_version===2){nextTypography=requireTypography(value.typography);payload.typography=nextTypography;}
+  const payload={schema_version:value.schema_version,theme,media};if(value.schema_version>=2){nextTypography=requireTypography(value.typography);payload.typography=nextTypography;}
+  if(value.schema_version===3){nextSpacing=requireSpacing(value.spacing);payload.spacing=nextSpacing;}
   if(value.id!==await digest(payload))throw Error('Design integrity mismatch');
  }
  else throw Error('Invalid configuration');
@@ -60,7 +84,7 @@ async function readConfig(value){
   if(!slot||!item||slot.kind!==item.kind||(saved&&item.sha256!==e.source_sha256))throw Error('Incompatible media');
   next.set(e.slot,e.mediaId);
  }
- return {colors:v.colors,assigned:next,typography:nextTypography};
+ return {colors:v.colors,assigned:next,typography:nextTypography,spacing:nextSpacing};
 }
 $('config-import').addEventListener('change',async()=>{
  const current=++revision.config,slotRevision=revision.slots,catalogRevision=revision.catalog,file=$('config-import').files[0];
@@ -70,7 +94,7 @@ $('config-import').addEventListener('change',async()=>{
   const next=await readConfig(JSON.parse(await file.text()));
   if(current!==revision.config)return;
   if(slotRevision!==revision.slots||catalogRevision!==revision.catalog)throw Error('Inventory changed during import');
-  colors={...next.colors};assigned=next.assigned;loadTypography(next.typography);
+  colors={...next.colors};assigned=next.assigned;loadTypography(next.typography);loadSpacing(next.spacing);
   $('preset').value=Object.keys(palettes).find(id=>roles.every(r=>palettes[id][r]===colors[r]))??'custom';
   for(const role of roles)fields[role].value=colors[role];
   render();$('config-status').textContent='Configuration rouverte — brouillon non publié.';
@@ -78,7 +102,7 @@ $('config-import').addEventListener('change',async()=>{
  finally{if(current===revision.config)$('config-import').value='';}
 });
 
-function currentConfig(){return {typography:requireTypography(typography),colors:validateCustomPalette(colors).colors,assignments:[...assigned].sort(([a],[b])=>a.localeCompare(b)).map(([slot,mediaId])=>({slot,mediaId}))};}
+function currentConfig(){return {...(spacing===null?{}:{spacing:requireSpacing(spacing)}),typography:requireTypography(typography),colors:validateCustomPalette(colors).colors,assignments:[...assigned].sort(([a],[b])=>a.localeCompare(b)).map(([slot,mediaId])=>({slot,mediaId}))};}
 if(location.hostname==='127.0.0.1'){
  fetch('/api/preview-session',{cache:'no-store'}).then(async r=>{if(!r.ok)return;const v=await r.json();if(typeof v.token==='string'&&/^[a-f0-9]{64}$/.test(v.token)){previewToken=v.token;$('preview-status').textContent='Service local connecté.';update();}}).catch(()=>{});
 }
