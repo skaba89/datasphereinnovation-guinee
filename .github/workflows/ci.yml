@@ -34,6 +34,7 @@ jobs:
           node scripts/test-public-site.mjs
           node scripts/test-public-palettes.mjs
           node scripts/test-public-palette-contrast.mjs
+          node scripts/test-public-theme-drafts.mjs
           node scripts/test-public-indexing.mjs
           node scripts/test-public-release-gate.mjs
           node scripts/test-legal-compliance.mjs

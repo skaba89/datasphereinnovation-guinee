@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {createThemeDraft,verifyThemeDraft} from './public-theme-drafts.mjs';
+const colors={night:'#102C26',primary:'#245B43',accent:'#006E69',gold:'#C6A467',surface:'#F1F6F2'};
+const draft=createThemeDraft(colors);
+assert.match(draft.id,/^[0-9a-f]{64}$/);
+assert.equal(draft.status,'DRAFT');
+assert.equal(draft.publication_authorized,false);
+assert.deepEqual(verifyThemeDraft(JSON.parse(JSON.stringify(draft))),draft);
+assert.equal(createThemeDraft({...colors,night:'#102c26'}).id,draft.id);
+assert.notEqual(createThemeDraft({...colors,gold:'#FFFFFF'}).id,draft.id);
+for(const invalid of [{...draft,id:'0'.repeat(64)},{...draft,status:'PUBLISHED'},{...draft,publication_authorized:true},{...draft,colors:{...colors,gold:'#FFFFFF'}},{...draft,extra:true}])assert.throws(()=>verifyThemeDraft(invalid));
+assert.throws(()=>createThemeDraft({...colors,night:'#FFFFFF'}));
+console.log('Public theme draft records PASS');
