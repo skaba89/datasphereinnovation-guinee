@@ -1,0 +1,24 @@
+// Read-only private design library. All records are revalidated against the inventory.
+import fs from 'node:fs';
+import {readDesign} from './public-design-store.mjs';
+import {verifyDesignDraft} from './public-design-draft.mjs';
+import {getPalette} from './public-palettes.mjs';
+export function listDesigns(root,items){
+ const st=fs.lstatSync(root);
+ if(!st.isDirectory()||(st.mode&0o077)!==0)throw Error('Expected a private design directory');
+ const names=fs.readdirSync(root).filter(n=>/^[a-f0-9]{64}\.json$/.test(n)).sort();
+ if(names.length>2000)throw Error('Design library limit exceeded');
+ return names.map(n=>readDesign(root,n.slice(0,-5),items));
+}
+export function compareDesigns(left,right,items){
+ const a=verifyDesignDraft(left,items),b=verifyDesignDraft(right,items);
+ const before=a.theme?.colors??getPalette(),after=b.theme?.colors??getPalette();
+ const colors=Object.keys(before).map(role=>({role,before:before[role],after:after[role],changed:before[role]!==after[role]}));
+ const x=new Map(a.media.map(m=>[m.slot,m])),y=new Map(b.media.map(m=>[m.slot,m]));
+ const media=[...new Set([...x.keys(),...y.keys()])].sort().map(slot=>{
+  const before=x.get(slot)??null,after=y.get(slot)??null;
+  const change=!before?'added':!after?'removed':before.mediaId!==after.mediaId||before.source_sha256!==after.source_sha256?'changed':'unchanged';
+  return {slot,before,after,change};
+ });
+ return {left:a.id,right:b.id,theme_changed:a.theme?.id!==b.theme?.id,colors,media,publication_authorized:false};
+}
