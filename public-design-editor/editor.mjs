@@ -1,5 +1,7 @@
+import {defaultTypography,requireTypography} from '../scripts/public-typography.mjs';
 import {palettes,defaultPalette,validateCustomPalette} from '../scripts/public-palettes.mjs';
 const $=id=>document.getElementById(id),roles=['night','primary','accent','gold','surface'],kinds=['hero','sector','photo','illustration'];
+let typography={...defaultTypography};
 let previewToken=null,previewBusy=false;
 let slots=[],items=[],assigned=new Map(),colors={...palettes[defaultPalette]},registryReady=false,catalogReady=false;
 const revision={slots:0,catalog:0,config:0};
@@ -9,7 +11,11 @@ for(const id of Object.keys(palettes))$('preset').append(option(id,names[id]??id
 $('preset').append(option('custom','Personnalisée'));
 const fields={};
 for(const role of roles){const wrap=document.createElement('div'),label=document.createElement('label'),input=document.createElement('input');label.htmlFor='color-'+role;label.textContent=role;input.id=label.htmlFor;input.type='color';input.addEventListener('input',()=>{colors[role]=input.value;$('preset').value='custom';update();});wrap.append(label,input);$('colors').append(wrap);fields[role]=input;}
-function update(){const v=validateCustomPalette(colors);$('contrast').textContent=v.valid?'Contrastes vérifiés — revue visuelle nécessaire.':'Contrastes insuffisants.';for(const [role,value] of Object.entries(v.colors))$('sample').style.setProperty('--'+role,value);$('export').disabled=!(v.valid&&registryReady&&catalogReady);$('config-import').disabled=!(registryReady&&catalogReady);$('preview').disabled=!previewToken||previewBusy||$('export').disabled;}
+const typeFields={};
+for(const [key,value] of Object.entries(defaultTypography)){const wrap=document.createElement('div'),label=document.createElement('label'),input=document.createElement('input');label.htmlFor='type-'+key;label.textContent=key.replace('Mobile',' — mobile').replace('Desktop',' — ordinateur');input.id=label.htmlFor;input.type='number';input.step='1';input.min='16';input.max='44';input.value=value;input.addEventListener('input',()=>{typography[key]=input.valueAsNumber;update();});wrap.append(label,input);$('typography-fields').append(wrap);typeFields[key]=input;}
+function loadTypography(value){typography={...value};for(const key of Object.keys(typeFields))typeFields[key].value=typography[key];}
+$('typography-reset').addEventListener('click',()=>{loadTypography(defaultTypography);update();});
+function update(){let typeValid=true;try{requireTypography(typography);}catch{typeValid=false;}$('typography-status').textContent=typeValid?'Tailles conformes.':'Tailles ou hiérarchie invalides.';if(typeValid)for(const node of $('type-sample').querySelectorAll('[data-heading]')){const key=node.dataset.heading;node.style.fontSize='clamp('+typography[key+'Mobile']+'px,2.8vw,'+typography[key+'Desktop']+'px)';}const v=validateCustomPalette(colors);$('contrast').textContent=v.valid?'Contrastes vérifiés — revue visuelle nécessaire.':'Contrastes insuffisants.';for(const [role,value] of Object.entries(v.colors))$('sample').style.setProperty('--'+role,value);$('export').disabled=!(v.valid&&typeValid&&registryReady&&catalogReady);$('config-import').disabled=!(registryReady&&catalogReady);$('preview').disabled=!previewToken||previewBusy||$('export').disabled;}
 function load(id){colors={...palettes[id]};$('preset').value=id;for(const role of roles)fields[role].value=colors[role];update();}
 $('preset').addEventListener('change',()=>{if(Object.hasOwn(palettes,$('preset').value))load($('preset').value);});
 function validateSlots(v){if(!v||v.schema_version!==1||v.publication_authorized!==false||!Array.isArray(v.slots)||v.slots.length>200)throw Error('Registre invalide');const seen=new Set();return v.slots.map(x=>{if(!x||typeof x.slot!=='string'||! /^[a-z0-9-]{1,100}$/.test(x.slot)||seen.has(x.slot)||!kinds.includes(x.kind))throw Error('Emplacement invalide');seen.add(x.slot);return {slot:x.slot,kind:x.kind};});}
@@ -17,16 +23,17 @@ function validateCatalog(v){if(!v||v.schema_version!==1||v.publication_authorize
 function render(){const q=$('filter').value.toLowerCase();$('assignments').replaceChildren();for(const slot of slots.filter(s=>s.slot.includes(q))){const row=document.createElement('div'),label=document.createElement('label'),select=document.createElement('select');select.id='slot-'+slot.slot;label.htmlFor=select.id;label.textContent=slot.slot;select.append(option('','Visuel par défaut'));for(const item of items.filter(i=>i.kind===slot.kind))select.append(option(item.id,item.id+' — '+item.altFr));select.value=assigned.get(slot.slot)??'';select.addEventListener('change',()=>{if(select.value)assigned.set(slot.slot,select.value);else assigned.delete(slot.slot);});row.append(label,select);$('assignments').append(row);}update();}
 for(const [id,validator] of [['slots',validateSlots],['catalog',validateCatalog]])$(id).addEventListener('change',async()=>{const current=++revision[id],file=$(id).files[0];if(!file)return;try{if(file.size>4*1024*1024)throw Error('Fichier trop volumineux');const result=validator(JSON.parse(await file.text()));if(current!==revision[id])return;if(id==='slots'){slots=result;registryReady=true;}else{items=result;catalogReady=true;}for(const [slot,media] of assigned){const s=slots.find(x=>x.slot===slot);if(!s||!items.some(x=>x.id===media&&x.kind===s.kind))assigned.delete(slot);}$('status').textContent=slots.length+' emplacements · '+items.length+' médias';render();}catch{if(current===revision[id])$('status').textContent='Import refusé — données précédentes conservées.';}finally{if(current===revision[id])$(id).value='';}});
 $('filter').addEventListener('input',render);
-$('editor').addEventListener('submit',e=>{e.preventDefault();const v=validateCustomPalette(colors);if(!v.valid||!registryReady||!catalogReady)return;const config={colors:v.colors,assignments:[...assigned].sort(([a],[b])=>a.localeCompare(b)).map(([slot,mediaId])=>({slot,mediaId}))};const url=URL.createObjectURL(new Blob([JSON.stringify(config,null,2)+'\n'],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='dsig-design-config.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+$('editor').addEventListener('submit',e=>{e.preventDefault();const v=validateCustomPalette(colors);if($('export').disabled)return;const config=currentConfig();const url=URL.createObjectURL(new Blob([JSON.stringify(config,null,2)+'\n'],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='dsig-design-config.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 load(defaultPalette);
 
 const exact=(x,keys)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 async function digest(value){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value)))),b=>b.toString(16).padStart(2,'0')).join('');}
 async function readConfig(value){
- let nextColors,entries,saved=false;
- if(exact(value,['colors','assignments'])){
+ let nextColors,entries,saved=false,nextTypography=defaultTypography;
+ if(exact(value,['colors','assignments'])||exact(value,['colors','assignments','typography'])){
+  if(Object.hasOwn(value,'typography'))nextTypography=requireTypography(value.typography);
   nextColors=value.colors;entries=value.assignments;
- }else if(exact(value,['schema_version','theme','media','id','status','publication_authorized'])&&value.schema_version===1&&value.status==='DRAFT'&&value.publication_authorized===false){
+ }else if([1,2].includes(value?.schema_version)&&exact(value,['schema_version','theme','media','id','status','publication_authorized',...(value.schema_version===2?['typography']:[])])&&value.status==='DRAFT'&&value.publication_authorized===false){
   saved=true;
   let theme=null;
   if(value.theme!==null){
@@ -40,7 +47,8 @@ async function readConfig(value){
   nextColors=theme?.colors??null;entries=value.media;
   if(!Array.isArray(entries))throw Error('Invalid media');
   const media=entries.map(m=>{if(!exact(m,['slot','mediaId','source_sha256']))throw Error('Invalid media');return {slot:m.slot,mediaId:m.mediaId,source_sha256:m.source_sha256};});
-  if(value.id!==await digest({schema_version:1,theme,media}))throw Error('Design integrity mismatch');
+  const payload={schema_version:value.schema_version,theme,media};if(value.schema_version===2){nextTypography=requireTypography(value.typography);payload.typography=nextTypography;}
+  if(value.id!==await digest(payload))throw Error('Design integrity mismatch');
  }
  else throw Error('Invalid configuration');
  const v=validateCustomPalette(nextColors===null?palettes[defaultPalette]:nextColors);
@@ -52,7 +60,7 @@ async function readConfig(value){
   if(!slot||!item||slot.kind!==item.kind||(saved&&item.sha256!==e.source_sha256))throw Error('Incompatible media');
   next.set(e.slot,e.mediaId);
  }
- return {colors:v.colors,assigned:next};
+ return {colors:v.colors,assigned:next,typography:nextTypography};
 }
 $('config-import').addEventListener('change',async()=>{
  const current=++revision.config,slotRevision=revision.slots,catalogRevision=revision.catalog,file=$('config-import').files[0];
@@ -62,7 +70,7 @@ $('config-import').addEventListener('change',async()=>{
   const next=await readConfig(JSON.parse(await file.text()));
   if(current!==revision.config)return;
   if(slotRevision!==revision.slots||catalogRevision!==revision.catalog)throw Error('Inventory changed during import');
-  colors={...next.colors};assigned=next.assigned;
+  colors={...next.colors};assigned=next.assigned;loadTypography(next.typography);
   $('preset').value=Object.keys(palettes).find(id=>roles.every(r=>palettes[id][r]===colors[r]))??'custom';
   for(const role of roles)fields[role].value=colors[role];
   render();$('config-status').textContent='Configuration rouverte — brouillon non publié.';
@@ -70,7 +78,7 @@ $('config-import').addEventListener('change',async()=>{
  finally{if(current===revision.config)$('config-import').value='';}
 });
 
-function currentConfig(){return {colors:validateCustomPalette(colors).colors,assignments:[...assigned].sort(([a],[b])=>a.localeCompare(b)).map(([slot,mediaId])=>({slot,mediaId}))};}
+function currentConfig(){return {typography:requireTypography(typography),colors:validateCustomPalette(colors).colors,assignments:[...assigned].sort(([a],[b])=>a.localeCompare(b)).map(([slot,mediaId])=>({slot,mediaId}))};}
 if(location.hostname==='127.0.0.1'){
  fetch('/api/preview-session',{cache:'no-store'}).then(async r=>{if(!r.ok)return;const v=await r.json();if(typeof v.token==='string'&&/^[a-f0-9]{64}$/.test(v.token)){previewToken=v.token;$('preview-status').textContent='Service local connecté.';update();}}).catch(()=>{});
 }
