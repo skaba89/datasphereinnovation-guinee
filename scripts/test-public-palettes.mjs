@@ -38,3 +38,22 @@ try{
  }
 }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 console.log('Public palette export PASS');
+
+const customTmp=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-custom-palette-'));
+try{
+ const custom={night:'#102C26',primary:'#245B43',accent:'#006E69',gold:'#C6A467',surface:'#F1F6F2'};
+ const invalid=path.join(customTmp,'invalid');
+ assert.throws(()=>build(invalid,'contact@dsig-consulting.com',{customPalette:{...custom,night:'#FFFFFF'}}));
+ assert.throws(()=>build(invalid,'contact@dsig-consulting.com',{palette:'ocean',customPalette:custom}));
+ assert(!fs.existsSync(invalid));
+ const out=path.join(customTmp,'draft');
+ assert.equal(build(out,'contact@dsig-consulting.com',{customPalette:custom}),120);
+ for(const name of fs.readdirSync(out).filter(n=>n.endsWith('.html'))){
+  const html=fs.readFileSync(path.join(out,name),'utf8');
+  const link=html.match(/<link rel="stylesheet" href="\/([^"\/]+)">/);
+  assert(link,name);
+  const css=fs.readFileSync(path.join(out,link[1]),'utf8');
+  assert(css.includes('--dsig-theme-night:#102C26'),name);
+ }
+}finally{fs.rmSync(customTmp,{recursive:true,force:true});}
+console.log('Custom public palette export PASS');
