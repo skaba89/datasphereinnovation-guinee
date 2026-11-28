@@ -532,6 +532,7 @@ def main():
     parser.add_argument("--backup", metavar="FILE", help="Sauvegarde SQLite privée, fichier inexistant")
     parser.add_argument("--backup-encrypted", metavar="FILE", help="Sauvegarde chiffrée, fichier inexistant")
     parser.add_argument("--restore-isolated", nargs=2, metavar=("BACKUP","DESTINATION"), help="Restauration chiffrée vers une nouvelle base isolée")
+    parser.add_argument("--verify-encrypted-backup", metavar="FILE", help="REC : vérifier une sauvegarde sans publier de copie SQLite")
     parser.add_argument("--check-db", action="store_true", help="Vérification de l'intégrité SQLite, lecture seule")
     parser.add_argument("--rotate-documents", metavar="COPY", help="Rotation des documents sur une copie isolée, serveur arrêté")
     parser.add_argument("--refresh-notifications", action="store_true", help="Calcul des rappels internes (DEV/REC)")
@@ -549,7 +550,7 @@ def main():
     mode = os.environ.get('DSIG_ENV', 'REC')
     if mode not in ('DEV', 'REC'):
         raise SystemExit('Production bloquée : validation de sécurité requise.')
-    if sum(bool(x) for x in (args.export,args.backup,args.backup_encrypted,args.restore_isolated,args.check_db,args.rotate_documents,args.refresh_notifications,args.send_contact_notifications,args.send_account_invitations,args.contact_mail_status,args.weekly_report,args.send_weekly_report,args.automation_preview,args.purge_requests))>1:
+    if sum(bool(x) for x in (args.export,args.backup,args.backup_encrypted,args.restore_isolated,args.verify_encrypted_backup,args.check_db,args.rotate_documents,args.refresh_notifications,args.send_contact_notifications,args.send_account_invitations,args.contact_mail_status,args.weekly_report,args.send_weekly_report,args.automation_preview,args.purge_requests))>1:
         parser.error('Une seule opération à la fois.')
     if args.send_contact_notifications or args.send_account_invitations or args.contact_mail_status:
         if os.environ.get('DSIG_ENV','REC') != 'REC':raise SystemExit('REC uniquement.')
@@ -601,6 +602,15 @@ def main():
         print(f'{count} document(s) rechiffré(s) sur la copie isolée.');return
     if args.backup_encrypted:
         operations.encrypted_backup(DB,args.backup_encrypted,ROOT/'dist');print('Sauvegarde chiffrée vérifiée.');return
+    if args.verify_encrypted_backup:
+        if mode != "REC" or args.apply:
+            parser.error("Vérification REC uniquement, sans --apply.")
+        from rec_restore_verification import verify_encrypted
+        try:
+            report = verify_encrypted(args.verify_encrypted_backup, active=DB, served=ROOT/"dist")
+        except (ValueError, OSError, sqlite3.Error):
+            raise SystemExit("Vérification de sauvegarde impossible.")
+        print(json.dumps(report, sort_keys=True));return
     if args.restore_isolated:
         operations.restore_isolated(*args.restore_isolated,DB,ROOT/'dist');print('Restauration isolée vérifiée.');return
     if args.check_db:
