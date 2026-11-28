@@ -1,0 +1,30 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {createDesignDraft} from './public-design-draft.mjs';
+import {createThemeDraft} from './public-theme-drafts.mjs';
+import {saveDesign} from './public-design-store.mjs';
+import {listDesigns,compareDesigns} from './public-design-library.mjs';
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-design-library-'));
+try{
+ const root=path.join(tmp,'drafts');
+ const items=[{id:'a',kind:'hero',status:'DRAFT',rights_review:'PENDING',publication_authorized:false,sha256:'a'.repeat(64)},{id:'b',kind:'hero',status:'DRAFT',rights_review:'PENDING',publication_authorized:false,sha256:'b'.repeat(64)},{id:'c',kind:'sector',status:'DRAFT',rights_review:'PENDING',publication_authorized:false,sha256:'c'.repeat(64)}];
+ const a=createDesignDraft(null,[{slot:'home-hero',mediaId:'a'}],items);
+ const theme=createThemeDraft({night:'#102C26',primary:'#245B43',accent:'#006E69',gold:'#C6A467',surface:'#F1F6F2'});
+ const b=createDesignDraft(theme,[{slot:'home-hero',mediaId:'b'},{slot:'sector-mines',mediaId:'c'}],items);
+ saveDesign(root,a,items);saveDesign(root,b,items);
+ assert.deepEqual(listDesigns(root,items).map(d=>d.id),[a.id,b.id].sort());
+ const diff=compareDesigns(a,b,items);
+ assert.equal(diff.theme_changed,true);
+ assert.equal(diff.colors.find(c=>c.role==='primary').after,'#245B43');
+ assert.equal(diff.media.find(m=>m.slot==='home-hero').change,'changed');
+ assert.equal(diff.media.find(m=>m.slot==='sector-mines').change,'added');
+ assert.equal(compareDesigns(b,a,items).media.find(m=>m.slot==='sector-mines').change,'removed');
+ assert.equal(compareDesigns(a,a,items).media[0].change,'unchanged');
+ assert.equal(diff.publication_authorized,false);
+ assert.throws(()=>listDesigns(root,items.slice(0,1)));
+ fs.writeFileSync(path.join(root,b.id+'.json'),'{}');
+ assert.throws(()=>listDesigns(root,items));
+}finally{fs.rmSync(tmp,{recursive:true,force:true});}
+console.log('Design library PASS');
