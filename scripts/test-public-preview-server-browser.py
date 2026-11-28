@@ -29,6 +29,7 @@ class PreviewServiceTests(unittest.TestCase):
                         page.locator("#catalog").set_input_files({"name":"catalog.json","mimeType":"application/json","buffer":json.dumps({"schema_version":1,"publication_authorized":False,"items":[]}).encode()})
                         expect(page.locator("#preview")).to_be_enabled(timeout=15000)
                         page.locator("#type-heroDesktop").fill("40")
+                        page.select_option("#spacing-preset","compact")
                         page.locator("#preview").click()
                         expect(page.locator("#preview-link")).to_be_visible(timeout=30000)
                         with context.expect_page() as event:
@@ -41,7 +42,9 @@ class PreviewServiceTests(unittest.TestCase):
                         self.assertTrue(preview.locator("html").evaluate("(element) => element.scrollWidth <= element.clientWidth + 1"))
                         self.assertEqual(preview.goto(base+"/en.html").status,200)
                         css_url=preview.locator('link[rel="stylesheet"]').first.get_attribute("href")
-                        self.assertIn("clamp(26px,2.8vw,40px)",context.request.get(base+css_url).text())
+                        css=context.request.get(base+css_url).text()
+                        self.assertIn("clamp(26px,2.8vw,40px)",css)
+                        self.assertIn("padding-block:clamp(24px,5vw,40px)",css)
                         context.close()
                     browser.close()
             finally:
