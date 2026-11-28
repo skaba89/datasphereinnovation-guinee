@@ -136,6 +136,10 @@ jobs:
           docker build --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" -t dsig-ci .
       - name: Verify application image content in isolated sandbox
         run: python scripts/verify-prod-image.py "$(git rev-parse HEAD)" dsig-ci --ci-local --require-revision
+      - name: Qualify consolidated REC workload in real isolated Docker
+        run: |
+          image_id=$(docker image inspect --format '{{.Id}}' dsig-ci)
+          "$RUNNER_TEMP/dsig-prod-check/bin/python" scripts/qualify-rec-consolidated-docker.py "$(git rev-parse HEAD)" "$image_id"
       - name: Qualify private signed handoff inside isolated Docker
         run: bash scripts/qualify-private-docker.sh dsig-ci
       - name: Qualify host-to-container signed handoff
