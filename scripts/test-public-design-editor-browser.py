@@ -70,6 +70,23 @@ class DesignEditorTests(unittest.TestCase):
                                 self.assertEqual({a["slot"]:a["mediaId"] for a in config["assignments"]},{"home-hero":"hero-test","sector-mines":"sector-test","expertise-data-engineering":"photo-test","solution-mines":"illustration-test"})
                                 page.locator("#slot-home-hero").select_option("")
                                 self.assertEqual(page.locator("#slot-home-hero").input_value(),"")
+                                page.locator("#config-import").set_input_files(str(target))
+                                page.wait_for_function("document.querySelector('#config-status').textContent.includes('Configuration rouverte')")
+                                self.assertEqual(page.locator("#slot-home-hero").input_value(),"hero-test")
+                                bad={**config,"assignments":[{"slot":"home-hero","mediaId":"sector-test"}]}
+                                page.locator("#config-import").set_input_files({"name":"bad.json","mimeType":"application/json","buffer":json.dumps(bad).encode()})
+                                page.wait_for_function("document.querySelector('#config-status').textContent.includes('Import refusé')")
+                                self.assertEqual(page.locator("#slot-home-hero").input_value(),"hero-test")
+                                import hashlib
+                                payload={"schema_version":1,"theme":None,"media":[{"slot":"home-hero","mediaId":"hero-test","source_sha256":"a"*64}]}
+                                saved={**payload,"id":hashlib.sha256(json.dumps(payload,separators=(",",":")).encode()).hexdigest(),"status":"DRAFT","publication_authorized":False}
+                                page.locator("#config-import").set_input_files({"name":"saved.json","mimeType":"application/json","buffer":json.dumps(saved).encode()})
+                                page.wait_for_function("document.querySelector('#config-status').textContent.includes('Configuration rouverte')")
+                                self.assertEqual(page.locator("#slot-home-hero").input_value(),"hero-test")
+                                self.assertEqual(page.locator("#slot-sector-mines").input_value(),"")
+                                page.locator("#config-import").set_input_files({"name":"tampered.json","mimeType":"application/json","buffer":json.dumps({**saved,"id":"b"*64}).encode()})
+                                page.wait_for_function("document.querySelector('#config-status').textContent.includes('Import refusé')")
+                                self.assertEqual(page.locator("#slot-home-hero").input_value(),"hero-test")
                                 self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"))
                                 self.assertEqual(errors,[])
                                 context.close()
