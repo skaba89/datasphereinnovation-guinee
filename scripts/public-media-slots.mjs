@@ -1,5 +1,6 @@
 // Public-only placement contract. Draft assignments never authorize publication.
 import {sectors} from './sector-content.mjs';
+import {publicSolutionFamilies} from './public-solution-families.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const expertiseSource=fs.readFileSync(new URL('../dist/expertise.js',import.meta.url),'utf8');
@@ -15,10 +16,16 @@ const sectorSlots=Object.fromEntries(sectors.map(({slug})=>{
  return ['sector-'+slug,Object.freeze({pages:Object.freeze(['secteurs-'+slug+'.html','sectors-'+slug+'.html']),kind:'sector',current:null})];
 }));
 if(Object.keys(sectorSlots).length!==sectors.length)throw Error('Duplicate sector slots');
+const solutionSlots=Object.fromEntries(publicSolutionFamilies.map(({sector})=>{
+ if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(sector)||!sectors.some(s=>s.slug===sector))throw Error('Invalid solution sector');
+ return ['solution-'+sector,Object.freeze({pages:Object.freeze(['offres-saas.html','offers-saas.html']),kind:'illustration',current:null})];
+}));
+if(Object.keys(solutionSlots).length!==publicSolutionFamilies.length)throw Error('Duplicate solution slots');
 export const mediaSlots=Object.freeze({
  'home-hero':Object.freeze({pages:Object.freeze(['index.html','en.html']),kind:'hero',current:'digital-mockup.svg'}),
  ...sectorSlots,
- ...expertiseSlots
+ ...expertiseSlots,
+ ...solutionSlots
 });
 export function validateMediaAssignments(input,items){
  if(!Array.isArray(input)||!Array.isArray(items)||input.length>Object.keys(mediaSlots).length)throw Error('Invalid media assignments');
