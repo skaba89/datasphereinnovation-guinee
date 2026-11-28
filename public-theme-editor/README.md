@@ -1,0 +1,3 @@
+# Atelier graphique local DSIG
+
+Depuis la racine du dépôt : `python -m http.server 8516 --bind 127.0.0.1` puis ouvrir `http://127.0.0.1:8516/public-theme-editor/`. Utiliser uniquement sur un poste de confiance; ne jamais exposer ce serveur ni le dépôt sur un réseau. L'éditeur exporte les cinq couleurs en JSON pour `scripts/preview-custom-palette.mjs` ou `scripts/save-public-theme-draft.mjs`. La palette Corporate historique peut échouer au contrôle de contraste des brouillons; elle reste inchangée en production. Pas de publication, de stockage serveur ni de contrôle d'accès applicatif. Ne pas intégrer ce dossier à l'export public.
