@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {importProcessedMedia} from './public-media-pipeline.mjs';
+import {listMedia} from './public-media-store.mjs';
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-media-pipeline-test-'));
+try{
+ const source=path.join(tmp,'source.png'),root=path.join(tmp,'store'),out=path.join(tmp,'processed');
+ const python=process.env.PYTHON_EXECUTABLE||'python3';
+ const child=spawnSync(python,['-c','from PIL import Image; import sys; Image.new("RGB",(640,480),"navy").save(sys.argv[1])',source]);
+ assert.equal(child.status,0);
+ const input={id:'transport',kind:'sector',sourceUrl:'https://example.com/photo.png',rights:'licensed',altFr:'Camion',altEn:'Truck',sha256:createHash('sha256').update(fs.readFileSync(source)).digest('hex')};
+ const result=importProcessedMedia(root,input,source,out,{python});
+ assert.equal(result.publication_authorized,false);
+ assert.equal(listMedia(root).length,1);
+ for(const name of ['image.webp','thumbnail.webp','report.json'])assert(fs.existsSync(path.join(out,name)));
+ const duplicate=path.join(tmp,'duplicate');
+ assert.throws(()=>importProcessedMedia(root,{...input,id:'other'},source,duplicate,{python}),/Duplicate/);
+ assert(!fs.existsSync(duplicate));
+ assert.throws(()=>importProcessedMedia(root,input,source,out,{python}));
+ assert.equal(listMedia(root).length,1);
+ const bad=path.join(tmp,'bad.png');const fake=Buffer.alloc(33);Buffer.from('89504e470d0a1a0a','hex').copy(fake);fake.write('IHDR',12);fs.writeFileSync(bad,fake);
+ const invalid=path.join(tmp,'invalid');
+ assert.throws(()=>importProcessedMedia(root,{...input,id:'broken',sha256:createHash('sha256').update(fake).digest('hex')},bad,invalid,{python}),/processing failed/);
+ assert(!fs.existsSync(invalid));assert.equal(listMedia(root).length,1);
+}finally{fs.rmSync(tmp,{recursive:true,force:true});}
+console.log('Public media import pipeline PASS');
