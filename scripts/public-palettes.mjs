@@ -17,10 +17,11 @@ export function paletteCss(id=defaultPalette){
 
 // Replace only complete semantic brand color tokens; preserve default output exactly.
 export function applyPalette(css,id=defaultPalette){
- const selected=getPalette(id);
+ const selected=typeof id==='string'?getPalette(id):requireCustomPalette(id);
  if(id===defaultPalette)return css;
  const lookup=Object.fromEntries(Object.entries(getPalette()).map(([role,color])=>[color.toLowerCase(),selected[role]]));
- return paletteCss(id)+'\n'+css.replace(/#[0-9a-f]{6}(?![0-9a-z_-])/gi,token=>lookup[token.toLowerCase()]??token);
+ const variables=':root{'+Object.entries(selected).map(([key,value])=>'--dsig-theme-'+key+':'+value).join(';')+'}';
+ return variables+'\n'+css.replace(/#[0-9a-f]{6}(?![0-9a-z_-])/gi,token=>lookup[token.toLowerCase()]??token);
 }
 
 const roles=['night','primary','accent','gold','surface'];
@@ -41,4 +42,10 @@ export function validateCustomPalette(input){
  const pairs=[['white/night','#FFFFFF',colors.night,4.5],['primary/surface',colors.primary,colors.surface,4.5],['night/surface',colors.night,colors.surface,4.5],['white/accent','#FFFFFF',colors.accent,4.5],['gold/night',colors.gold,colors.night,3]];
  const checks=pairs.map(([pair,a,b,minimum])=>({pair,ratio:contrastRatio(a,b),minimum,pass:contrastRatio(a,b)>=minimum}));
  return {colors,checks,valid:checks.every(c=>c.pass),publication_authorized:false};
+}
+
+export function requireCustomPalette(input){
+ const result=validateCustomPalette(input);
+ if(!result.valid)throw Error('Custom public palette contrast checks failed');
+ return result.colors;
 }
