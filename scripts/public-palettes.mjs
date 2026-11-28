@@ -1,6 +1,7 @@
 // Public theme registry. No secrets, network calls or application dependencies.
-export const defaultPalette='corporate';
+export const defaultPalette='violet';
 export const palettes=Object.freeze(Object.fromEntries(Object.entries({
+ violet:{night:'#350950',primary:'#4A1590',accent:'#622A96',gold:'#C6A467',surface:'#F3EFFB'},
  corporate:{night:'#08182F',primary:'#1249A0',accent:'#008F8A',gold:'#C6A467',surface:'#F3F6FA'},
  ocean:{night:'#092638',primary:'#145A86',accent:'#007A85',gold:'#C6A467',surface:'#F0F6F9'},
  forest:{night:'#102C26',primary:'#245B43',accent:'#087C69',gold:'#C6A467',surface:'#F1F6F2'},
@@ -18,10 +19,13 @@ export function paletteCss(id=defaultPalette){
 // Replace only complete semantic brand color tokens; preserve default output exactly.
 export function applyPalette(css,id=defaultPalette){
  const selected=typeof id==='string'?getPalette(id):requireCustomPalette(id);
- if(id===defaultPalette)return css;
- const lookup=Object.fromEntries(Object.entries(getPalette()).map(([role,color])=>[color.toLowerCase(),selected[role]]));
+ if(id==='corporate')return css;
+ const lookup=Object.fromEntries(Object.entries(getPalette('corporate')).map(([role,color])=>[color.toLowerCase(),selected[role]]));
  const variables=':root{'+Object.entries(selected).map(([key,value])=>'--dsig-theme-'+key+':'+value).join(';')+'}';
- return variables+'\n'+css.replace(/#[0-9a-f]{6}(?![0-9a-z_-])/gi,token=>lookup[token.toLowerCase()]??token);
+ const mapped=css.replace(/#[0-9a-f]{6}(?![0-9a-z_-])/gi,token=>lookup[token.toLowerCase()]??token);
+ const official=id==='violet'||(typeof id==='object'&&Object.keys(palettes.violet).every(k=>selected[k]===palettes.violet[k]));
+ const violetCss=official?'\nbody.corporate-premium .hero{background:linear-gradient(145deg,#350950 0%,#4A1590 58%,#622A96 100%)}body.corporate-premium .hero:before{background:radial-gradient(ellipse at 15% 95%,#2C3F80 0%,transparent 65%);opacity:1}body.corporate-premium .hero h1 em,body.corporate-premium .hero .eyebrow{color:#D1C6FF}body.corporate-premium .hero .btn:not(.outline){background:#D1C6FF;color:#350950}body.corporate-premium .nav .top-cta{background:#622A96;color:#fff}body.corporate-premium .hero .eyebrow i,body.corporate-premium .hero-note{border-color:#C6A467}body.corporate-premium .hero .eyebrow i{background:#C6A467}':'';
+ return variables+'\n'+mapped+violetCss;
 }
 
 const roles=['night','primary','accent','gold','surface'];
