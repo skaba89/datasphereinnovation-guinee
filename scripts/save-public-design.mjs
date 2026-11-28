@@ -1,13 +1,11 @@
 import {saveDesign} from './public-design-store.mjs';
-import {createDesignDraft} from './public-design-draft.mjs';
-import {createThemeDraft} from './public-theme-drafts.mjs';
+import {designFromConfig} from './public-design-config.mjs';
 import {listMedia} from './public-media-store.mjs';
 import {readBounded} from './public-media-pipeline.mjs';
 const [inventory,config,root,...extra]=process.argv.slice(2);
 if(!inventory||!config||!root||extra.length)throw Error('Usage: node scripts/save-public-design.mjs PRIVATE_MEDIA_STORE CONFIG.json PRIVATE_DESIGN_DIR');
 const input=JSON.parse(readBounded(config,32768).toString('utf8'));
-if(!input||Object.keys(input).length!==2||!Object.hasOwn(input,'colors')||!Object.hasOwn(input,'assignments'))throw Error('Expected colors and assignments');
 const items=listMedia(inventory);
-const draft=createDesignDraft(input.colors===null?null:createThemeDraft(input.colors),input.assignments,items);
+const draft=designFromConfig(input,items);
 const saved=saveDesign(root,draft,items);
 console.log(JSON.stringify({id:saved.id,status:saved.status,publication_authorized:false},null,2));
