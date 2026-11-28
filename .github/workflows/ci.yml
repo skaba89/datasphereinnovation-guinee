@@ -40,6 +40,7 @@ jobs:
           node scripts/test-public-palette-contrast.mjs
           node scripts/test-public-typography.mjs
           node scripts/test-public-spacing.mjs
+          node scripts/test-public-home-layout.mjs
           node scripts/test-public-theme-drafts.mjs
           node scripts/test-public-theme-library.mjs
           node scripts/test-public-media-inventory.mjs
