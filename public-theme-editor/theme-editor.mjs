@@ -30,3 +30,17 @@ preset.addEventListener('change',()=>{if(Object.hasOwn(palettes,preset.value))lo
 document.querySelector('#reset').addEventListener('click',()=>load(defaultPalette));
 document.querySelector('#editor').addEventListener('submit',event=>{event.preventDefault();const result=validateCustomPalette(colors);if(!result.valid)return;const url=URL.createObjectURL(new Blob([JSON.stringify(result.colors,null,2)+'\n'],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='dsig-palette-draft.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 load(defaultPalette);
+
+const importInput=document.querySelector('#import-draft'),importStatus=document.querySelector('#import-status');
+importInput.addEventListener('change',async()=>{
+ const file=importInput.files[0];if(!file)return;
+ try{
+  if(file.size>4096)throw Error('Fichier trop volumineux');
+  const result=validateCustomPalette(JSON.parse(await file.text()));
+  if(!result.valid)throw Error('Contrastes insuffisants');
+  colors={...result.colors};preset.value='custom';
+  for(const [key,c] of Object.entries(controls)){c.hex.value=colors[key];c.color.value=colors[key];}
+  render();importStatus.textContent='Brouillon importé. Aucun changement publié.';
+ }catch{importStatus.textContent='Import refusé : fichier ou contrastes invalides.';}
+ finally{importInput.value='';}
+});
