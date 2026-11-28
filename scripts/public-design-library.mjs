@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import {readDesign} from './public-design-store.mjs';
 import {verifyDesignDraft} from './public-design-draft.mjs';
+import {defaultTypography} from './public-typography.mjs';
 import {getPalette} from './public-palettes.mjs';
 export function listDesigns(root,items){
  const st=fs.lstatSync(root);
@@ -20,5 +21,6 @@ export function compareDesigns(left,right,items){
   const change=!before?'added':!after?'removed':before.mediaId!==after.mediaId||before.source_sha256!==after.source_sha256?'changed':'unchanged';
   return {slot,before,after,change};
  });
- return {left:a.id,right:b.id,theme_changed:a.theme?.id!==b.theme?.id,colors,media,publication_authorized:false};
+ const typography=Object.keys(defaultTypography).map(role=>({role,before:(a.typography??defaultTypography)[role],after:(b.typography??defaultTypography)[role],changed:(a.typography??defaultTypography)[role]!==(b.typography??defaultTypography)[role]}));
+ return {typography,left:a.id,right:b.id,theme_changed:a.theme?.id!==b.theme?.id,colors,media,publication_authorized:false};
 }

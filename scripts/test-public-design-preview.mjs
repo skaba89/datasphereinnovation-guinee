@@ -9,6 +9,10 @@ import {listMedia} from './public-media-store.mjs';
 import {createThemeDraft} from './public-theme-drafts.mjs';
 import {createDesignDraft} from './public-design-draft.mjs';
 import {previewDesign} from './public-design-preview.mjs';
+import {defaultTypography} from './public-typography.mjs';
+import {verifyDesignDraft} from './public-design-draft.mjs';
+import {saveDesign,readDesign} from './public-design-store.mjs';
+import {compareDesigns} from './public-design-library.mjs';
 import {previewConfig} from './public-design-config-preview.mjs';
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-design-test-'));
 try{
@@ -41,6 +45,29 @@ try{
  assert.throws(()=>previewConfig(root,processed,{...config,publication_authorized:true},path.join(tmp,'bad-config')));
  assert(!fs.existsSync(path.join(tmp,'bad-config')));
  assert.throws(()=>previewConfig(root,processed,config,fromConfig));
+ const typography={...defaultTypography,heroDesktop:40,h1Desktop:30};
+ const typed=createDesignDraft(theme,assignments,listMedia(root),typography);
+ assert.equal(draft.schema_version,1);
+ assert.equal(typed.schema_version,2);
+ assert.notEqual(typed.id,draft.id);
+ assert.deepEqual(verifyDesignDraft(draft,listMedia(root)),draft);
+ assert.deepEqual(verifyDesignDraft(typed,listMedia(root)),typed);
+ assert.throws(()=>verifyDesignDraft({...typed,typography:{...typography,heroDesktop:41}},listMedia(root)));
+ const storage=path.join(tmp,'designs');
+ saveDesign(storage,typed,listMedia(root));
+ assert.deepEqual(readDesign(storage,typed.id,listMedia(root)),typed);
+ assert(compareDesigns(draft,typed,listMedia(root)).typography.find(t=>t.role==='heroDesktop').changed);
+ const typedOut=path.join(tmp,'typed');
+ const typedReport=previewConfig(root,processed,{colors:theme.colors,assignments,typography},typedOut);
+ assert.equal(typedReport.design_id,typed.id);
+ assert.deepEqual(typedReport.typography,typography);
+ for(const name of ['index.html','en.html','secteurs-mines.html','expertise-data-engineering.html','offres-saas.html']){
+  const html=fs.readFileSync(path.join(typedOut,name),'utf8');
+  const css=fs.readFileSync(path.join(typedOut,html.match(/href="\/(public-[a-f0-9]+\.css)"/)[1]),'utf8');
+  assert(css.includes('clamp(24px,2.2vw,30px)'),name);
+ }
+ assert.throws(()=>previewConfig(root,processed,{colors:theme.colors,assignments,typography:{}},path.join(tmp,'invalid-typography')));
+ assert(!fs.existsSync(path.join(tmp,'invalid-typography')));
  assert.throws(()=>previewDesign(root,processed,draft,out));
  assert.throws(()=>previewDesign(root,processed,{...draft,id:'invalid'},path.join(tmp,'invalid')));
  assert(!fs.existsSync(path.join(tmp,'invalid')));
