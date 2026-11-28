@@ -24,3 +24,16 @@ for(const [slot,config] of sectorEntries){
 }
 assert.throws(()=>validateMediaAssignments([{slot:'sector-unknown',mediaId:item.id}],[item]));
 console.log('Sector media slots PASS');
+
+const expertiseEntries=Object.entries(mediaSlots).filter(([key])=>key.startsWith('expertise-'));
+assert.equal(expertiseEntries.length,29);
+assert.equal(new Set(expertiseEntries.flatMap(([,slot])=>slot.pages)).size,58);
+for(const [slot,config] of expertiseEntries){
+ const draft={...item,id:'expertise-photo',kind:'photo'};
+ const result=validateMediaAssignments([{slot,mediaId:draft.id}],[draft])[0];
+ assert.deepEqual(result.pages,config.pages);
+ assert.equal(result.publication_authorized,false);
+ assert.throws(()=>validateMediaAssignments([{slot,mediaId:item.id}],[item]));
+}
+assert.throws(()=>validateMediaAssignments([{slot:'expertise-unknown',mediaId:item.id}],[item]));
+console.log('Expertise media slots PASS');
