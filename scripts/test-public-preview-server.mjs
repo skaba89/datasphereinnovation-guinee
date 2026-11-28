@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import {createPreviewServer} from './public-design-preview-server.mjs';
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-loopback-test-'));
+const inventory=path.join(tmp,'inventory'),processed=path.join(tmp,'processed');
+fs.mkdirSync(inventory);fs.mkdirSync(processed);
+const server=createPreviewServer(inventory,processed);
+try{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const base='http://127.0.0.1:'+server.address().port;
+ const session=await fetch(base+'/api/preview-session');
+ assert.equal(session.status,200);assert.equal(session.headers.get('cache-control'),'no-store');
+ const {token}=await session.json();assert.match(token,/^[a-f0-9]{64}$/);
+ const headers={'Origin':base,'Content-Type':'application/json','X-DSIG-Preview-Token':token};
+ const config={colors:null,assignments:[]};
+ const post=(body,h=headers)=>fetch(base+'/api/preview',{method:'POST',headers:h,body:JSON.stringify(body)});
+ assert.equal((await fetch(base+'/')).status,404);
+ assert.equal((await post(config,{...headers,Origin:'https://example.invalid'})).status,403);
+ assert.equal((await post(config,{...headers,'X-DSIG-Preview-Token':'wrong'})).status,403);
+ assert.equal((await post(config,{...headers,'Content-Type':'text/plain'})).status,403);
+ assert.equal((await post('x'.repeat(33000))).status,413);
+ const badHost=await new Promise((resolve,reject)=>{http.get(base+'/api/preview-session',{headers:{Host:'example.invalid'}},r=>{r.resume();resolve(r.statusCode);}).on('error',reject);});
+ assert.equal(badHost,403);
+ const result=await post(config);assert.equal(result.status,200);
+ const report=await result.json();assert.equal(report.publication_authorized,false);assert.equal(report.url,'/');
+ const page=await fetch(base+'/');assert.equal(page.status,200);
+ assert.equal(page.headers.get('x-robots-tag'),'noindex, nofollow');
+ assert.match(page.headers.get('content-security-policy'),/form-action 'none'/);
+ const html=await page.text();assert.match(html,/noindex,nofollow/);
+ for(const target of ['/server.py','/.env','/scripts/public-design-preview-server.mjs','/inventory/metadata.json','/preview-design-report.json','/%2e%2e/server.py'])assert.equal((await fetch(base+target)).status,404,target);
+ assert.equal((await post({...config,publication_authorized:true})).status,400);
+ assert.equal(await (await fetch(base+'/')).text(),html);
+ assert.equal((await post(config)).status,200);
+ console.log('Local preview security PASS');
+}finally{await new Promise(resolve=>server.close(resolve));fs.rmSync(tmp,{recursive:true,force:true});}
