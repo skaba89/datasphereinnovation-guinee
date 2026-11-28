@@ -39,7 +39,7 @@ try{
   assert.equal(styles.length,1,name+' must request one stylesheet');
   const css=read(styles[0][1]);
   assert.equal(styles[0][1],'public-'+createHash('sha256').update(css).digest('hex').slice(0,16)+'.css');
-  assert(gzipSync(css).length<=14*1024,name+' CSS gzip budget');
+  assert(gzipSync(css).length<=14*1024,name+' CSS gzip budget: '+gzipSync(css).length+' / '+14*1024);
   assert(gzipSync(html).length<=12*1024,name+' HTML gzip budget');
   assert(!/<script src=/.test(html),name+' has blocking JavaScript');
   // Static accessibility checks for the generated public documents only.
