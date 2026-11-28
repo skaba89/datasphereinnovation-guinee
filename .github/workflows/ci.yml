@@ -81,6 +81,7 @@ jobs:
           python -m pip install -r scripts/requirements-public-media.txt
           python scripts/test-public-media-editor-browser.py -v
           python scripts/test-public-media-gallery-browser.py -v
+          python scripts/test-public-hero-preview-browser.py -v
   docker-smoke:
     runs-on: ubuntu-latest
     steps:
