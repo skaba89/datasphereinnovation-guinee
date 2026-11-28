@@ -9,7 +9,7 @@ import {validateMediaAssignments} from './public-media-slots.mjs';
 import {readBounded} from './public-media-pipeline.mjs';
 import {approvedContact} from './legal-content.mjs';
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-export function previewSolutions(root,processedRoot,input,out){
+export function previewSolutions(root,processedRoot,input,out,options={}){
  const items=listMedia(root);
  const assignments=validateMediaAssignments(input,items);
  if(!assignments.length||assignments.some(a=>!a.slot.startsWith('solution-')))throw Error('Solution assignments required');
@@ -22,7 +22,7 @@ export function previewSolutions(root,processedRoot,input,out){
   if(report.media_id!==item.id||report.source_sha256!==item.sha256||report.kind!=='illustration'||report.status!=='DRAFT'||report.rights_review!=='PENDING'||report.publication_authorized!==false||!entry||entry.sha256!==sha||entry.bytes!==bytes.length||!Number.isInteger(entry.width)||!Number.isInteger(entry.height)||entry.width<1||entry.width>800||entry.height<1||entry.height>600||bytes.toString('ascii',0,4)!=='RIFF'||bytes.toString('ascii',8,12)!=='WEBP')throw Error('Invalid solution processing report');
   return {a,item,bytes,sha,entry,asset:'preview-solution-'+sha+'.webp'};
  });
- const count=build(out,approvedContact);
+ const count=build(out,approvedContact,options);
  const updated=new Map();
  const written=new Set();
  for(const {a,item,bytes,entry,asset} of prepared){
@@ -33,7 +33,7 @@ export function previewSolutions(root,processedRoot,input,out){
    const marker='<article><h3>'+esc(family[en?'en':'fr'].title)+'</h3>';
    if(html.split(marker).length!==2)throw Error('Missing or ambiguous solution card: '+name+' '+a.slot);
    const img='<figure class="preview-solution-image"><img src="'+asset+'" alt="'+esc(en?item.altEn:item.altFr)+'" width="'+entry.width+'" height="'+entry.height+'" loading="lazy" decoding="async"></figure>';
-   updated.set(name,html.replace(marker,'<article>'+img+marker.slice('<article>'.length)));
+   updated.set(name,html.replace(marker,()=>'<article>'+img+marker.slice('<article>'.length)));
 
   }
  }

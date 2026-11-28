@@ -8,7 +8,7 @@ import {validateMediaAssignments} from './public-media-slots.mjs';
 import {readBounded} from './public-media-pipeline.mjs';
 import {approvedContact} from './legal-content.mjs';
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-export function previewSectors(root,processedRoot,input,out){
+export function previewSectors(root,processedRoot,input,out,options={}){
  const items=listMedia(root);
  const assignments=validateMediaAssignments(input,items);
  if(!assignments.length||assignments.some(a=>!a.slot.startsWith('sector-')))throw Error('Sector assignments required');
@@ -21,7 +21,7 @@ export function previewSectors(root,processedRoot,input,out){
   if(report.media_id!==item.id||report.source_sha256!==item.sha256||report.kind!=='sector'||report.status!=='DRAFT'||report.rights_review!=='PENDING'||report.publication_authorized!==false||!entry||entry.sha256!==sha||entry.bytes!==bytes.length||!Number.isInteger(entry.width)||!Number.isInteger(entry.height)||entry.width<1||entry.width>1200||entry.height<1||entry.height>800||bytes.toString('ascii',0,4)!=='RIFF'||bytes.toString('ascii',8,12)!=='WEBP')throw Error('Invalid sector processing report');
   return {a,item,bytes,sha,entry,asset:'preview-sector-'+sha+'.webp'};
  });
- const count=build(out,approvedContact);
+ const count=build(out,approvedContact,options);
  const marker='<div class="sector-intro">';
  const written=new Set();
  for(const {a,item,bytes,entry,asset} of prepared){
@@ -30,7 +30,7 @@ export function previewSectors(root,processedRoot,input,out){
    const file=path.join(out,name),html=fs.readFileSync(file,'utf8');
    if(html.split(marker).length!==2)throw Error('Missing or ambiguous sector intro: '+name);
    const img='<figure class="preview-sector-image"><img src="'+asset+'" alt="'+esc(name.startsWith('sectors-')?item.altEn:item.altFr)+'" width="'+entry.width+'" height="'+entry.height+'" loading="lazy" decoding="async"></figure>';
-   fs.writeFileSync(file,html.replace(marker,marker+img).replace('</head>','<link rel="stylesheet" href="/preview-sector.css"></head>'));
+   fs.writeFileSync(file,html.replace(marker,()=>marker+img).replace('</head>','<link rel="stylesheet" href="/preview-sector.css"></head>'));
   }
  }
  fs.writeFileSync(path.join(out,'preview-sector.css'),'.preview-sector-image{margin:0 0 20px}.preview-sector-image img{display:block;width:100%;height:auto;max-height:400px;object-fit:cover;border-radius:10px}',{flag:'wx'});
