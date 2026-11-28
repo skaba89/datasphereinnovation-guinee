@@ -1,0 +1,33 @@
+[Unit]
+Description=DSIG REC dynamic monitor (read-only observation)
+After=docker.service
+ConditionPathIsDirectory=/etc/dsig-rec/releases
+ConditionPathIsDirectory=/etc/dsig-rec/transactions
+ConditionPathExists=/run/dsig-deployment/global.lock
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+WorkingDirectory=/etc/dsig-rec/dynamic-monitor
+ExecStart=/usr/bin/python3 -I -B -c "import sys; sys.path.insert(0, '/etc/dsig-rec/dynamic-monitor'); from rec_monitor_cycle import main; raise SystemExit(main())"
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+UMask=0077
+TimeoutStartSec=360
+SuccessExitStatus=75
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+ReadWritePaths=/run/dsig-deployment/global.lock
+StandardOutput=journal
+StandardError=journal
