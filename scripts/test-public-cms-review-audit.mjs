@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {submitReview,decideReview} from './public-cms-review.mjs';
+import {createCmsAuditEvent} from './public-cms-audit-event.mjs';
+import {reconcileReviewAudit} from './public-cms-review-audit.mjs';
+const draftId='a'.repeat(64),r=decideReview(submitReview(draftId,{id:'alice',role:'editor'}),{id:'bob',role:'reviewer'},'APPROVED');
+const a=createCmsAuditEvent({actorId:'alice',action:'draft.submitted',draftId,occurredAt:'2026-01-01T00:00:00.000Z'});
+const b=createCmsAuditEvent({actorId:'bob',action:'review.approved',draftId,occurredAt:'2026-01-01T00:01:00.000Z',previousHash:a.event_hash});
+assert.equal(reconcileReviewAudit(r,[a,b],b.event_hash).complete,true);
+assert.equal(reconcileReviewAudit(r,[a],a.event_hash).missing[0].action,'review.approved');
+assert.throws(()=>reconcileReviewAudit(r,[a],b.event_hash));
+assert.equal(reconcileReviewAudit(r,[],null).missing.length,2);
