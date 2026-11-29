@@ -15,3 +15,14 @@ export function verifyCmsAuditEvent(event,expectedPreviousHash){
   return event.previous_hash===expectedPreviousHash&&Object.keys(event).length===Object.keys(expected).length&&Object.keys(expected).every(k=>Object.hasOwn(event,k)&&event[k]===expected[k]);
  }catch{return false;}
 }
+
+ // Verify an ordered chain against a separately trusted head (including truncation).
+ export function verifyCmsAuditChain(events,expectedHead){
+  if(!Array.isArray(events)||events.length>100000||!(expectedHead===null||hash(expectedHead)))return false;
+  let previous=null;const seen=new Set();
+  for(const event of events){
+   if(!verifyCmsAuditEvent(event,previous)||seen.has(event.event_hash))return false;
+   previous=event.event_hash;seen.add(previous);
+  }
+  return previous===expectedHead;
+ }
