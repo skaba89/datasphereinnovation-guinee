@@ -379,3 +379,26 @@ $('preview').addEventListener('click',async()=>{
  editors.blogEditorial.value=JSON.stringify(v,null,2);blogBaseline=editors.blogEditorial.value;blogStatus.textContent='Brouillon préparé. Valider les modifications.';
  }catch{blogStatus.textContent='Recharger et compléter tous les champs ou les vider tous.';}});
  if(location.hostname==='127.0.0.1')fetch('/api/editorial-catalogues',{cache:'no-store'}).then(async response=>{if(!response.ok)throw Error('Catalogue');const data=await response.json();if(data.publication_authorized!==false||!Array.isArray(data.blogEditorial))throw Error('Catalogue');for(const item of data.blogEditorial){if(typeof item.slug!=='string'||!/^[a-z0-9-]+$/.test(item.slug))throw Error('Slug');for(const lang of ['fr','en']){const count=item[lang];if(!Number.isSafeInteger(count)||count<1||count>100)throw Error('Section count');const value=lang+':'+item.slug;blogCatalogue.set(value,count);blogChoice.append(option(value,lang.toUpperCase()+' — '+item.slug));}}blogLoad.disabled=!blogChoice.options.length;}).catch(()=>{blogStatus.textContent='Catalogue indisponible.';});
+
+ // Local dashboard reflects the active draft, not production analytics.
+ const dashboard=document.createElement('section');dashboard.id='studio-dashboard';
+ const dashboardTitle=document.createElement('h2');dashboardTitle.textContent='Tableau de bord de l’atelier';dashboard.append(dashboardTitle);
+ const dashboardGrid=document.createElement('div');dashboardGrid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:12px';dashboard.append(dashboardGrid);
+ const metrics={};
+ for(const [key,label] of [['routes','Pages configurables'],['engines','Moteurs éditoriaux'],['overrides','Moteurs personnalisés'],['slots','Emplacements importés'],['media','Médias importés'],['assigned','Médias affectés']]){
+ const card=document.createElement('div'),value=document.createElement('strong'),caption=document.createElement('p');card.style.cssText='border:1px solid #ded4eb;border-radius:8px;padding:12px;min-width:0';value.id='dashboard-'+key;value.style.fontSize='24px';caption.textContent=label;card.append(value,caption);dashboardGrid.append(card);metrics[key]=value;
+ }
+ const dashboardStatus=document.createElement('p');dashboardStatus.setAttribute('role','status');dashboard.append(dashboardStatus);
+ $('editor').before(dashboard);
+ let routeCount=null;
+ function renderDashboard(){
+ const values={routes:routeCount??'—',engines:Object.keys(editors).length,overrides:Object.keys(editorial??{}).length,slots:registryReady?slots.length:'—',media:catalogReady?items.length:'—',assigned:assigned.size};
+ for(const [key,value] of Object.entries(values)){const next=String(value);if(metrics[key].textContent!==next)metrics[key].textContent=next;}
+ const status=registryReady&&catalogReady?'Inventaires chargés — brouillon non publié.':'Importer les inventaires pour commencer.';
+ if(dashboardStatus.textContent!==status)dashboardStatus.textContent=status;
+ }
+ renderDashboard();
+ const dashboardObserver=new MutationObserver(renderDashboard);
+ for(const id of ['status','config-status','assignments'])dashboardObserver.observe($(id),{childList:true,subtree:true,characterData:true});
+ dashboardObserver.observe(editorialStatus,{childList:true,subtree:true,characterData:true});
+ if(location.hostname==='127.0.0.1')fetch('/api/editorial-routes',{cache:'no-store'}).then(async response=>{if(!response.ok)throw Error('Routes');const data=await response.json();if(data.publication_authorized!==false||!Array.isArray(data.routes)||data.routes.some(r=>typeof r!=='string'))throw Error('Routes');routeCount=data.routes.length;renderDashboard();}).catch(()=>{});
