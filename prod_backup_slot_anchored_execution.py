@@ -28,7 +28,8 @@ def run(*, root, retry_state, execution_lock, clock, signer, pin, key, run_id, b
         # Reservation must exist both locally and remotely before any business of this attempt.
         now=retry.utc(clock())
         reservation=mirror.transition(state,now=now,signer=signer,event='start',code='START',**args)
-        if not reservation['pending'] or not reservation['retry_external_anchor_verified']:
+        if (reservation['pending'] is not True
+                or reservation['retry_external_anchor_verified'] is not True):
             raise ValueError('reservation not anchored')
         current=retry.utc(clock())
         if journal.read(root/'state',now=current,public=public,pin=pin)['head']!=local['head']:
