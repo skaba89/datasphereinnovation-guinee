@@ -16,6 +16,7 @@ class DockerTarPolicyTests(unittest.TestCase):
         self.bad_diff=False
         self.compressed=False
         self.invalid_gzip=False
+        self.identity_mode='config'
 
     def archive(self):
         def blob(raw):
@@ -31,10 +32,20 @@ class DockerTarPolicyTests(unittest.TestCase):
         om=dict(schemaVersion=2,config=desc(cp,config,'application/vnd.oci.image.config.v1+json'),
             layers=[desc(lp,layer,'application/vnd.oci.image.layer.v1.tar'+('+gzip' if self.compressed else ''))])
         mp,manifest=blob(json.dumps(om).encode())
-        entries=[(lp,layer),(cp,config),(mp,manifest),
+        top=desc(mp,manifest,'application/vnd.oci.image.manifest.v1+json')
+        nested=[]
+        if self.identity_mode=='index':
+            ip,idx=blob(json.dumps(dict(schemaVersion=2,manifests=[top])).encode())
+            nested=[(ip,idx)]
+            top=desc(ip,idx,'application/vnd.oci.image.index.v1+json')
+            self.image=top['digest']
+        elif self.identity_mode=='manifest':
+            self.image=top['digest']
+        elif self.identity_mode=='wrong':
+            self.image='sha256:'+'0'*64
+        entries=nested+[(lp,layer),(cp,config),(mp,manifest),
             ('manifest.json',json.dumps([dict(Config=cp,RepoTags=self.tags,Layers=[lp])]).encode()),
-            ('index.json',json.dumps(dict(schemaVersion=2,manifests=[desc(mp,manifest,
-                'application/vnd.oci.image.manifest.v1+json')])).encode()),
+            ('index.json',json.dumps(dict(schemaVersion=2,manifests=[top])).encode()),
             ('oci-layout',b'{"imageLayoutVersion":"1.0.0"}')]+self.extra
         out=io.BytesIO()
         with tarfile.open(fileobj=out,mode='w') as tar:
@@ -97,4 +108,17 @@ class DockerTarPolicyTests(unittest.TestCase):
 
     def test_wrong_blob_digest(self):
         self.extra=[('blobs/sha256/'+'0'*64,b'extra')]
+        self.assertEqual(self.check()['status'],'BLOCKED')
+
+    def test_manifest_identity(self):
+        self.identity_mode='manifest'
+        self.assertEqual(self.check()['status'],'PASS')
+
+    def test_nested_index_identity(self):
+        self.identity_mode='index'
+        self.compressed=True
+        self.assertEqual(self.check()['status'],'PASS')
+
+    def test_unbound_identity(self):
+        self.identity_mode='wrong'
         self.assertEqual(self.check()['status'],'BLOCKED')
