@@ -121,6 +121,27 @@ class PreviewServiceTests(unittest.TestCase):
                         self.assertEqual(home_export["editorial"]["homeEditorial"]["en"]["services"]["title"],"Test services")
                         for engine,value in institutional_export["editorial"].items():
                             self.assertEqual(home_export["editorial"][engine],value)
+                        commercial_expected={}
+                        for engine,label,fields in (("offerEditorial","Offres",{"description":"Description test","deliverables":"Livrables test","examples-0":"Exemple un","examples-1":"Exemple deux","examples-2":"Exemple trois"}),("expertiseEditorial","Expertises",{"description":"Description test","benefit":"Bénéfice test","scope":"Périmètre test","deliverables":"Livrables test"})):
+                            expect(page.get_by_role("button",name="Charger "+label,exact=True)).to_be_enabled()
+                            choice=page.locator("#"+engine+"-choice")
+                            selected=choice.locator("option").first.get_attribute("value")
+                            self.assertTrue(selected.startswith("fr:"))
+                            choice.select_option(selected)
+                            page.get_by_role("button",name="Charger "+label,exact=True).click()
+                            for key,value in fields.items():
+                                page.locator("#"+engine+"-"+key).fill(value)
+                            page.get_by_role("button",name="Transférer "+label,exact=True).click()
+                            commercial_expected[engine]=selected.split(":",1)[1]
+                        page.get_by_role("button",name="Valider les modifications",exact=True).click()
+                        expect(page.get_by_text("Modifications validées — brouillon non publié.")).to_be_visible()
+                        with page.expect_download() as download:
+                            page.locator("#export").click()
+                        commercial_export=json.loads(pathlib.Path(download.value.path()).read_text(encoding="utf-8"))
+                        for engine,slug in commercial_expected.items():
+                            self.assertEqual(commercial_export["editorial"][engine]["fr"][slug]["description"],"Description test")
+                        for engine,value in home_export["editorial"].items():
+                            self.assertEqual(commercial_export["editorial"][engine],value)
                         page.locator("#type-heroDesktop").fill("40")
                         page.select_option("#spacing-preset","compact")
                         page.locator("#home-services-up").click()
