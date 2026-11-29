@@ -1,5 +1,7 @@
 import {designByteLimit} from './public-editorial-contract.mjs';
 // Separate local-only preview service. Never mount the repository or private inventory.
+import {compareEditorialDrafts} from './public-editorial-comparison.mjs';
+import {listMedia} from './public-media-store.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,7 +10,7 @@ import {randomBytes} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {previewConfig} from './public-design-config-preview.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const assets=new Map([['/public-design-editor/','public-design-editor/index.html'],['/public-design-editor/editor.css','public-design-editor/editor.css'],['/public-design-editor/editor.mjs','public-design-editor/editor.mjs'],['/scripts/public-palettes.mjs','scripts/public-palettes.mjs'],['/scripts/public-typography.mjs','scripts/public-typography.mjs'],['/scripts/public-spacing.mjs','scripts/public-spacing.mjs'],['/scripts/public-home-layout.mjs','scripts/public-home-layout.mjs'],['/scripts/public-navigation.mjs','scripts/public-navigation.mjs'],['/scripts/public-submenus.mjs','scripts/public-submenus.mjs']]);
+const assets=new Map([['/public-design-editor/comparison.mjs','public-design-editor/comparison.mjs'],['/public-design-editor/','public-design-editor/index.html'],['/public-design-editor/editor.css','public-design-editor/editor.css'],['/public-design-editor/editor.mjs','public-design-editor/editor.mjs'],['/scripts/public-palettes.mjs','scripts/public-palettes.mjs'],['/scripts/public-typography.mjs','scripts/public-typography.mjs'],['/scripts/public-spacing.mjs','scripts/public-spacing.mjs'],['/scripts/public-home-layout.mjs','scripts/public-home-layout.mjs'],['/scripts/public-navigation.mjs','scripts/public-navigation.mjs'],['/scripts/public-submenus.mjs','scripts/public-submenus.mjs']]);
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.woff2':'font/woff2','.woff':'font/woff','.ico':'image/x-icon','.txt':'text/plain; charset=utf-8'};
 export function createPreviewServer(inventory,processed){
  const workspace=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-local-preview-'));
@@ -22,6 +24,15 @@ export function createPreviewServer(inventory,processed){
    if(req.headers.host!==host||!req.url.startsWith('/')||req.url.startsWith('//'))return json(403,{error:'Local access only'});
    const url=new URL(req.url,origin);
    if(req.method==='GET'&&url.pathname==='/api/preview-session')return json(200,{token});
+   if(req.method==='POST'&&url.pathname==='/api/editorial-comparison'){
+    if(req.headers.origin!==origin||req.headers['x-dsig-preview-token']!==token||req.headers['content-type']!=='application/json')return json(403,{error:'Invalid local session'});
+    const chunks=[];let size=0;
+    for await(const chunk of req){size+=chunk.length;if(size>2*designByteLimit+1024)return json(413,{error:'Comparison too large'});chunks.push(chunk);}
+    const input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if(!input||Object.keys(input).length!==2||!Object.hasOwn(input,'before')||!Object.hasOwn(input,'after'))return json(400,{error:'Invalid comparison'});
+    for(const draft of [input.before,input.after])if(Buffer.byteLength(JSON.stringify(draft))>designByteLimit)return json(413,{error:'Draft too large'});
+    return json(200,compareEditorialDrafts(input.before,input.after,listMedia(inventory)));
+   }
    if(req.method==='POST'&&url.pathname==='/api/preview'){
     if(req.headers.origin!==origin||req.headers['x-dsig-preview-token']!==token||req.headers['content-type']!=='application/json')return json(403,{error:'Invalid local session'});
     const chunks=[];let size=0;
