@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {createCmsAuthHttpHandler} from './public-cms-auth-http.mjs';
+import {createCmsSessionStore} from './public-cms-session-store.mjs';
+import {createCmsCsrfProtection} from './public-cms-csrf.mjs';
+import {sessionCookie} from './public-cms-http-security.mjs';
+const origin='https://cms.example.test',sessions=createCmsSessionStore(),csrf=createCmsCsrfProtection(Buffer.alloc(32,1)),actor={id:'alice',role:'editor'};
+const service={async login(input){if(input.id!=='alice'||input.password!=='test-password')return null;const token=sessions.issue(actor);return {actor,cookie:sessionCookie(token),csrf:csrf.issue(token)};}};
+const handle=createCmsAuthHttpHandler({service,sessions,accounts:{lookup:()=>({...actor,active:true})},csrf,origin});
+const request={path:'/api/cms/login',method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({id:'alice',password:'test-password'}),source:'trusted'};
+assert.equal((await handle({...request,headers:{...request.headers,origin:'https://evil.test'}})).status,403);
+assert.equal((await handle({...request,body:'x'.repeat(4097)})).status,413);
+assert.equal((await handle({...request,body:JSON.stringify({id:'alice',password:'wrong'})})).status,401);
+const login=await handle(request);assert.equal(login.status,200);assert.equal(login.body.publication_authorized,false);
+const headers={...request.headers,cookie:login.headers['Set-Cookie'].split(';')[0],'x-dsig-csrf':login.body.csrf};
+assert.equal((await handle({path:'/api/cms/session',method:'GET',headers})).status,200);
+assert.equal((await handle({path:'/api/cms/logout',method:'POST',headers:{...headers,'x-dsig-csrf':'bad'},body:'{}'})).status,403);
+assert.equal((await handle({path:'/api/cms/logout',method:'POST',headers,body:'{}'})).status,200);
+assert.equal((await handle({path:'/api/cms/session',method:'GET',headers})).status,401);
