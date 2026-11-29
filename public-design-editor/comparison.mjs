@@ -1,18 +1,28 @@
 const $=id=>document.getElementById(id);
 let report=null,busy=false;
+const engineLabels={heroContent:'Bannière',homeEditorial:'Accueil',institutionContent:'Institution',leadershipContent:'Direction',offerEditorial:'Offres',expertiseEditorial:'Expertises',sectorEditorial:'Secteurs',solutionEditorial:'Solutions',blogEditorial:'Blog',seoEditorial:'SEO'};
 const labels={added:'Ajout',modified:'Modification',removed:'Suppression'};
 function render(){
  const out=$('compare-results');out.replaceChildren();
  if(!report)return;
  const filter=$('compare-filter').value;
- for(const change of report.changes.filter(c=>filter==='all'||c.kind===filter)){
+ const selected=report.changes.filter(c=>filter==='all'||c.kind===filter);
+ if(!selected.length){const p=document.createElement('p');p.textContent='Aucun changement pour ce filtre.';out.append(p);return;}
+ const groups=new Map();
+ for(const change of selected){if(!groups.has(change.engine))groups.set(change.engine,[]);groups.get(change.engine).push(change);}
+ for(const [engine,changes] of groups){
+ const section=document.createElement('section'),title=document.createElement('h3');
+ title.textContent=(engineLabels[engine]??engine)+' — '+changes.length+' changement(s)';section.append(title);
+ for(const change of changes){
   const article=document.createElement('article'),heading=document.createElement('h3');
   heading.textContent=labels[change.kind]+' — '+change.path;article.append(heading);
   for(const [key,label] of [['before','Avant'],['after','Après']]){
    const p=document.createElement('p');
    p.textContent=label+' : '+(Object.hasOwn(change,key)?JSON.stringify(change[key]):'Aucune surcharge');article.append(p);
   }
-  out.append(article);
+  section.append(article);
+ }
+ out.append(section);
  }
 }
 $('compare-filter').addEventListener('change',render);
