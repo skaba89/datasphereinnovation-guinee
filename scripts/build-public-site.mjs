@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {posts} from './blog-content.mjs';
+import {requireSeoEditorial,applySeoEditorial} from './public-seo-editorial.mjs';
 import {requireBlogEditorial,resolveBlogEditorial} from './public-blog-editorial.mjs';
 import {defaultPalette,getPalette,applyPalette,requireCustomPalette} from './public-palettes.mjs';
 import {defaultTypography,requireTypography,typographyCss} from './public-typography.mjs';
@@ -274,6 +275,8 @@ export function build(out,contact,options={}){
  const offerEditorial=options.offerEditorial===undefined?null:requireOfferEditorial(options.offerEditorial);
  const sectorEditorial=options.sectorEditorial===undefined?null:requireSectorEditorial(options.sectorEditorial);
  const solutionEditorial=options.solutionEditorial===undefined?null:requireSolutionEditorial(options.solutionEditorial);
+ const seoRoutes=['/','/en.html',...Array.from(data.expertiseGroups.flatMap(g=>g.items.flatMap(item=>['fr','en'].map(lang=>publicPath(lang,data.expertiseId(item[1])))))),...['fr','en'].flatMap(lang=>[blogPath(lang),sectorPath(lang),offerPath(lang),...posts.map(p=>blogPath(lang,p.slug)),...sectors.map(p=>sectorPath(lang,p.slug)),...offers.map(p=>offerPath(lang,p.slug))])];
+ const seoEditorial=options.seoEditorial===undefined?null:requireSeoEditorial(options.seoEditorial,seoRoutes);
  const blogEditorial=options.blogEditorial===undefined?null:requireBlogEditorial(options.blogEditorial);
  const expertiseEditorial=options.expertiseEditorial===undefined?null:requireExpertiseEditorial(options.expertiseEditorial,Array.from(data.expertiseGroups.flatMap(group=>group.items.map(item=>data.expertiseId(item[1])))));
  const homeEditorial=options.homeEditorial===undefined?null:requireHomeEditorial(options.homeEditorial);
@@ -453,6 +456,11 @@ export function build(out,contact,options={}){
  buildBlog(out,contact,blogEditorial);
  buildSectors(out,contact,sectorEditorial);
  buildOffers(out,contact,offerEditorial,solutionEditorial);
+ if(seoEditorial!==null)for(const [route,copy] of Object.entries(seoEditorial)){
+  if(!pages.includes(route))throw Error('SEO route not generated');
+  const file=route==='/'?'index.html':route.slice(1);
+  put(out,file,applySeoEditorial(fs.readFileSync(path.join(out,file),'utf8'),copy));
+ }
  optimizePublicPages(out,palette,typography,spacing);
  put(out,'public-menu.js',`const menu=document.querySelector('#menu'),nav=document.querySelector('#links');function closeMenu(){nav.classList.remove('open');menu.setAttribute('aria-expanded','false')}menu.onclick=()=>menu.setAttribute('aria-expanded',String(nav.classList.toggle('open')));nav.addEventListener('click',e=>{if(e.target.closest('a'))closeMenu()});document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();menu.focus()}});document.querySelectorAll('.corporate-mega').forEach(d=>{d.addEventListener('click',e=>{if(e.target.closest('a'))d.open=false});document.addEventListener('click',e=>{if(!d.contains(e.target))d.open=false});d.addEventListener('keydown',e=>{if(e.key==='Escape'&&d.open){e.preventDefault();e.stopPropagation();d.open=false;d.querySelector('summary').focus()}})});`);
  if(form)put(out,'public-contact.js',publicContactScript);
