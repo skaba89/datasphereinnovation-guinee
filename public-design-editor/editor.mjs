@@ -177,3 +177,37 @@ $('preview').addEventListener('click',async()=>{
  }catch{$('preview-status').textContent='Prévisualisation refusée. Vérifier les médias et les couleurs.';}
  finally{previewBusy=false;update();}
 });
+
+ // Private editing of existing hero and SEO overrides; server validates before committing.
+ const panel=document.createElement('section');
+ const heading=document.createElement('h2');heading.textContent='Contenus et référencement V6';panel.append(heading);
+ const description=document.createElement('p');description.textContent='Modifier les surcharges JSON de la bannière FR/EN et du SEO. Les autres moteurs restent inchangés.';panel.append(description);
+ const editors={};
+ for(const [key,label] of [['heroContent','Bannière FR/EN'],['seoEditorial','SEO par route']]){
+  const l=document.createElement('label'),t=document.createElement('textarea');t.id='v6-'+key;l.htmlFor=t.id;l.textContent=label;t.rows=8;t.spellcheck=false;panel.append(l,t);editors[key]=t;
+ }
+ const refreshButton=document.createElement('button');refreshButton.type='button';refreshButton.textContent='Charger les surcharges actuelles';
+ const applyButton=document.createElement('button');applyButton.type='button';applyButton.textContent='Valider les modifications';
+ const editorialStatus=document.createElement('p');editorialStatus.setAttribute('role','status');panel.append(refreshButton,applyButton,editorialStatus);
+ $('editor').insertBefore(panel,$('export'));
+ let snapshot;
+ function refreshEditorial(){snapshot=JSON.stringify(currentConfig());for(const [k,t] of Object.entries(editors))t.value=editorial&&Object.hasOwn(editorial,k)?JSON.stringify(editorial[k],null,2):'';editorialStatus.textContent='Surcharges chargées. Vide = contenu par défaut.';}
+ refreshButton.addEventListener('click',refreshEditorial);
+ refreshEditorial();
+ applyButton.addEventListener('click',async()=>{
+  if(applyButton.disabled)return;
+  applyButton.disabled=true;
+  try{
+   if(!previewToken||$('export').disabled||snapshot!==JSON.stringify(currentConfig()))throw Error('Refresh required');
+   const config=currentConfig(),next=structuredClone(editorial??{});
+   for(const [k,t] of Object.entries(editors)){if(t.value.trim())next[k]=JSON.parse(t.value);else delete next[k];}
+   const body=JSON.stringify({...config,editorial:next});
+   if(new TextEncoder().encode(body).length>designLimit)throw Error('Too large');
+   const response=await fetch('/api/design-validate',{method:'POST',headers:{'Content-Type':'application/json','X-DSIG-Preview-Token':previewToken},body});
+   if(!response.ok)throw Error('Rejected');
+   const result=await response.json();
+   if(result.schema_version!==6||result.publication_authorized!==false||snapshot!==JSON.stringify(currentConfig()))throw Error('Configuration changed');
+   editorial=result.editorial;refreshEditorial();editorialStatus.textContent='Modifications validées — brouillon non publié.';
+  }catch{editorialStatus.textContent='Modification refusée. Recharger les surcharges et vérifier les champs JSON.';}
+  finally{applyButton.disabled=false;}
+ });
