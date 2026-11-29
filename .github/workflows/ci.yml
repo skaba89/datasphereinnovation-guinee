@@ -158,7 +158,7 @@ jobs:
         timeout-minutes: 4
         run: |
           image_id=$(docker image inspect --format '{{.Id}}' dsig-ci)
-          "$RUNNER_TEMP/dsig-prod-check/bin/python" scripts/observe-rec-docker-export-format.py "$image_id" "$(git rev-parse HEAD)"
+          "$RUNNER_TEMP/dsig-prod-check/bin/python" scripts/observe-rec-docker-export-format.py "$image_id" "$(git rev-parse HEAD)" --validate-tar
       - name: Verify application image content in isolated sandbox
         run: python scripts/verify-prod-image.py "$(git rev-parse HEAD)" dsig-ci --ci-local --require-revision
       - name: Qualify consolidated REC workload in real isolated Docker
