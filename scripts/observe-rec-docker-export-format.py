@@ -18,6 +18,15 @@ DOCKER='/usr/bin/docker'
 
 
 def inspect_export(image,commit):
+    def local_identity():
+        rows=json.loads(subprocess.check_output([DOCKER,'image','inspect',image],timeout=30))
+        if type(rows) is not list or len(rows)!=1:
+            raise ValueError('inspect cardinality')
+        obj=rows[0]
+        if obj['Id']!=image or obj['Config']['Labels']['org.opencontainers.image.revision']!=commit:
+            raise ValueError('local image identity')
+        return obj['Id']
+    before=local_identity()
     with tempfile.TemporaryDirectory(prefix='dsig-ci-export-format-') as directory:
         path=Path(directory)/'image.tar'
         with path.open('xb') as output:
@@ -47,8 +56,10 @@ def inspect_export(image,commit):
                 raise ValueError('invalid config')
             with archive.extractfile(cfg) as stream:
                 raw=stream.read()
-            if 'sha256:'+hashlib.sha256(raw).hexdigest()!=image:
-                raise ValueError('image ID mismatch')
+            config_digest='sha256:'+hashlib.sha256(raw).hexdigest()
+            # Containerd may expose an index/manifest digest as Id.
+            # Observe differences without granting import permission.
+            config_matches_image_id=config_digest==image
             config=json.loads(raw)
             if config['config']['Labels']['org.opencontainers.image.revision']!=commit:
                 raise ValueError('revision mismatch')
@@ -64,13 +75,16 @@ def inspect_export(image,commit):
                     prefix=stream.read(4)
                 compression.append('gzip' if prefix.startswith(b'\x1f\x8b') else
                                    'zstd' if prefix==b'\x28\xb5\x2f\xfd' else 'other_or_raw')
+            if local_identity()!=before:
+                raise ValueError('local image changed')
             return dict(status='PASS',scope='docker_save_format_observation',
+                config_digest=config_digest,config_matches_image_id=config_matches_image_id,
                 image_id=image,git_commit=commit,archive_size=path.stat().st_size,
                 member_count=len(members),layer_count=len(layers),
                 layer_compression=compression,has_oci_index='index.json' in names,
                 has_oci_layout='oci-layout' in names,has_repository_tags=bool(entry.get('RepoTags')),
                 has_layer_sources=bool(entry.get('LayerSources')),
-                content_addressed_config=entry['Config']=='blobs/sha256/'+image[7:],
+                content_addressed_config=entry['Config']=='blobs/sha256/'+config_digest[7:],
                 operational_permit=False,image_loaded=False,production_authorized=False,
                 activation_executed=False)
 
@@ -91,6 +105,15 @@ def main():
 if __name__=='__main__':
     try:
         main()
-    except Exception:
-        print('Docker export format observation blocked',file=sys.stderr)
+    except ValueError as exc:
+        # Only explicitly authored error codes; never arbitrary exception text.
+        allowed={'inspect cardinality','local image identity','archive size rejected',
+            'too many members','duplicate member','invalid metadata size','single image required',
+            'invalid config','revision mismatch','invalid layers','invalid layer',
+            'local image changed','hosted DSIG CI only','invalid identity','checkout mismatch'}
+        reason=str(exc) if str(exc) in allowed else 'invalid data'
+        print('Docker export format observation blocked: '+reason,file=sys.stderr)
+        raise SystemExit(1)
+    except Exception as exc:
+        print('Docker export format observation blocked: '+type(exc).__name__,file=sys.stderr)
         raise SystemExit(1)
