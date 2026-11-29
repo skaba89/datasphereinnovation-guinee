@@ -183,7 +183,7 @@ $('preview').addEventListener('click',async()=>{
  const heading=document.createElement('h2');heading.textContent='Contenus et référencement V6';panel.append(heading);
  const description=document.createElement('p');description.textContent='Modifier les surcharges de la bannière, du SEO, de la vision et de la direction. Les autres moteurs restent inchangés.';panel.append(description);
  const editors={};
- for(const [key,label] of [['heroContent','Bannière FR/EN'],['seoEditorial','SEO par route'],['institutionContent','Vision et institution FR/EN'],['leadershipContent','Direction FR/EN'],['homeEditorial','Sections accueil FR/EN'],['offerEditorial','Offres FR/EN'],['expertiseEditorial','Expertises FR/EN'],['sectorEditorial','Secteurs FR/EN'],['solutionEditorial','Solutions FR/EN']]){
+ for(const [key,label] of [['heroContent','Bannière FR/EN'],['seoEditorial','SEO par route'],['institutionContent','Vision et institution FR/EN'],['leadershipContent','Direction FR/EN'],['homeEditorial','Sections accueil FR/EN'],['offerEditorial','Offres FR/EN'],['expertiseEditorial','Expertises FR/EN'],['sectorEditorial','Secteurs FR/EN'],['solutionEditorial','Solutions FR/EN'],['blogEditorial','Articles FR/EN']]){
   const l=document.createElement('label'),t=document.createElement('textarea');t.id='v6-'+key;l.htmlFor=t.id;l.textContent=label;t.rows=8;t.spellcheck=false;panel.append(l,t);editors[key]=t;
  }
  const refreshButton=document.createElement('button');refreshButton.type='button';refreshButton.textContent='Charger les surcharges actuelles';
@@ -355,3 +355,27 @@ $('preview').addEventListener('click',async()=>{
  }catch{status.textContent='Recharger et compléter tous les champs ou les vider tous.';}});
  if(location.hostname==='127.0.0.1')fetch('/api/editorial-catalogues',{cache:'no-store'}).then(async response=>{if(!response.ok)throw Error('Catalogue');const data=await response.json();if(data.publication_authorized!==false||!Array.isArray(data[engine]))throw Error('Catalogue');for(const slug of data[engine]){if(typeof slug!=='string'||!/^[a-z0-9-]+$/.test(slug))throw Error('Slug');for(const lang of ['fr','en'])choice.append(option(lang+':'+slug,lang.toUpperCase()+' — '+slug));}load.disabled=transfer.disabled=!choice.options.length;}).catch(()=>{status.textContent='Catalogue indisponible.';});
  }
+
+ // Existing articles only; section counts come from the canonical catalogue.
+ const blogBox=document.createElement('fieldset'),blogLegend=document.createElement('legend');blogLegend.textContent='Articles du blog — FR/EN';blogBox.append(blogLegend);
+ const blogChoice=document.createElement('select'),blogLabel=document.createElement('label');blogChoice.id='blog-editorial-choice';blogLabel.htmlFor=blogChoice.id;blogLabel.textContent='Article et langue';blogBox.append(blogLabel,blogChoice);
+ const blogFields=document.createElement('div');blogBox.append(blogFields);
+ const blogLoad=document.createElement('button'),blogTransfer=document.createElement('button'),blogStatus=document.createElement('p');blogLoad.type=blogTransfer.type='button';blogLoad.textContent='Charger article';blogTransfer.textContent='Transférer article';blogLoad.disabled=blogTransfer.disabled=true;blogStatus.setAttribute('role','status');blogBox.append(blogLoad,blogTransfer,blogStatus);panel.insertBefore(blogBox,editors.blogEditorial.previousElementSibling);
+ const blogCatalogue=new Map();let blogInputs={},blogBaseline=null,blogSelected=null;
+ function resetBlog(){blogSelected=null;blogInputs={};blogFields.replaceChildren();blogTransfer.disabled=true;}
+ const blogObject=()=>{const v=JSON.parse(editors.blogEditorial.value.trim()||'{"fr":{},"en":{}}');if(!v||!v.fr||!v.en||typeof v.fr!=='object'||typeof v.en!=='object'||Array.isArray(v.fr)||Array.isArray(v.en))throw Error('Invalid blog');return v;};
+ blogChoice.addEventListener('change',resetBlog);
+ blogLoad.addEventListener('click',()=>{resetBlog();try{
+ const choice=blogChoice.value,meta=blogCatalogue.get(choice);if(!meta)throw Error('Unknown article');const [lang,slug]=choice.split(':'),entry=blogObject()[lang][slug];
+ for(const [key,name,max] of [['title','Titre',140],['description','Description',320],...Array.from({length:meta},(_,i)=>[['sections.'+i+'.0','Titre section '+(i+1),100],['sections.'+i+'.1','Texte section '+(i+1),800]]).flat()]){
+ const l=document.createElement('label'),input=document.createElement('textarea');input.id='blog-editorial-'+key.replaceAll('.','-');l.htmlFor=input.id;l.textContent=name;input.maxLength=max;input.value=key.split('.').reduce((v,k)=>v?.[k],entry)??'';blogFields.append(l,input);blogInputs[key]=input;
+ }
+ blogSelected=choice;blogBaseline=editors.blogEditorial.value;blogTransfer.disabled=false;blogStatus.textContent='Article chargé.';
+ }catch{resetBlog();blogStatus.textContent='JSON ou catalogue invalide.';}});
+ blogTransfer.addEventListener('click',()=>{try{
+ if(!blogSelected||blogSelected!==blogChoice.value||blogBaseline!==editors.blogEditorial.value)throw Error('Reload');
+ const [lang,slug]=blogSelected.split(':'),v=blogObject(),values=Object.fromEntries(Object.entries(blogInputs).map(([k,input])=>[k,input.value.trim()]));
+ if(Object.values(values).every(x=>!x))delete v[lang][slug];else{if(Object.values(values).some(x=>!x))throw Error('Incomplete');v[lang][slug]={title:values.title,description:values.description,sections:Array.from({length:blogCatalogue.get(blogSelected)},(_,i)=>[values['sections.'+i+'.0'],values['sections.'+i+'.1']])};}
+ editors.blogEditorial.value=JSON.stringify(v,null,2);blogBaseline=editors.blogEditorial.value;blogStatus.textContent='Brouillon préparé. Valider les modifications.';
+ }catch{blogStatus.textContent='Recharger et compléter tous les champs ou les vider tous.';}});
+ if(location.hostname==='127.0.0.1')fetch('/api/editorial-catalogues',{cache:'no-store'}).then(async response=>{if(!response.ok)throw Error('Catalogue');const data=await response.json();if(data.publication_authorized!==false||!Array.isArray(data.blogEditorial))throw Error('Catalogue');for(const item of data.blogEditorial){if(typeof item.slug!=='string'||!/^[a-z0-9-]+$/.test(item.slug))throw Error('Slug');for(const lang of ['fr','en']){const count=item[lang];if(!Number.isSafeInteger(count)||count<1||count>100)throw Error('Section count');const value=lang+':'+item.slug;blogCatalogue.set(value,count);blogChoice.append(option(value,lang.toUpperCase()+' — '+item.slug));}}blogLoad.disabled=!blogChoice.options.length;}).catch(()=>{blogStatus.textContent='Catalogue indisponible.';});
