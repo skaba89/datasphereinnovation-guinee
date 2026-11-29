@@ -188,9 +188,46 @@ def inspect(stream,*,image_id,commit,uncompressed_size):
             if nested.get('schemaVersion')!=2 or nested.get('annotations'):
                 raise ValueError('invalid nested OCI index')
             children=nested['manifests']
-            if type(children) is not list or len(children)!=1:
+            if type(children) is not list or len(children) not in (1,2):
                 raise ValueError('ambiguous nested OCI index')
-            desc=children[0]
+            if len(children)==2:
+                apps=[d for d in children if d.get('platform')=={'os':'linux','architecture':'amd64'}
+                      and not d.get('annotations')]
+                if len(apps)!=1 or image_id!= 'sha256:'+members[mp][0]:
+                    raise ValueError('ambiguous nested OCI index')
+                app=apps[0]
+                att=next(d for d in children if d is not app)
+                if (att.get('platform')!={'os':'unknown','architecture':'unknown'}
+                    or att.get('annotations')!={'vnd.docker.reference.type':'attestation-manifest',
+                                               'vnd.docker.reference.digest':app['digest']}
+                    or att.get('mediaType')!='application/vnd.oci.image.manifest.v1+json'
+                    or att.get('artifactType')):
+                    raise ValueError('invalid attestation descriptor')
+                ap=path(att)
+                am=decode(metadata[ap])
+                if (am.get('schemaVersion')!=2 or am.get('subject') or am.get('artifactType')
+                    or am.get('annotations') or len(am['layers'])!=1):
+                    raise ValueError('invalid attestation manifest')
+                ac=path(am['config'])
+                al=path(am['layers'][0])
+                if am['layers'][0]['mediaType']!='application/vnd.in-toto+json':
+                    raise ValueError('invalid attestation manifest')
+                acfg=decode(metadata[ac])
+                if acfg.get('os')!='unknown' or acfg.get('architecture')!='unknown':
+                    raise ValueError('invalid attestation config')
+                statement=decode(metadata[al])
+                if (statement.get('_type') not in ('https://in-toto.io/Statement/v0.1','https://in-toto.io/Statement/v1')
+                    or statement.get('predicateType') not in ('https://slsa.dev/provenance/v0.2','https://slsa.dev/provenance/v1')
+                    or not isinstance(statement.get('predicate'),dict)
+                    or not any(s.get('digest',{}).get('sha256')==app['digest'][7:]
+                               for s in statement['subject'])):
+                    raise ValueError('invalid attestation statement')
+                if len({ap,ac,al})!=3 or {ap,ac,al}&(chain|{config_path,*layers}):
+                    raise ValueError('invalid attestation manifest')
+                chain.update((ap,ac,al))
+                desc=app
+            else:
+                desc=children[0]
             no_reference(desc)
             mp=path(desc)
             chain.add(mp)
@@ -232,6 +269,6 @@ def inspect(stream,*,image_id,commit,uncompressed_size):
                       config_digest='sha256:'+members[config_path][0],
                       manifest_digest='sha256:'+members[mp][0])
     except (OSError,ValueError,TypeError,KeyError,AttributeError,IndexError,EOFError,tarfile.TarError,zlib.error) as exc:
-        allowed=["unbounded read","outer archive limit","invalid compressed layer","truncated compressed layer","invalid expected identity","duplicate or excessive members","unexpected member","archive payload limit","missing member","member limit","truncated member","blob digest mismatch","unexpected trailing data","outer size mismatch","single image required","unknown manifest fields","tagged or external layer image","config identity mismatch","invalid layers","repository references forbidden","image configuration rejected","invalid OCI layout","ambiguous OCI index","invalid descriptor digest","invalid descriptor","OCI reference forbidden","invalid nested OCI index","ambiguous nested OCI index","unsupported manifest media type","Docker identity not bound to OCI chain","OCI config mismatch","OCI layer mismatch","unsupported layer encoding","expanded layer limit","layer diff-id mismatch","unreferenced blobs"]
+        allowed=["unbounded read","outer archive limit","invalid compressed layer","truncated compressed layer","invalid expected identity","duplicate or excessive members","unexpected member","archive payload limit","missing member","member limit","truncated member","blob digest mismatch","unexpected trailing data","outer size mismatch","single image required","unknown manifest fields","tagged or external layer image","config identity mismatch","invalid layers","repository references forbidden","image configuration rejected","invalid OCI layout","ambiguous OCI index","invalid descriptor digest","invalid descriptor","OCI reference forbidden","invalid nested OCI index","ambiguous nested OCI index","unsupported manifest media type","Docker identity not bound to OCI chain","OCI config mismatch","OCI layer mismatch","unsupported layer encoding","expanded layer limit","layer diff-id mismatch","unreferenced blobs","invalid attestation descriptor","invalid attestation manifest","invalid attestation config","invalid attestation statement"]
         result['failure_reason']=str(exc) if type(exc) is ValueError and str(exc) in allowed else 'invalid_archive_data'
     return result
