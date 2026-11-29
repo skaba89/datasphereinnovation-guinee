@@ -1,0 +1,96 @@
+"""Observe actual Docker save format on hosted CI, without loading images.
+
+This diagnostic does not approve the archive for import. It reports only
+format properties, never image contents or environment variables.
+"""
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tarfile
+import tempfile
+from pathlib import Path
+
+LIMIT=1024*1024*1024
+DOCKER='/usr/bin/docker'
+
+
+def inspect_export(image,commit):
+    with tempfile.TemporaryDirectory(prefix='dsig-ci-export-format-') as directory:
+        path=Path(directory)/'image.tar'
+        with path.open('xb') as output:
+            subprocess.run([DOCKER,'image','save',image],stdout=output,
+                           stderr=subprocess.DEVNULL,check=True,timeout=120)
+        if not 0<path.stat().st_size<=LIMIT:
+            raise ValueError('archive size rejected')
+        with tarfile.open(path,'r:') as archive:
+            members=archive.getmembers()
+            if len(members)>256:
+                raise ValueError('too many members')
+            names=[m.name for m in members]
+            if len(names)!=len(set(names)):
+                raise ValueError('duplicate member')
+            def metadata(name):
+                m=archive.getmember(name)
+                if not m.isfile() or not 0<m.size<=1024*1024:
+                    raise ValueError('invalid metadata size')
+                with archive.extractfile(m) as stream:
+                    return json.load(stream)
+            manifest=metadata('manifest.json')
+            if type(manifest) is not list or len(manifest)!=1:
+                raise ValueError('single image required')
+            entry=manifest[0]
+            cfg=archive.getmember(entry['Config'])
+            if not cfg.isfile() or not 0<cfg.size<=1024*1024:
+                raise ValueError('invalid config')
+            with archive.extractfile(cfg) as stream:
+                raw=stream.read()
+            if 'sha256:'+hashlib.sha256(raw).hexdigest()!=image:
+                raise ValueError('image ID mismatch')
+            config=json.loads(raw)
+            if config['config']['Labels']['org.opencontainers.image.revision']!=commit:
+                raise ValueError('revision mismatch')
+            layers=entry['Layers']
+            if not isinstance(layers,list) or not 0<len(layers)<=128:
+                raise ValueError('invalid layers')
+            compression=[]
+            for name in layers:
+                m=archive.getmember(name)
+                if not m.isfile() or not 0<m.size<=LIMIT:
+                    raise ValueError('invalid layer')
+                with archive.extractfile(m) as stream:
+                    prefix=stream.read(4)
+                compression.append('gzip' if prefix.startswith(b'\x1f\x8b') else
+                                   'zstd' if prefix==b'\x28\xb5\x2f\xfd' else 'other_or_raw')
+            return dict(status='PASS',scope='docker_save_format_observation',
+                image_id=image,git_commit=commit,archive_size=path.stat().st_size,
+                member_count=len(members),layer_count=len(layers),
+                layer_compression=compression,has_oci_index='index.json' in names,
+                has_oci_layout='oci-layout' in names,has_repository_tags=bool(entry.get('RepoTags')),
+                has_layer_sources=bool(entry.get('LayerSources')),
+                content_addressed_config=entry['Config']=='blobs/sha256/'+image[7:],
+                operational_permit=False,image_loaded=False,production_authorized=False,
+                activation_executed=False)
+
+
+def main():
+    if (os.environ.get('GITHUB_ACTIONS')!='true'
+        or os.environ.get('RUNNER_ENVIRONMENT')!='github-hosted'
+        or os.environ.get('GITHUB_REPOSITORY')!='skaba89/datasphereinnovation-guinee'):
+        raise ValueError('hosted DSIG CI only')
+    image,commit=sys.argv[1:]
+    if not re.fullmatch(r'sha256:[0-9a-f]{64}',image) or not re.fullmatch(r'[0-9a-f]{40}',commit):
+        raise ValueError('invalid identity')
+    if os.environ.get('GITHUB_SHA')!=commit:
+        raise ValueError('checkout mismatch')
+    print(json.dumps(inspect_export(image,commit),sort_keys=True))
+
+
+if __name__=='__main__':
+    try:
+        main()
+    except Exception:
+        print('Docker export format observation blocked',file=sys.stderr)
+        raise SystemExit(1)
