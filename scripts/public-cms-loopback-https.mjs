@@ -1,14 +1,29 @@
 import https from 'node:https';
+import {readFileSync} from 'node:fs';
 import {createPrivateCmsAuthRuntime} from './public-cms-private-auth-runtime.mjs';
 const routes=new Set(['/api/cms/login','/api/cms/logout','/api/cms/session']);
-export async function startPrivateCmsHttps({tls,port=0,...config}){
+export async function startPrivateCmsHttps({tls,port=0,enableLoginUi=false,...config}){
  const origin=new URL(config.origin);
  if(origin.protocol!=='https:'||origin.hostname!=='127.0.0.1'||origin.origin!==config.origin||!Number.isSafeInteger(port)||port<1||port>65535||Number(origin.port||443)!==port)throw Error('Explicit loopback HTTPS origin required');
+ if(typeof enableLoginUi!=='boolean')throw Error('Invalid UI flag');
+ const assets=new Map();
+ if(enableLoginUi){
+ for(const [url,file,type] of [['/cms/login','index.html','text/html; charset=utf-8'],['/cms/login.css','login.css','text/css; charset=utf-8'],['/cms/login.mjs','login.mjs','text/javascript; charset=utf-8']]){
+ let content=readFileSync(new URL('../public-cms-login/'+file,import.meta.url),'utf8');
+ if(file==='index.html'){if(!content.includes('</head>'))throw Error('Invalid login template');content=content.replace('</head>','<meta name="dsig-private-mfa" content="required"></head>');}
+ assets.set(url,{content,type});
+ }
+ }
  const handle=await createPrivateCmsAuthRuntime(config);
  const server=https.createServer({key:tls.key,cert:tls.cert,minVersion:'TLSv1.2',maxHeaderSize:8192,requestTimeout:10000,headersTimeout:5000},async(req,res)=>{
  const send=(status,body,headers={})=>{if(res.destroyed||res.writableEnded)return;res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY',...headers});res.end(JSON.stringify(body));};
  try{
  if(req.headers.host!==origin.host){send(403,{error:'Access denied'});return;}
+ if(assets.has(req.url)){
+ if(req.method!=='GET'){send(405,{error:'Method denied'});return;}
+ const asset=assets.get(req.url);
+ res.writeHead(200,{'Content-Type':asset.type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"});res.end(asset.content);return;
+ }
  if(!routes.has(req.url)){send(404,{error:'Not found'});return;}
  if(!['GET','POST'].includes(req.method)){send(405,{error:'Method denied'});return;}
  const chunks=[];let size=0;

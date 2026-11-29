@@ -17,8 +17,11 @@ try{
  const password='qualification-only-password',password_hash=await hashCmsPassword(password),mfaKey=Buffer.alloc(32,1),csrfKey=Buffer.alloc(32,2),keyId='v1';
  fs.writeFileSync(accountFile,JSON.stringify([{id:'alice',role:'editor',active:true,password_hash}]),{mode:0o600});
  createMfaRegistry(registryRoot,createMfaEnvelope(mfaKey,keyId)).enroll('alice',Buffer.from('12345678901234567890'));
- server=await startPrivateCmsHttps({tls:{key,cert},port,origin,accountFile,registryRoot,replayRoot,mfaKey,keyId,csrfKey,clock:()=>59000});
+ server=await startPrivateCmsHttps({tls:{key,cert},port,origin,enableLoginUi:true,accountFile,registryRoot,replayRoot,mfaKey,keyId,csrfKey,clock:()=>59000});
  assert.equal(server.address().address,'127.0.0.1');
+ const page=await new Promise((resolve,reject)=>https.get(origin+'/cms/login',{ca:cert,agent:false},res=>{let body='';res.setEncoding('utf8');res.on('data',s=>body+=s);res.on('end',()=>resolve({body,headers:res.headers,status:res.statusCode}));}).on('error',reject));
+ assert.equal(page.status,200);assert.match(page.body,/name="dsig-private-mfa" content="required"/);assert.match(page.headers['content-security-policy'],/frame-ancestors 'none'/);
+
  function call(route,method='GET',payload,headers={}){
  return new Promise((resolve,reject)=>{const body=payload===undefined?null:JSON.stringify(payload);
  const req=https.request(origin+route,{method,ca:cert,agent:false,headers:{...(body!==null?{'Content-Type':'application/json','Content-Length':Buffer.byteLength(body),Origin:origin}:{}),...headers}},res=>{let raw='';res.setEncoding('utf8');res.on('data',c=>raw+=c);res.on('end',()=>{try{resolve({status:res.statusCode,body:JSON.parse(raw),headers:res.headers});}catch(e){reject(e);}});});
