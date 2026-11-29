@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {createCmsAuditEvent,verifyCmsAuditEvent} from './public-cms-audit-event.mjs';
+const input={actorId:'operator',action:'draft.created',draftId:'a'.repeat(64),occurredAt:'2026-01-01T00:00:00.000Z'};
+const first=createCmsAuditEvent(input);
+const second=createCmsAuditEvent({...input,action:'draft.updated',previousHash:first.event_hash});
+assert.equal(verifyCmsAuditEvent(first,null),true);
+assert.equal(verifyCmsAuditEvent(second,first.event_hash),true);
+assert.equal(verifyCmsAuditEvent(second,null),false);
+assert.equal(verifyCmsAuditEvent({...first,actor_id:'other'},null),false);
+assert.equal(verifyCmsAuditEvent({...first,secret:'extra'},null),false);
+assert.throws(()=>createCmsAuditEvent({...input,action:'publish'}));
+assert.throws(()=>createCmsAuditEvent({...input,occurredAt:'invalid'}));
+console.log('CMS audit event PASS');
