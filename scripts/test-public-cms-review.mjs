@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {submitReview,decideReview} from './public-cms-review.mjs';
+import {submitReview,decideReview,verifyReviewRecord} from './public-cms-review.mjs';
 const hash='a'.repeat(64),editor={id:'alice',role:'editor'},reviewer={id:'bob',role:'reviewer'};
 const pending=submitReview(hash,editor);
 assert.equal(pending.status,'SUBMITTED');
@@ -12,3 +12,9 @@ assert.throws(()=>decideReview({...pending,status:'APPROVED'},reviewer,'APPROVED
 assert.throws(()=>submitReview('invalid',editor));
 assert.throws(()=>submitReview(hash,reviewer));
 console.log('CMS review contract PASS');
+
+assert.deepEqual(verifyReviewRecord(pending),pending);
+assert.throws(()=>verifyReviewRecord({...pending,unexpected:true}));
+assert.throws(()=>decideReview({...pending,reviewed_by:'fake'},reviewer,'APPROVED'));
+assert.throws(()=>verifyReviewRecord({...pending,status:'APPROVED',reviewed_by:editor.id}));
+assert.deepEqual(verifyReviewRecord(decideReview(pending,reviewer,'APPROVED')),decideReview(pending,reviewer,'APPROVED'));
