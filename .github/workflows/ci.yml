@@ -193,6 +193,20 @@ jobs:
           python scripts/verify-rec-release.py "$(git rev-parse HEAD)" --container dsig-ci
       - name: Verify isolated candidate regression suite
         run: bash scripts/acceptance-isolated.sh
+      - name: Export qualified immutable REC candidate image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        timeout-minutes: 5
+        run: |
+          "$RUNNER_TEMP/dsig-prod-check/bin/python" scripts/export-rec-ci-image.py "$DSIG_REC_CI_EVIDENCE" "$RUNNER_TEMP/dsig-rec-image"
+      - name: Preserve immutable REC candidate image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsig-rec-image-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dsig-rec-image/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
       - name: Cleanup
         if: always()
         run: docker rm -f dsig-ci || true
