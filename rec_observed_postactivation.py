@@ -28,7 +28,8 @@ def collect(record, manifest, raw, canonical_raw, *, invoke=command):
             return result
         result.update(status='PASS',transaction_id=record['transaction_id'],
                       journal_head=record['head'],container_id=after['Id'],
-                      image_id=after['Image'],runtime_report_sha256=digest(report))
+                      image_id=after['Image'],started_at=after['State']['StartedAt'],
+                      runtime_report_sha256=digest(report))
     except (OSError,ValueError,TypeError,KeyError,AttributeError,IndexError,subprocess.SubprocessError):
         pass
     return result
