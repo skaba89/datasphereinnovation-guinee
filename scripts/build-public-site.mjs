@@ -9,6 +9,7 @@ import {defaultPalette,getPalette,applyPalette,requireCustomPalette} from './pub
 import {defaultTypography,requireTypography,typographyCss} from './public-typography.mjs';
 import {requireSpacing,spacingCss} from './public-spacing.mjs';
 import {requireHomeOrder,reorderHome} from './public-home-layout.mjs';
+import {requireNavigationOrder,reorderNavigation} from './public-navigation.mjs';
 import {sectors} from './sector-content.mjs';
 import {offers,offerUseCases} from './offer-content.mjs';
 import {publicSolutionFamilies} from './public-solution-families.mjs';
@@ -256,6 +257,7 @@ export function build(out,contact,options={}){
  const typography=options.typography===undefined?defaultTypography:requireTypography(options.typography);
  const spacing=options.spacing===undefined||options.spacing===null?null:requireSpacing(options.spacing);
  const homeOrder=options.homeOrder===undefined?null:requireHomeOrder(options.homeOrder);
+ const navigationOrder=options.navigationOrder===undefined?null:requireNavigationOrder(options.navigationOrder);
  // The public form can only be published once every legal field is officially validated (V161).
  if(form&&!legalReadiness(fields).complete)throw Error('Public contact form refused: legal information is incomplete ('+legalReadiness(fields).missing.length+' missing).');
  const logos=loadReferenceLogos(source);
@@ -426,6 +428,7 @@ export function build(out,contact,options={}){
   html=structuredData(html,lang,home(lang),title,description,contact);
   // Keep the public presentation separate from the REC contact collection.
   if(homeOrder!==null)html=reorderHome(html,homeOrder);
+  if(navigationOrder!==null)html=reorderNavigation(html,navigationOrder);
   put(out,filename,html);pages.push(home(lang));
   // Legal and privacy notices: noindex, outside the sitemap, rendered from the validated legal source only.
   for(const kind of ['privacy','legal']){
