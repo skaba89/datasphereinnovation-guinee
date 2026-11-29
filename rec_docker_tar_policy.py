@@ -175,10 +175,19 @@ def inspect(stream,*,image_id,commit,uncompressed_size):
                 or members[p][1]!=d['size'] or d.get('urls')):
                 raise ValueError('invalid descriptor')
             return p
-        def no_reference(d):
-            if d.get('annotations') or d.get('urls') or d.get('artifactType'):
+        def no_reference(d,*,outer=False):
+            annotations=d.get('annotations',{})
+            if not isinstance(annotations,dict) or d.get('urls') or d.get('artifactType'):
                 raise ValueError('OCI reference forbidden')
-        no_reference(desc)
+            for key,value in annotations.items():
+                # Containerd copies distribution-source labels onto the outer
+                # descriptor on export. These are not import names or URLs.
+                # No name/tag annotation is permitted, even on the outer index.
+                if (not outer or not isinstance(value,str) or len(value)>512
+                    or not re.fullmatch(r'containerd\.io/distribution\.source\.[a-z0-9][a-z0-9.:-]{0,252}',key)
+                    or not re.fullmatch(r'[a-z0-9][a-z0-9._/-]*(?:,[a-z0-9][a-z0-9._/-]*)*',value)):
+                    raise ValueError('OCI reference forbidden')
+        no_reference(desc,outer=True)
         mp=path(desc)
         chain={mp}
         identities={'sha256:'+members[config_path][0],desc['digest']}
