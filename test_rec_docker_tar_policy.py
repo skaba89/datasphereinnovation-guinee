@@ -17,6 +17,8 @@ class DockerTarPolicyTests(unittest.TestCase):
         self.compressed=False
         self.invalid_gzip=False
         self.identity_mode='config'
+        self.attestation=False
+        self.bad_attestation=False
 
     def archive(self):
         def blob(raw):
@@ -35,8 +37,22 @@ class DockerTarPolicyTests(unittest.TestCase):
         top=desc(mp,manifest,'application/vnd.oci.image.manifest.v1+json')
         nested=[]
         if self.identity_mode=='index':
-            ip,idx=blob(json.dumps(dict(schemaVersion=2,manifests=[top])).encode())
-            nested=[(ip,idx)]
+            children=[top]
+            if self.attestation:
+                top['platform']={'os':'linux','architecture':'amd64'}
+                ap,ar=blob(json.dumps(dict(os='unknown',architecture='unknown')).encode())
+                sp,sr=blob(json.dumps(dict(_type='https://in-toto.io/Statement/v0.1',
+                    predicateType='https://slsa.dev/provenance/v0.2',predicate={},
+                    subject=[{'digest':{'sha256':'0'*64 if self.bad_attestation else top['digest'][7:]}}])).encode())
+                xp,xr=blob(json.dumps(dict(schemaVersion=2,config=desc(ap,ar,'application/vnd.oci.image.config.v1+json'),
+                    layers=[desc(sp,sr,'application/vnd.in-toto+json')])).encode())
+                att=desc(xp,xr,'application/vnd.oci.image.manifest.v1+json')
+                att.update(platform={'os':'unknown','architecture':'unknown'},annotations={
+                    'vnd.docker.reference.type':'attestation-manifest','vnd.docker.reference.digest':top['digest']})
+                children.append(att)
+                nested.extend([(ap,ar),(sp,sr),(xp,xr)])
+            ip,idx=blob(json.dumps(dict(schemaVersion=2,manifests=children)).encode())
+            nested.append((ip,idx))
             top=desc(ip,idx,'application/vnd.oci.image.index.v1+json')
             self.image=top['digest']
         elif self.identity_mode=='manifest':
@@ -121,4 +137,15 @@ class DockerTarPolicyTests(unittest.TestCase):
 
     def test_unbound_identity(self):
         self.identity_mode='wrong'
+        self.assertEqual(self.check()['status'],'BLOCKED')
+
+    def test_attestation_bound_to_application(self):
+        self.identity_mode='index'
+        self.attestation=True
+        self.assertEqual(self.check()['status'],'PASS')
+
+    def test_attestation_wrong_subject(self):
+        self.identity_mode='index'
+        self.attestation=True
+        self.bad_attestation=True
         self.assertEqual(self.check()['status'],'BLOCKED')
