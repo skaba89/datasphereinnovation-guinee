@@ -47,7 +47,9 @@ def main():
         with archive.open('rb') as stream:
             result=inspect(stream,image_id=image,commit=commit,uncompressed_size=raw.stat().st_size)
         if result['status']!='PASS' or result.get('layer_content_verified') is not True:
-            raise ValueError('fixture TAR rejected')
+            raise ValueError('fixture TAR rejected: '+json.dumps({
+                'failure_reason':result.get('failure_reason','unknown'),
+                'checks':result.get('checks',{})},sort_keys=True))
         # Confirm the image and tag are exclusively our fixture before removal.
         data=json.loads(run('image','inspect',image))[0]
         if data['RepoTags']!=[tag] or data['Config']['Labels']['org.opencontainers.image.revision']!=commit:
