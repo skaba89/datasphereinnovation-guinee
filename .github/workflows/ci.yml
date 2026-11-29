@@ -44,6 +44,7 @@ jobs:
           node scripts/test-public-navigation.mjs
           node scripts/test-public-submenus.mjs
           node scripts/test-public-hero-content.mjs
+          node scripts/test-public-institution-content.mjs
           node scripts/test-public-home-editorial.mjs
           node scripts/test-public-theme-drafts.mjs
           node scripts/test-public-theme-library.mjs

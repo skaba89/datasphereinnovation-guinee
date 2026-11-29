@@ -12,6 +12,7 @@ import {requireHomeOrder,reorderHome} from './public-home-layout.mjs';
 import {requireNavigationOrder,reorderNavigation} from './public-navigation.mjs';
 import {requireSubmenuOrder,reorderSubmenus} from './public-submenus.mjs';
 import {defaultHeroContent,requireHeroContent} from './public-hero-content.mjs';
+import {requireInstitutionContent,applyInstitutionContent} from './public-institution-content.mjs';
 import {requireHomeEditorial,applyHomeEditorial} from './public-home-editorial.mjs';
 import {sectors} from './sector-content.mjs';
 import {offers,offerUseCases} from './offer-content.mjs';
@@ -263,6 +264,7 @@ export function build(out,contact,options={}){
  const navigationOrder=options.navigationOrder===undefined?null:requireNavigationOrder(options.navigationOrder);
  const submenuOrder=options.submenuOrder===undefined?null:requireSubmenuOrder(options.submenuOrder);
  const heroContent=options.heroContent===undefined?defaultHeroContent:requireHeroContent(options.heroContent);
+ const institutionContent=options.institutionContent===undefined?null:requireInstitutionContent(options.institutionContent);
  const homeEditorial=options.homeEditorial===undefined?null:requireHomeEditorial(options.homeEditorial);
  // The public form can only be published once every legal field is officially validated (V161).
  if(form&&!legalReadiness(fields).complete)throw Error('Public contact form refused: legal information is incomplete ('+legalReadiness(fields).missing.length+' missing).');
@@ -423,6 +425,7 @@ export function build(out,contact,options={}){
   html=structuredData(html,lang,home(lang),title,description,contact);
   // Keep the public presentation separate from the REC contact collection.
   if(homeEditorial!==null)html=applyHomeEditorial(html,homeEditorial,lang);
+  if(institutionContent!==null)html=applyInstitutionContent(html,institutionContent,lang);
   if(homeOrder!==null)html=reorderHome(html,homeOrder);
   if(navigationOrder!==null)html=reorderNavigation(html,navigationOrder);
   if(submenuOrder!==null)html=reorderSubmenus(html,submenuOrder);
