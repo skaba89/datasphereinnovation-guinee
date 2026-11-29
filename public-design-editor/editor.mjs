@@ -183,7 +183,7 @@ $('preview').addEventListener('click',async()=>{
  const heading=document.createElement('h2');heading.textContent='Contenus et référencement V6';panel.append(heading);
  const description=document.createElement('p');description.textContent='Modifier les surcharges de la bannière, du SEO, de la vision et de la direction. Les autres moteurs restent inchangés.';panel.append(description);
  const editors={};
- for(const [key,label] of [['heroContent','Bannière FR/EN'],['seoEditorial','SEO par route'],['institutionContent','Vision et institution FR/EN'],['leadershipContent','Direction FR/EN']]){
+ for(const [key,label] of [['heroContent','Bannière FR/EN'],['seoEditorial','SEO par route'],['institutionContent','Vision et institution FR/EN'],['leadershipContent','Direction FR/EN'],['homeEditorial','Sections accueil FR/EN']]){
   const l=document.createElement('label'),t=document.createElement('textarea');t.id='v6-'+key;l.htmlFor=t.id;l.textContent=label;t.rows=8;t.spellcheck=false;panel.append(l,t);editors[key]=t;
  }
  const refreshButton=document.createElement('button');refreshButton.type='button';refreshButton.textContent='Charger les surcharges actuelles';
@@ -291,3 +291,27 @@ $('preview').addEventListener('click',async()=>{
    editors[engine].value=JSON.stringify(value,null,2);baseline=editors[engine].value;status.textContent='JSON préparé. Valider les modifications pour appliquer.';
   });
  }
+
+ // Edit one bilingual homepage section without replacing other overrides.
+ const homeBox=document.createElement('fieldset'),homeLegend=document.createElement('legend');
+ homeLegend.textContent='Sections éditoriales de l’accueil';homeBox.append(homeLegend);
+ const homeChoice=document.createElement('select'),homeChoiceLabel=document.createElement('label');
+ homeChoice.id='home-editorial-choice';homeChoiceLabel.htmlFor=homeChoice.id;homeChoiceLabel.textContent='Section et langue';homeBox.append(homeChoiceLabel,homeChoice);
+ for(const lang of ['fr','en'])for(const section of ['offres','services','secteurs','approche','carriere'])homeChoice.append(option(lang+':'+section,lang.toUpperCase()+' — '+section));
+ const homeCopyFields={};
+ for(const [key,label,max] of [['tag','Surtitre',80],['title','Titre',120],['description','Description',280]]){
+  const l=document.createElement('label'),input=document.createElement('textarea');input.id='home-editorial-'+key;l.htmlFor=input.id;l.textContent=label;input.maxLength=max;homeBox.append(l,input);homeCopyFields[key]=input;
+ }
+ const homeLoad=document.createElement('button'),homeTransfer=document.createElement('button'),homeMessage=document.createElement('p');
+ homeLoad.type=homeTransfer.type='button';homeLoad.textContent='Charger la section';homeTransfer.textContent='Transférer la section';homeMessage.setAttribute('role','status');homeBox.append(homeLoad,homeTransfer,homeMessage);panel.insertBefore(homeBox,editors.homeEditorial.previousElementSibling);
+ let homeBaseline=null,homeSelected=null;
+ const homeObject=()=>{const v=JSON.parse(editors.homeEditorial.value.trim()||'{"fr":{},"en":{}}');if(!v||typeof v!=='object'||Array.isArray(v)||!v.fr||!v.en||typeof v.fr!=='object'||typeof v.en!=='object'||Array.isArray(v.fr)||Array.isArray(v.en))throw Error('Invalid home overrides');return v;};
+ homeChoice.addEventListener('change',()=>{homeSelected=null;for(const input of Object.values(homeCopyFields))input.value='';homeMessage.textContent='Charger la section sélectionnée.';});
+ homeLoad.addEventListener('click',()=>{try{const [lang,section]=homeChoice.value.split(':'),v=homeObject();for(const [key,input] of Object.entries(homeCopyFields))input.value=v[lang][section]?.[key]??'';homeBaseline=editors.homeEditorial.value;homeSelected=homeChoice.value;homeMessage.textContent='Section chargée. Trois champs vides retirent la surcharge.';}catch{homeSelected=null;homeMessage.textContent='JSON invalide.';}});
+ homeTransfer.addEventListener('click',()=>{try{
+  if(homeSelected!==homeChoice.value||homeBaseline!==editors.homeEditorial.value)throw Error('Reload');
+  const [lang,section]=homeSelected.split(':'),v=homeObject(),fields=Object.fromEntries(Object.entries(homeCopyFields).map(([k,input])=>[k,input.value.trim()]));
+  if(Object.values(fields).every(s=>!s))delete v[lang][section];
+  else{if(Object.values(fields).some(s=>!s))throw Error('Incomplete');v[lang][section]=fields;}
+  editors.homeEditorial.value=JSON.stringify(v,null,2);homeBaseline=editors.homeEditorial.value;homeMessage.textContent='Section préparée. Valider les modifications pour appliquer.';
+ }catch{homeMessage.textContent='Recharger la section et compléter les trois champs ou les vider tous.';}});
