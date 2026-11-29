@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {createCmsAuditEvent} from './public-cms-audit-event.mjs';
+import {createAuditCheckpoint,verifyAuditCheckpoint} from './public-cms-audit-checkpoint.mjs';
+const input={actorId:'operator',action:'draft.created',draftId:'a'.repeat(64),occurredAt:'2026-01-01T00:00:00.000Z'};
+const first=createCmsAuditEvent(input),second=createCmsAuditEvent({...input,action:'draft.updated',previousHash:first.event_hash});
+const empty={schema_version:1,event_count:0,head:null};
+const checkpoint=createAuditCheckpoint([first],empty);
+assert.equal(verifyAuditCheckpoint([first,second],checkpoint),true);
+assert.equal(createAuditCheckpoint([first,second],checkpoint).head,second.event_hash);
+assert.equal(verifyAuditCheckpoint([],checkpoint),false);
+assert.equal(verifyAuditCheckpoint([createCmsAuditEvent({...input,actorId:'other'})],checkpoint),false);
+assert.equal(verifyAuditCheckpoint([first,{...second,actor_id:'other'}],checkpoint),false);
+assert.throws(()=>createAuditCheckpoint([],checkpoint));
+assert.equal(verifyAuditCheckpoint([first],{...checkpoint,extra:true}),false);
+console.log('Audit checkpoint PASS');
