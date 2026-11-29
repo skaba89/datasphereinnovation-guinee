@@ -64,7 +64,21 @@ class Client:
 
 
 def pdf_text(pdf):
-    return b'\n'.join(zlib.decompress(s) for s in re.findall(rb'stream\n(.*?)\nendstream', pdf, re.S)).decode('cp1252', 'replace')
+    """Text operands from this application's PDF writer, not numeric drawing coordinates."""
+    streams = [zlib.decompress(s) for s in re.findall(rb'stream\n(.*?)\nendstream', pdf, re.S)]
+    return '\n'.join(
+        match.decode('cp1252', 'replace')
+        for stream in streams
+        for match in re.findall(rb'\(((?:\\.|[^\\()])*)\) Tj ET', stream)
+    )
+
+
+def assert_no_internal_cost(text):
+    # UUID-derived public references may contain the same digits as a private cost.
+    # Remove only the exact public reference format, not the rest of the line.
+    content = re.sub(r'DSIG-\d{4}-[0-9A-F]{8}-v\d+', '', text)
+    if re.search(r'(?<!\d)377(?:[,.]00)?(?!\d)', content):
+        raise AssertionError('coût interne présent dans le PDF')
 
 
 def run(client, today=None):
@@ -128,7 +142,7 @@ def run(client, today=None):
         expect(status == 200 and pdf.startswith(b'%PDF-1.4'), f'PDF: HTTP {status}')
         text = pdf_text(pdf)
         expect('3 000,00 EUR' in text and 'RECETTE' in text, 'montant ou filigrane absent du PDF')
-        expect('377' not in text, 'coût interne présent dans le PDF')
+        assert_no_internal_cost(text)
         return f'PDF {len(pdf)} octets, sans coût interne'
 
     def report():

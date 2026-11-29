@@ -5,6 +5,7 @@ import os
 import tempfile
 import threading
 import unittest
+import zlib
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
@@ -34,6 +35,17 @@ class AcceptanceScriptTests(unittest.TestCase):
         self.thread.join()
         server.DB, server.ADMIN_TOKEN = self.original, self.original_token
         self.tmp.cleanup()
+
+    def test_pdf_cost_check_ignores_drawing_coordinates_and_public_reference(self):
+        stream = b'BT /F1 10 Tf 377.00 200 Td (DSIG-2026-A377BCDE-v1) Tj ET\nBT /F1 10 Tf 20 30 Td (3 000,00 EUR) Tj ET'
+        pdf = b'stream\n' + zlib.compress(stream) + b'\nendstream'
+        text = acceptance.pdf_text(pdf)
+        self.assertIn('3 000,00 EUR', text)
+        acceptance.assert_no_internal_cost(text)
+        for cost in ('377', '377,00 EUR', '377.00 EUR'):
+            with self.subTest(cost=cost):
+                with self.assertRaises(AssertionError):
+                    acceptance.assert_no_internal_cost(text + '\n' + cost)
 
     def test_full_run_passes_and_cleans_up(self):
         report = acceptance.run(acceptance.Client(self.base, server.ADMIN_TOKEN))
