@@ -52,6 +52,7 @@ jobs:
           node scripts/test-public-solution-editorial.mjs
           node scripts/test-public-blog-editorial.mjs
           node scripts/test-public-seo-editorial.mjs
+          node scripts/test-public-design-v6.mjs
           node scripts/test-public-home-editorial.mjs
           node scripts/test-public-theme-drafts.mjs
           node scripts/test-public-theme-library.mjs
