@@ -1,3 +1,4 @@
+import {posts} from './blog-content.mjs';
 import {sectorEditorialSlugs} from './public-sector-editorial.mjs';
 import {solutionEditorialSlugs} from './public-solution-editorial.mjs';
 import {designByteLimit,editorialRoutes} from './public-editorial-contract.mjs';
@@ -27,7 +28,7 @@ export function createPreviewServer(inventory,processed){
   try{
    if(req.headers.host!==host||!req.url.startsWith('/')||req.url.startsWith('//'))return json(403,{error:'Local access only'});
    const url=new URL(req.url,origin);
-   if(req.method==='GET'&&url.pathname==='/api/editorial-catalogues')return json(200,{sectorEditorial:sectorEditorialSlugs,solutionEditorial:solutionEditorialSlugs,publication_authorized:false});
+   if(req.method==='GET'&&url.pathname==='/api/editorial-catalogues')return json(200,{sectorEditorial:sectorEditorialSlugs,solutionEditorial:solutionEditorialSlugs,blogEditorial:posts.map(p=>({slug:p.slug,fr:p.fr.sections.length,en:p.en.sections.length})),publication_authorized:false});
    if(req.method==='GET'&&url.pathname==='/api/editorial-routes')return json(200,{routes:editorialRoutes,publication_authorized:false});
    if(req.method==='GET'&&url.pathname==='/api/preview-session')return json(200,{token});
    if(req.method==='POST'&&url.pathname==='/api/design-validate'){
