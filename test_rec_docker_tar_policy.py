@@ -1,0 +1,84 @@
+import gzip
+import hashlib
+import io
+import json
+import tarfile
+import unittest
+from rec_docker_tar_policy import inspect
+
+
+class DockerTarPolicyTests(unittest.TestCase):
+    def setUp(self):
+        self.commit='a'*40
+        self.layer=b'layer fixture'
+        self.tags=None
+        self.extra=[]
+        self.bad_diff=False
+        self.compressed=False
+
+    def archive(self):
+        def blob(raw):
+            return 'blobs/sha256/'+hashlib.sha256(raw).hexdigest(),raw
+        lp,layer=blob(self.layer)
+        cfg=dict(os='linux',architecture='amd64',config=dict(User='10001:10001',
+            Labels={'org.opencontainers.image.revision':self.commit}),
+            rootfs=dict(type='layers',diff_ids=['sha256:'+('0'*64 if self.bad_diff else lp.split('/')[-1])]))
+        cp,config=blob(json.dumps(cfg).encode())
+        self.image='sha256:'+cp.split('/')[-1]
+        def desc(p,raw,kind):
+            return dict(digest='sha256:'+p.split('/')[-1],size=len(raw),mediaType=kind)
+        om=dict(schemaVersion=2,config=desc(cp,config,'application/vnd.oci.image.config.v1+json'),
+            layers=[desc(lp,layer,'application/vnd.oci.image.layer.v1.tar'+('+gzip' if self.compressed else ''))])
+        mp,manifest=blob(json.dumps(om).encode())
+        entries=[(lp,layer),(cp,config),(mp,manifest),
+            ('manifest.json',json.dumps([dict(Config=cp,RepoTags=self.tags,Layers=[lp])]).encode()),
+            ('index.json',json.dumps(dict(schemaVersion=2,manifests=[desc(mp,manifest,
+                'application/vnd.oci.image.manifest.v1+json')])).encode()),
+            ('oci-layout',b'{"imageLayoutVersion":"1.0.0"}')]+self.extra
+        out=io.BytesIO()
+        with tarfile.open(fileobj=out,mode='w') as tar:
+            for name,raw in entries:
+                info=tarfile.TarInfo(name)
+                info.size=len(raw)
+                tar.addfile(info,io.BytesIO(raw))
+        return out.getvalue()
+
+    def check(self):
+        raw=self.archive()
+        return inspect(io.BytesIO(gzip.compress(raw)),image_id=self.image,commit=self.commit,
+                       uncompressed_size=len(raw))
+
+    def test_nominal_no_load(self):
+        r=self.check()
+        self.assertEqual(r['status'],'PASS')
+        self.assertTrue(r['layer_content_verified'])
+        self.assertFalse(r['image_loaded'])
+        self.assertFalse(r['operational_permit'])
+
+    def test_tag_refused(self):
+        self.tags=['dsig:historical']
+        self.assertEqual(self.check()['status'],'BLOCKED')
+
+    def test_wrong_diff_id(self):
+        self.bad_diff=True
+        self.assertEqual(self.check()['status'],'BLOCKED')
+
+    def test_compressed_layers_refused(self):
+        self.compressed=True
+        self.assertEqual(self.check()['status'],'BLOCKED')
+
+    def test_path_traversal(self):
+        self.extra=[('../unexpected',b'x')]
+        self.assertEqual(self.check()['status'],'BLOCKED')
+
+    def test_duplicate_manifest(self):
+        self.extra=[('manifest.json',b'[]')]
+        self.assertEqual(self.check()['status'],'BLOCKED')
+
+    def test_unreferenced_blob(self):
+        self.extra=[('blobs/sha256/'+hashlib.sha256(b'extra').hexdigest(),b'extra')]
+        self.assertEqual(self.check()['status'],'BLOCKED')
+
+    def test_wrong_blob_digest(self):
+        self.extra=[('blobs/sha256/'+'0'*64,b'extra')]
+        self.assertEqual(self.check()['status'],'BLOCKED')
