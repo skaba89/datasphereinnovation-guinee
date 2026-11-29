@@ -42,8 +42,15 @@ def snapshot(rec_id,*,invoke=command):
         if not re.fullmatch(IMAGE,obj['Image']) or type(state['Running']) is not bool:
             raise ValueError('invalid protected identity')
         # Do not return environment, host paths, labels or inspect output.
+        # Docker inspect may return the same mounts in a different order.
+        # Preserve every attribute and multiplicity; normalize only the list order.
+        mounts=obj['Mounts']
+        if type(mounts) is not list or any(type(m) is not dict for m in mounts):
+            raise ValueError('invalid protected mounts')
         topology=dict(networks=obj['NetworkSettings']['Networks'],
-                      mounts=obj['Mounts'],ports=obj['HostConfig']['PortBindings'])
+                      mounts=sorted(mounts,key=lambda m: json.dumps(m,sort_keys=True,
+                          separators=(',',':'),ensure_ascii=True,allow_nan=False)),
+                      ports=obj['HostConfig']['PortBindings'])
         protected[cid]=dict(image=obj['Image'],name_sha256=digest(obj['Name']),
             started_at=state['StartedAt'],status=state['Status'],running=state['Running'],
             restart_count=obj['RestartCount'],topology_sha256=digest(topology))
