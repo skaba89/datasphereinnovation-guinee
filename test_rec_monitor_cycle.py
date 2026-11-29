@@ -98,3 +98,32 @@ class MonitorCycleTests(unittest.TestCase):
         self.report.update(status='DEFERRED',reason='deployment_lock_busy')
         self.assertEqual(self.run_cycle(True)['status'],'DEFERRED')
         self.transport.assert_not_called()
+
+    def test_transport_exception_preserves_ledger(self):
+        self.fail()
+        before=(self.state/NAME).read_bytes()
+        self.transport.side_effect=RuntimeError('synthetic-secret')
+        result=self.run_cycle(True)
+        self.assertEqual(result['status'],'FAIL')
+        self.assertFalse(result['state_committed'])
+        self.assertNotIn('synthetic-secret',str(result))
+        self.assertEqual((self.state/NAME).read_bytes(),before)
+        self.transport.side_effect=None
+        self.assertTrue(self.run_cycle(True)['delivery_confirmed'])
+
+    def test_transport_truthy_non_boolean_not_accepted(self):
+        self.fail()
+        before=(self.state/NAME).read_bytes()
+        self.transport.return_value=1
+        result=self.run_cycle(True)
+        self.assertFalse(result['delivery_confirmed'])
+        self.assertFalse(result['state_committed'])
+        self.assertEqual((self.state/NAME).read_bytes(),before)
+
+    def test_missing_credentials_fail_closed(self):
+        self.fail()
+        self.secret.unlink()
+        before=(self.state/NAME).read_bytes()
+        self.assertEqual(self.run_cycle(True)['status'],'FAIL')
+        self.transport.assert_not_called()
+        self.assertEqual((self.state/NAME).read_bytes(),before)
