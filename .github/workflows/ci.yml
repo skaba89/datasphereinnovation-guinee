@@ -157,6 +157,9 @@ jobs:
         run: |
           image_id=$(docker image inspect --format '{{.Id}}' dsig-ci)
           "$RUNNER_TEMP/dsig-prod-check/bin/python" scripts/qualify-rec-protected-inventory.py "$image_id"
+      - name: Qualify synthetic image import roundtrip
+        timeout-minutes: 5
+        run: '"$RUNNER_TEMP/dsig-prod-check/bin/python" scripts/qualify-rec-image-roundtrip.py'
       - name: Observe real Docker export format
         timeout-minutes: 4
         run: |
