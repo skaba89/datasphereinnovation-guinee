@@ -183,7 +183,7 @@ $('preview').addEventListener('click',async()=>{
  const heading=document.createElement('h2');heading.textContent='Contenus et référencement V6';panel.append(heading);
  const description=document.createElement('p');description.textContent='Modifier les surcharges de la bannière, du SEO, de la vision et de la direction. Les autres moteurs restent inchangés.';panel.append(description);
  const editors={};
- for(const [key,label] of [['heroContent','Bannière FR/EN'],['seoEditorial','SEO par route'],['institutionContent','Vision et institution FR/EN'],['leadershipContent','Direction FR/EN'],['homeEditorial','Sections accueil FR/EN'],['offerEditorial','Offres FR/EN'],['expertiseEditorial','Expertises FR/EN']]){
+ for(const [key,label] of [['heroContent','Bannière FR/EN'],['seoEditorial','SEO par route'],['institutionContent','Vision et institution FR/EN'],['leadershipContent','Direction FR/EN'],['homeEditorial','Sections accueil FR/EN'],['offerEditorial','Offres FR/EN'],['expertiseEditorial','Expertises FR/EN'],['sectorEditorial','Secteurs FR/EN'],['solutionEditorial','Solutions FR/EN']]){
   const l=document.createElement('label'),t=document.createElement('textarea');t.id='v6-'+key;l.htmlFor=t.id;l.textContent=label;t.rows=8;t.spellcheck=false;panel.append(l,t);editors[key]=t;
  }
  const refreshButton=document.createElement('button');refreshButton.type='button';refreshButton.textContent='Charger les surcharges actuelles';
@@ -332,4 +332,26 @@ $('preview').addEventListener('click',async()=>{
   load.addEventListener('click',()=>{try{const [lang,slug]=select.value.split(':'),entry=get()[lang][slug];for(const [key,input] of Object.entries(inputs))input.value=key.startsWith('examples.')?entry?.examples?.[Number(key.slice(-1))]??'':entry?.[key]??'';baseline=editors[engine].value;selected=select.value;status.textContent='Contenu chargé.';}catch{selected=null;status.textContent='JSON invalide.';}});
   transfer.addEventListener('click',()=>{try{if(!selected||selected!==select.value||baseline!==editors[engine].value)throw Error('Reload');const [lang,slug]=selected.split(':'),v=get(),values=Object.fromEntries(Object.entries(inputs).map(([k,input])=>[k,input.value.trim()]));if(Object.values(values).every(x=>!x))delete v[lang][slug];else{if(Object.values(values).some(x=>!x))throw Error('Incomplete');v[lang][slug]=engine==='offerEditorial'?{description:values.description,deliverables:values.deliverables,examples:[values['examples.0'],values['examples.1'],values['examples.2']]}:values;}editors[engine].value=JSON.stringify(v,null,2);baseline=editors[engine].value;status.textContent='Brouillon préparé. Valider les modifications.';}catch{status.textContent='Recharger et compléter tous les champs ou les vider tous.';}});
   if(location.hostname==='127.0.0.1')fetch('/api/editorial-routes',{cache:'no-store'}).then(async response=>{if(!response.ok)throw Error('Routes');const data=await response.json();if(data.publication_authorized!==false||!Array.isArray(data.routes))throw Error('Routes');for(const route of data.routes.filter(x=>typeof x==='string'&&x.startsWith(prefix)&&x.endsWith('.html')&&!x.startsWith('/expertise-en-'))){const slug=route.slice(prefix.length,-5);if(!/^[a-z0-9-]+$/.test(slug))continue;for(const lang of ['fr','en'])select.append(option(lang+':'+slug,lang.toUpperCase()+' — '+slug));}load.disabled=transfer.disabled=!select.options.length;}).catch(()=>{status.textContent='Catalogue indisponible.';});
+ }
+
+ // Sector and solution catalogues are supplied by the local canonical contract.
+ for(const [engine,label,fields] of [
+ ['sectorEditorial','Secteurs',[['description','Description',320],...Array.from({length:5},(_,i)=>[['sections.'+i+'.0','Titre '+(i+1),100],['sections.'+i+'.1','Texte '+(i+1),500]]).flat()]],
+ ['solutionEditorial','Solutions',[['audience','Public cible',160],['benefit','Bénéfices',280]]]
+ ]){
+ const box=document.createElement('fieldset'),legend=document.createElement('legend');legend.textContent=label+' — FR/EN';box.append(legend);
+ const choice=document.createElement('select'),l=document.createElement('label');choice.id=engine+'-choice';l.htmlFor=choice.id;l.textContent='Contenu et langue';box.append(l,choice);
+ const inputs={};
+ for(const [key,name,max] of fields){const input=document.createElement('textarea'),labelNode=document.createElement('label');input.id=engine+'-'+key.replaceAll('.','-');labelNode.htmlFor=input.id;labelNode.textContent=name;input.maxLength=max;box.append(labelNode,input);inputs[key]=input;}
+ const load=document.createElement('button'),transfer=document.createElement('button'),status=document.createElement('p');load.type=transfer.type='button';load.textContent='Charger '+label;transfer.textContent='Transférer '+label;load.disabled=transfer.disabled=true;status.setAttribute('role','status');box.append(load,transfer,status);panel.insertBefore(box,editors[engine].previousElementSibling);
+ let baseline=null,selected=null;
+ const get=()=>{const v=JSON.parse(editors[engine].value.trim()||'{"fr":{},"en":{}}');if(!v||!v.fr||!v.en||typeof v.fr!=='object'||typeof v.en!=='object'||Array.isArray(v.fr)||Array.isArray(v.en))throw Error('Invalid content');return v;};
+ choice.addEventListener('change',()=>{selected=null;for(const input of Object.values(inputs))input.value='';});
+ load.addEventListener('click',()=>{try{const [lang,slug]=choice.value.split(':'),entry=get()[lang][slug];for(const [key,input] of Object.entries(inputs))input.value=key.split('.').reduce((v,k)=>v?.[k],entry)??'';baseline=editors[engine].value;selected=choice.value;status.textContent='Contenu chargé.';}catch{selected=null;status.textContent='JSON invalide.';}});
+ transfer.addEventListener('click',()=>{try{
+ if(!selected||selected!==choice.value||baseline!==editors[engine].value)throw Error('Reload');const [lang,slug]=selected.split(':'),v=get(),values=Object.fromEntries(Object.entries(inputs).map(([k,input])=>[k,input.value.trim()]));
+ if(Object.values(values).every(x=>!x))delete v[lang][slug];else{if(Object.values(values).some(x=>!x))throw Error('Incomplete');v[lang][slug]=engine==='sectorEditorial'?{description:values.description,sections:Array.from({length:5},(_,i)=>[values['sections.'+i+'.0'],values['sections.'+i+'.1']])}:values;}
+ editors[engine].value=JSON.stringify(v,null,2);baseline=editors[engine].value;status.textContent='Brouillon préparé. Valider les modifications.';
+ }catch{status.textContent='Recharger et compléter tous les champs ou les vider tous.';}});
+ if(location.hostname==='127.0.0.1')fetch('/api/editorial-catalogues',{cache:'no-store'}).then(async response=>{if(!response.ok)throw Error('Catalogue');const data=await response.json();if(data.publication_authorized!==false||!Array.isArray(data[engine]))throw Error('Catalogue');for(const slug of data[engine]){if(typeof slug!=='string'||!/^[a-z0-9-]+$/.test(slug))throw Error('Slug');for(const lang of ['fr','en'])choice.append(option(lang+':'+slug,lang.toUpperCase()+' — '+slug));}load.disabled=transfer.disabled=!choice.options.length;}).catch(()=>{status.textContent='Catalogue indisponible.';});
  }
