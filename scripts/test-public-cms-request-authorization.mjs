@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {authorizeCmsRequest} from './public-cms-request-authorization.mjs';
+import {createCmsSessionStore} from './public-cms-session-store.mjs';
+import {createCmsCsrfProtection} from './public-cms-csrf.mjs';
+const sessions=createCmsSessionStore(),csrf=createCmsCsrfProtection(Buffer.alloc(32,2)),origin='https://cms.example.test';
+let active=true;const accounts={lookup:id=>({id,role:'editor',active})};
+const token=sessions.issue({id:'alice',role:'editor'}),headers={cookie:'__Host-dsig_cms='+token,origin,'content-type':'application/json','x-dsig-csrf':csrf.issue(token)};
+const deps={sessions,csrf,origin,accounts};
+const request={headers,method:'POST',action:'draft:edit'};
+assert.equal(authorizeCmsRequest(request,deps).id,'alice');
+assert.throws(()=>authorizeCmsRequest({...request,headers:{...headers,'x-dsig-csrf':'bad'}},deps));
+assert.throws(()=>authorizeCmsRequest({...request,action:'draft:review'},deps));
+assert.throws(()=>authorizeCmsRequest({...request,action:'publish'},deps));
+assert.throws(()=>authorizeCmsRequest({...request,method:'GET'},deps));
+assert.equal(authorizeCmsRequest({...request,method:'GET',action:'draft:read'},deps).id,'alice');
+active=false;assert.throws(()=>authorizeCmsRequest(request,deps));assert.equal(sessions.count(),0);
