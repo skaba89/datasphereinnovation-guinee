@@ -24,10 +24,11 @@ export async function startPrivateCmsHttps({tls,port=0,enableLoginUi=false,...co
  const asset=assets.get(req.url);
  res.writeHead(200,{'Content-Type':asset.type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"});res.end(asset.content);return;
  }
- if(!routes.has(req.url)){send(404,{error:'Not found'});return;}
+ const articleRoute=config.articleRoot!=null&&(req.url==='/api/cms/articles'||/^\/api\/cms\/articles\/[a-f0-9]{64}$/.test(req.url));
+ if(!routes.has(req.url)&&!articleRoute){send(404,{error:'Not found'});return;}
  if(!['GET','POST'].includes(req.method)){send(405,{error:'Method denied'});return;}
  const chunks=[];let size=0;
- for await(const chunk of req){size+=chunk.length;if(size>4096){send(413,{error:'Invalid body'},{Connection:'close'});return;}chunks.push(chunk);}
+ for await(const chunk of req){size+=chunk.length;if(size>(articleRoute?128*1024:4096)){send(413,{error:'Invalid body'},{Connection:'close'});return;}chunks.push(chunk);}
  if(req.method==='GET'&&size){send(400,{error:'Invalid body'});return;}
  const result=await handle({path:req.url,method:req.method,headers:req.headers,body:Buffer.concat(chunks).toString('utf8'),source:req.socket.remoteAddress});
  send(result.status,result.body,result.headers);
