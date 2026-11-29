@@ -7,7 +7,7 @@ import {randomBytes} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {previewConfig} from './public-design-config-preview.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const assets=new Map([['/public-design-editor/','public-design-editor/index.html'],['/public-design-editor/editor.css','public-design-editor/editor.css'],['/public-design-editor/editor.mjs','public-design-editor/editor.mjs'],['/scripts/public-palettes.mjs','scripts/public-palettes.mjs'],['/scripts/public-typography.mjs','scripts/public-typography.mjs'],['/scripts/public-spacing.mjs','scripts/public-spacing.mjs']]);
+const assets=new Map([['/public-design-editor/','public-design-editor/index.html'],['/public-design-editor/editor.css','public-design-editor/editor.css'],['/public-design-editor/editor.mjs','public-design-editor/editor.mjs'],['/scripts/public-palettes.mjs','scripts/public-palettes.mjs'],['/scripts/public-typography.mjs','scripts/public-typography.mjs'],['/scripts/public-spacing.mjs','scripts/public-spacing.mjs'],['/scripts/public-home-layout.mjs','scripts/public-home-layout.mjs']]);
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.woff2':'font/woff2','.woff':'font/woff','.ico':'image/x-icon','.txt':'text/plain; charset=utf-8'};
 export function createPreviewServer(inventory,processed){
  const workspace=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-local-preview-'));
