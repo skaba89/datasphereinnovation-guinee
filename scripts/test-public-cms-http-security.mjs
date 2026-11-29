@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {sessionCookie,clearSessionCookie,readSessionCookie,requireCmsMutationOrigin} from './public-cms-http-security.mjs';
+const token='a'.repeat(64),origin='https://cms.example.test',headers={origin,'content-type':'application/json','sec-fetch-site':'same-origin'};
+assert.equal(readSessionCookie('other=1; __Host-dsig_cms='+token),token);
+assert.equal(readSessionCookie('__Host-dsig_cms='+token+'; __Host-dsig_cms='+token),null);
+assert.equal(readSessionCookie('__Host-dsig_cms=bad'),null);
+assert.match(sessionCookie(token),/Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=28800$/);
+assert.match(clearSessionCookie(),/Max-Age=0$/);
+assert.throws(()=>sessionCookie('invalid'));
+assert.doesNotThrow(()=>requireCmsMutationOrigin(headers,origin));
+for(const change of [{origin:'https://evil.example'},{origin:undefined},{'sec-fetch-site':'same-site'},{'content-type':'text/plain'}])assert.throws(()=>requireCmsMutationOrigin({...headers,...change},origin));
+assert.throws(()=>requireCmsMutationOrigin(headers,'http://cms.example.test'));
+console.log('CMS HTTP security PASS');
