@@ -25,6 +25,22 @@ class PreviewServiceTests(unittest.TestCase):
                         context.route("**/*",lambda r:r.continue_() if r.request.url.startswith(base+"/") else r.abort())
                         page=context.new_page()
                         page.goto(base+"/public-design-editor/")
+                        fixture_code = """import {designFromConfig} from './scripts/public-design-config.mjs';const d=title=>designFromConfig({colors:null,assignments:[],editorial:{seoEditorial:{'/':{title}}}},[]);console.log(JSON.stringify([d('Avant'),d('Après')]));"""
+                        before,after=json.loads(subprocess.check_output(["node","--input-type=module","-e",fixture_code],cwd=ROOT,text=True))
+                        for selector,draft in (("#compare-before",before),("#compare-after",after)):
+                            page.locator(selector).set_input_files({"name":"draft.json","mimeType":"application/json","buffer":json.dumps(draft,ensure_ascii=False).encode()})
+                        page.locator("#compare-run").click()
+                        expect(page.locator("#compare-status")).to_contain_text("1 modification(s)")
+                        expect(page.locator("#compare-results")).to_contain_text("Après")
+                        page.select_option("#compare-filter","added")
+                        expect(page.locator("#compare-results article")).to_have_count(0)
+                        page.select_option("#compare-filter","modified")
+                        expect(page.locator("#compare-results article")).to_have_count(1)
+                        after["id"]="0"*64
+                        page.locator("#compare-after").set_input_files({"name":"invalid.json","mimeType":"application/json","buffer":json.dumps(after).encode()})
+                        page.locator("#compare-run").click()
+                        expect(page.locator("#compare-status")).to_contain_text("Comparaison refusée")
+                        expect(page.locator("#compare-results article")).to_have_count(0)
                         page.locator("#slots").set_input_files(str(registry))
                         page.locator("#catalog").set_input_files({"name":"catalog.json","mimeType":"application/json","buffer":json.dumps({"schema_version":1,"publication_authorized":False,"items":[]}).encode()})
                         expect(page.locator("#preview")).to_be_enabled(timeout=15000)
