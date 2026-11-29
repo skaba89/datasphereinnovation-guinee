@@ -2,6 +2,8 @@
 from rec_live_preflight import preflight, inspect, REC, command
 from rec_transaction_journal import validate, digest
 import subprocess
+import re
+from rec_dynamic_alert_policy import RUNTIME
 
 def collect(record, manifest, raw, canonical_raw, *, invoke=command):
     result=dict(status='BLOCKED',scope='observed_postactivation',operational_permit=False,
@@ -12,7 +14,14 @@ def collect(record, manifest, raw, canonical_raw, *, invoke=command):
         before=inspect(REC,invoke)
         report=preflight(manifest,raw,canonical_raw,invoke=invoke)
         after=inspect(REC,invoke)
-        if (report['status']!='PASS' or not all(v is True for v in report['checks'].values())
+        if (report['status']!='PASS' or set(report['checks'])!=RUNTIME
+            or not all(v is True for v in report['checks'].values())
+            or not re.fullmatch(r'[0-9a-f]{64}',after['Id'])
+            or not re.fullmatch(r'sha256:[0-9a-f]{64}',after['Image'])
+            or not isinstance(after['State']['StartedAt'],str)
+            or not after['State']['StartedAt']
+            or after['State'].get('Status')!='running'
+            or after['State'].get('Health',{}).get('Status')!='healthy'
             or before['Id']!=after['Id'] or before['Image']!=after['Image']
             or after['Image']!=manifest['image_id']
             or before['State']['StartedAt']!=after['State']['StartedAt']):
