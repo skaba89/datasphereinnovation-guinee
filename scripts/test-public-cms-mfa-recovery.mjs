@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {createMfaRecoveryCodes} from './public-cms-mfa-recovery.mjs';
+const recovery=createMfaRecoveryCodes(Buffer.alloc(32,1)),bundle=recovery.generate('alice');
+assert.equal(bundle.codes.length,8);assert.equal(new Set(bundle.codes).size,8);
+assert.equal(recovery.consume('bob',bundle.codes[0],bundle.hashes),null);
+const remaining=recovery.consume('alice',bundle.codes[0],bundle.hashes);
+assert.equal(remaining.length,7);assert.equal(bundle.hashes.length,8);
+assert.equal(recovery.consume('alice',bundle.codes[0],remaining),null);
+assert.equal(recovery.consume('alice','bad',remaining),null);
+assert.equal(createMfaRecoveryCodes(Buffer.alloc(32,2)).consume('alice',bundle.codes[1],remaining),null);
+assert.throws(()=>recovery.generate('alice',17));
