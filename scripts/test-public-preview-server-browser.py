@@ -25,6 +25,17 @@ class PreviewServiceTests(unittest.TestCase):
                         context.route("**/*",lambda r:r.continue_() if r.request.url.startswith(base+"/") else r.abort())
                         page=context.new_page()
                         page.goto(base+"/public-design-editor/")
+                        nav=page.locator(".studio-nav")
+                        expect(nav).to_be_visible()
+                        self.assertEqual(nav.locator("a").count(),11)
+                        for target in nav.locator("a").evaluate_all("(links) => links.map(a => a.getAttribute('href'))"):
+                            expect(page.locator(target)).to_have_count(1)
+                        self.assertEqual(nav.evaluate("(node) => getComputedStyle(node).position"),"static" if width==390 else "sticky")
+                        self.assertTrue(page.locator("html").evaluate("(node) => node.scrollWidth <= node.clientWidth + 1"))
+                        nav.locator('a[href="#studio-media"]').focus()
+                        page.keyboard.press("Enter")
+                        expect(page).to_have_url(base+"/public-design-editor/#studio-media")
+                        expect(page.locator("#slots")).to_be_visible()
                         fixture_code = """import {designFromConfig} from './scripts/public-design-config.mjs';const d=title=>designFromConfig({colors:null,assignments:[],editorial:{seoEditorial:{'/':{title}}}},[]);console.log(JSON.stringify([d('Avant'),d('Après')]));"""
                         before,after=json.loads(subprocess.check_output(["node","--input-type=module","-e",fixture_code],cwd=ROOT,text=True))
                         for selector,draft in (("#compare-before",before),("#compare-after",after)):
