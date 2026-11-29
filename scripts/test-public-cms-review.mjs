@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {submitReview,decideReview} from './public-cms-review.mjs';
+const hash='a'.repeat(64),editor={id:'alice',role:'editor'},reviewer={id:'bob',role:'reviewer'};
+const pending=submitReview(hash,editor);
+assert.equal(pending.status,'SUBMITTED');
+assert.equal(decideReview(pending,reviewer,'APPROVED').publication_authorized,false);
+assert.equal(decideReview(pending,reviewer,'CHANGES_REQUESTED').status,'CHANGES_REQUESTED');
+assert.throws(()=>decideReview(pending,editor,'APPROVED'));
+assert.throws(()=>decideReview(pending,{...reviewer,id:'alice'},'APPROVED'));
+assert.throws(()=>decideReview(pending,reviewer,'PUBLISHED'));
+assert.throws(()=>decideReview({...pending,status:'APPROVED'},reviewer,'APPROVED'));
+assert.throws(()=>submitReview('invalid',editor));
+assert.throws(()=>submitReview(hash,reviewer));
+console.log('CMS review contract PASS');
