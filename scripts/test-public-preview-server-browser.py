@@ -30,6 +30,7 @@ class PreviewServiceTests(unittest.TestCase):
                         expect(page.locator("#preview")).to_be_enabled(timeout=15000)
                         page.locator("#type-heroDesktop").fill("40")
                         page.select_option("#spacing-preset","compact")
+                        page.locator("#home-services-up").click()
                         page.locator("#preview").click()
                         expect(page.locator("#preview-link")).to_be_visible(timeout=30000)
                         with context.expect_page() as event:
@@ -41,6 +42,8 @@ class PreviewServiceTests(unittest.TestCase):
                         self.assertEqual(preview.locator("html").evaluate("(element) => getComputedStyle(element).getPropertyValue('--dsig-theme-night').trim().toUpperCase()"),"#350950")
                         self.assertTrue(preview.locator("html").evaluate("(element) => element.scrollWidth <= element.clientWidth + 1"))
                         self.assertEqual(preview.goto(base+"/en.html").status,200)
+                        ids=preview.locator("main > section[id]").evaluate_all("(elements) => elements.map(e => e.id)")
+                        self.assertEqual(ids,["accueil","services","offres","technologies","references","secteurs","approche","apropos","carriere","contact"])
                         css_url=preview.locator('link[rel="stylesheet"]').first.get_attribute("href")
                         css=context.request.get(base+css_url).text()
                         self.assertIn("clamp(26px,2.8vw,40px)",css)

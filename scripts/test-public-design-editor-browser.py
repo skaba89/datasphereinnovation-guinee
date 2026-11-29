@@ -78,11 +78,20 @@ class DesignEditorTests(unittest.TestCase):
                                 page.select_option("#spacing-preset","compact")
                                 page.locator("#spacing-gap").fill("14")
                                 self.assertTrue(page.locator("#export").is_enabled())
+                                original_order=["offres","services","technologies","references","secteurs","approche","apropos","carriere"]
+                                self.assertEqual(page.locator("#home-order li").count(),8)
+                                self.assertTrue(page.locator("#home-offres-up").is_disabled())
+                                page.locator("#home-services-up").click()
+                                self.assertEqual(page.locator("#home-order li").first.get_attribute("data-section"),"services")
+                                page.locator("#home-reset").click()
+                                self.assertEqual(page.locator("#home-order li").first.get_attribute("data-section"),"offres")
+                                page.locator("#home-services-up").click()
                                 with page.expect_download() as event:
                                     page.locator("#export").click()
                                 target=root/("config-"+str(width)+".json")
                                 event.value.save_as(target)
                                 config=json.loads(target.read_text())
+                                self.assertEqual(config["homeOrder"],["services","offres",*original_order[2:]])
                                 self.assertEqual(config["spacing"],{"sectionMobile":24,"sectionDesktop":40,"gap":14,"cardPadding":16})
                                 self.assertEqual(config["typography"]["heroDesktop"],40)
                                 self.assertEqual(config["colors"],{"night":"#350950","primary":"#4A1590","accent":"#622A96","gold":"#C6A467","surface":"#F3EFFB"})
@@ -94,6 +103,7 @@ class DesignEditorTests(unittest.TestCase):
                                 self.assertEqual(page.locator("#slot-home-hero").input_value(),"hero-test")
                                 self.assertEqual(page.locator("#type-heroDesktop").input_value(),"40")
                                 self.assertEqual(page.locator("#spacing-gap").input_value(),"14")
+                                self.assertEqual(page.locator("#home-order li").first.get_attribute("data-section"),"services")
                                 bad={**config,"assignments":[{"slot":"home-hero","mediaId":"sector-test"}]}
                                 page.locator("#config-import").set_input_files({"name":"bad.json","mimeType":"application/json","buffer":json.dumps(bad).encode()})
                                 page.wait_for_function("document.querySelector('#config-status').textContent.includes('Import refusé')")
@@ -107,6 +117,7 @@ class DesignEditorTests(unittest.TestCase):
                                 self.assertEqual(page.locator("#slot-sector-mines").input_value(),"")
                                 self.assertEqual(page.locator("#type-heroDesktop").input_value(),"36")
                                 self.assertEqual(page.locator("#spacing-preset").input_value(),"original")
+                                self.assertEqual(page.locator("#home-order li").first.get_attribute("data-section"),"offres")
                                 payload2={**payload,"schema_version":2,"typography":config["typography"]}
                                 saved2={**payload2,"id":hashlib.sha256(json.dumps(payload2,separators=(",",":")).encode()).hexdigest(),"status":"DRAFT","publication_authorized":False}
                                 page.locator("#config-import").set_input_files({"name":"saved2.json","mimeType":"application/json","buffer":json.dumps(saved2).encode()})
@@ -115,6 +126,11 @@ class DesignEditorTests(unittest.TestCase):
                                 saved3={**payload3,"id":hashlib.sha256(json.dumps(payload3,separators=(",",":")).encode()).hexdigest(),"status":"DRAFT","publication_authorized":False}
                                 page.locator("#config-import").set_input_files({"name":"saved3.json","mimeType":"application/json","buffer":json.dumps(saved3).encode()})
                                 page.wait_for_function("document.querySelector('#spacing-gap').value==='14'")
+                                payload4={**payload3,"schema_version":4,"spacing":None,"homeOrder":config["homeOrder"]}
+                                saved4={**payload4,"id":hashlib.sha256(json.dumps(payload4,separators=(",",":")).encode()).hexdigest(),"status":"DRAFT","publication_authorized":False}
+                                page.locator("#config-import").set_input_files({"name":"saved4.json","mimeType":"application/json","buffer":json.dumps(saved4).encode()})
+                                page.wait_for_function("document.querySelector('#home-order li').dataset.section==='services'")
+                                self.assertEqual(page.locator("#spacing-preset").input_value(),"original")
                                 page.locator("#config-import").set_input_files({"name":"tampered.json","mimeType":"application/json","buffer":json.dumps({**saved,"id":"b"*64}).encode()})
                                 page.wait_for_function("document.querySelector('#config-status').textContent.includes('Import refusé')")
                                 self.assertEqual(page.locator("#slot-home-hero").input_value(),"hero-test")

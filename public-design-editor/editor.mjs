@@ -1,8 +1,10 @@
+import {defaultHomeOrder,requireHomeOrder} from '../scripts/public-home-layout.mjs';
 import {getSpacingPreset,requireSpacing} from '../scripts/public-spacing.mjs';
 import {defaultTypography,requireTypography} from '../scripts/public-typography.mjs';
 import {palettes,defaultPalette,validateCustomPalette} from '../scripts/public-palettes.mjs';
 const $=id=>document.getElementById(id),roles=['night','primary','accent','gold','surface'],kinds=['hero','sector','photo','illustration'];
-let typography={...defaultTypography},spacing=null;
+let typography={...defaultTypography},spacing=null,homeOrder=[...defaultHomeOrder];
+const homeLabels={offres:'Nos offres',services:'Nos expertises',technologies:'Nos technologies',references:'Références professionnelles',secteurs:'Secteurs d’activité',approche:'Notre approche',apropos:'À propos de DSIG',carriere:'Carrières'};
 const spacingFields={};
 const spacingLabels={sectionMobile:['Sections mobile',20,48],sectionDesktop:['Sections ordinateur',32,88],gap:['Entre les cartes',10,28],cardPadding:['Marges internes',12,28]};
 
@@ -34,6 +36,21 @@ function loadSpacing(value){
 $('spacing-preset').addEventListener('change',()=>{const id=$('spacing-preset').value;if(id==='custom'){if(spacing===null)loadSpacing(getSpacingPreset('compact'));$('spacing-preset').value='custom';}else loadSpacing(getSpacingPreset(id));update();});
 $('spacing-reset').addEventListener('click',()=>{loadSpacing(null);update();});
 loadSpacing(null);
+function renderHomeOrder(focusId){
+ const list=$('home-order');list.replaceChildren();
+ homeOrder.forEach((id,index)=>{
+  const row=document.createElement('li'),name=document.createElement('span');row.dataset.section=id;name.textContent=homeLabels[id];row.append(name);
+  for(const [direction,delta,label] of [['up',-1,'Monter'],['down',1,'Descendre']]){
+   const b=document.createElement('button');b.type='button';b.id='home-'+id+'-'+direction;b.textContent=label;b.setAttribute('aria-label',label+' '+homeLabels[id]);b.disabled=index+delta<0||index+delta>=homeOrder.length;
+   b.addEventListener('click',()=>{const next=[...homeOrder];[next[index],next[index+delta]]=[next[index+delta],next[index]];homeOrder=[...requireHomeOrder(next)];renderHomeOrder(b.id);$('home-status').textContent=homeLabels[id]+' : position '+(index+delta+1)+' sur '+homeOrder.length;update();});
+   row.append(b);
+  }
+  list.append(row);
+ });
+ if(focusId){const b=$(focusId);if(b&&!b.disabled)b.focus();else if(b)b.parentElement.querySelector('button:not(:disabled)')?.focus();}
+}
+$('home-reset').addEventListener('click',()=>{homeOrder=[...defaultHomeOrder];renderHomeOrder();$('home-status').textContent='Ordre officiel restauré.';update();});
+renderHomeOrder();
 function update(){let spacingValid=true;try{if(spacing!==null)requireSpacing(spacing);}catch{spacingValid=false;}
  $('spacing-status').textContent=!spacingValid?'Espacements invalides.':spacing===null?'Design original conservé.':'Espacements conformes.';
  if(spacingValid){const sample=$('spacing-sample');for(const k of Object.keys(spacingLabels))sample.style.removeProperty('--'+k);if(spacing!==null)for(const [k,v] of Object.entries(spacing))sample.style.setProperty('--'+k,v+'px');}
@@ -51,12 +68,13 @@ load(defaultPalette);
 const exact=(x,keys)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 async function digest(value){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value)))),b=>b.toString(16).padStart(2,'0')).join('');}
 async function readConfig(value){
- let nextColors,entries,saved=false,nextTypography=defaultTypography,nextSpacing=null;
- if(exact(value,['colors','assignments'])||exact(value,['colors','assignments','typography'])||exact(value,['colors','assignments','spacing'])||exact(value,['colors','assignments','typography','spacing'])){
-  if(Object.hasOwn(value,'spacing'))nextSpacing=requireSpacing(value.spacing);
+ let nextColors,entries,saved=false,nextTypography=defaultTypography,nextSpacing=null,nextHomeOrder=defaultHomeOrder;
+ if(value&&typeof value==='object'&&!Array.isArray(value)&&Object.hasOwn(value,'colors')&&Object.hasOwn(value,'assignments')&&Object.keys(value).every(k=>['colors','assignments','typography','spacing','homeOrder'].includes(k))){
+  if(Object.hasOwn(value,'homeOrder'))nextHomeOrder=requireHomeOrder(value.homeOrder);
+  if(Object.hasOwn(value,'spacing'))nextSpacing=value.spacing===null&&Object.hasOwn(value,'homeOrder')?null:requireSpacing(value.spacing);
   if(Object.hasOwn(value,'typography'))nextTypography=requireTypography(value.typography);
   nextColors=value.colors;entries=value.assignments;
- }else if([1,2,3].includes(value?.schema_version)&&exact(value,['schema_version','theme','media','id','status','publication_authorized',...(value.schema_version>=2?['typography']:[]),...(value.schema_version===3?['spacing']:[])])&&value.status==='DRAFT'&&value.publication_authorized===false){
+ }else if([1,2,3,4].includes(value?.schema_version)&&exact(value,['schema_version','theme','media','id','status','publication_authorized',...(value.schema_version>=2?['typography']:[]),...(value.schema_version>=3?['spacing']:[]),...(value.schema_version===4?['homeOrder']:[])])&&value.status==='DRAFT'&&value.publication_authorized===false){
   saved=true;
   let theme=null;
   if(value.theme!==null){
@@ -71,7 +89,8 @@ async function readConfig(value){
   if(!Array.isArray(entries))throw Error('Invalid media');
   const media=entries.map(m=>{if(!exact(m,['slot','mediaId','source_sha256']))throw Error('Invalid media');return {slot:m.slot,mediaId:m.mediaId,source_sha256:m.source_sha256};});
   const payload={schema_version:value.schema_version,theme,media};if(value.schema_version>=2){nextTypography=requireTypography(value.typography);payload.typography=nextTypography;}
-  if(value.schema_version===3){nextSpacing=requireSpacing(value.spacing);payload.spacing=nextSpacing;}
+  if(value.schema_version>=3){nextSpacing=value.schema_version===4&&value.spacing===null?null:requireSpacing(value.spacing);payload.spacing=nextSpacing;}
+  if(value.schema_version===4){nextHomeOrder=requireHomeOrder(value.homeOrder);payload.homeOrder=nextHomeOrder;}
   if(value.id!==await digest(payload))throw Error('Design integrity mismatch');
  }
  else throw Error('Invalid configuration');
@@ -84,7 +103,7 @@ async function readConfig(value){
   if(!slot||!item||slot.kind!==item.kind||(saved&&item.sha256!==e.source_sha256))throw Error('Incompatible media');
   next.set(e.slot,e.mediaId);
  }
- return {colors:v.colors,assigned:next,typography:nextTypography,spacing:nextSpacing};
+ return {colors:v.colors,assigned:next,typography:nextTypography,spacing:nextSpacing,homeOrder:nextHomeOrder};
 }
 $('config-import').addEventListener('change',async()=>{
  const current=++revision.config,slotRevision=revision.slots,catalogRevision=revision.catalog,file=$('config-import').files[0];
@@ -94,7 +113,7 @@ $('config-import').addEventListener('change',async()=>{
   const next=await readConfig(JSON.parse(await file.text()));
   if(current!==revision.config)return;
   if(slotRevision!==revision.slots||catalogRevision!==revision.catalog)throw Error('Inventory changed during import');
-  colors={...next.colors};assigned=next.assigned;loadTypography(next.typography);loadSpacing(next.spacing);
+  colors={...next.colors};assigned=next.assigned;loadTypography(next.typography);loadSpacing(next.spacing);homeOrder=[...next.homeOrder];renderHomeOrder();$('home-status').textContent='Ordre importé.';
   $('preset').value=Object.keys(palettes).find(id=>roles.every(r=>palettes[id][r]===colors[r]))??'custom';
   for(const role of roles)fields[role].value=colors[role];
   render();$('config-status').textContent='Configuration rouverte — brouillon non publié.';
@@ -102,7 +121,7 @@ $('config-import').addEventListener('change',async()=>{
  finally{if(current===revision.config)$('config-import').value='';}
 });
 
-function currentConfig(){return {...(spacing===null?{}:{spacing:requireSpacing(spacing)}),typography:requireTypography(typography),colors:validateCustomPalette(colors).colors,assignments:[...assigned].sort(([a],[b])=>a.localeCompare(b)).map(([slot,mediaId])=>({slot,mediaId}))};}
+function currentConfig(){return {homeOrder:requireHomeOrder(homeOrder),...(spacing===null?{}:{spacing:requireSpacing(spacing)}),typography:requireTypography(typography),colors:validateCustomPalette(colors).colors,assignments:[...assigned].sort(([a],[b])=>a.localeCompare(b)).map(([slot,mediaId])=>({slot,mediaId}))};}
 if(location.hostname==='127.0.0.1'){
  fetch('/api/preview-session',{cache:'no-store'}).then(async r=>{if(!r.ok)return;const v=await r.json();if(typeof v.token==='string'&&/^[a-f0-9]{64}$/.test(v.token)){previewToken=v.token;$('preview-status').textContent='Service local connecté.';update();}}).catch(()=>{});
 }
