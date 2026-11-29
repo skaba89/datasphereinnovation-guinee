@@ -21,6 +21,7 @@ import {offers} from './offer-content.mjs';
 import {requireOfferEditorial,resolveOfferEditorial} from './public-offer-editorial.mjs';
 import {requireExpertiseEditorial,resolveExpertiseEditorial} from './public-expertise-editorial.mjs';
 import {publicSolutionFamilies} from './public-solution-families.mjs';
+import {requireSolutionEditorial,resolveSolutionEditorial} from './public-solution-editorial.mjs';
 import {loadReferenceLogos,renderReferenceLogos} from './reference-logos.mjs';
 import {renderLegalMain,renderPrivacyMain,legalPaths,legalFields,legalReadiness,approvedContact} from './legal-content.mjs';
 
@@ -131,7 +132,7 @@ function structuredData(html,lang,url,title,description,contact,service=null,art
 const blogPath=(lang,slug='')=>'/blog'+(lang==='en'?'-en':'')+(slug?'-'+slug:'')+'.html';
 const sectorPath=(lang,slug='')=>(lang==='en'?'/sectors':'/secteurs')+(slug?'-'+slug:'')+'.html';
 const offerPath=(lang,slug='')=>(lang==='en'?'/offers':'/offres')+(slug?'-'+slug:'')+'.html';
-function buildOffers(out,contact,offerEditorial){
+function buildOffers(out,contact,offerEditorial,solutionEditorial){
  for(const lang of ['fr','en']){
   const en=lang==='en',index=offerPath(lang),title=en?'Digital consulting and SaaS offers | DSIG':'Offres de conseil et SaaS en Guinée | DSIG',description=en?'Explore consulting, project delivery, training and business application options.':'Découvrez nos prestations de conseil, régie, forfait, formation et solutions métiers.';
   const request=(label,subject)=>'<a class="btn" href="mailto:'+esc(contact)+'?subject='+encodeURIComponent(subject)+'">'+esc(label)+'</a>';
@@ -139,7 +140,7 @@ function buildOffers(out,contact,offerEditorial){
   const save=(slug,t,d,body)=>{const url=offerPath(lang,slug),fr=offerPath('fr',slug),english=offerPath('en',slug);put(out,url.slice(1),structuredData(metadata(blogTemplate(lang,body,en?fr:english),t,d,fr,english,lang),lang,url,t,d,contact));pages.push(url);};
   for(const offer of offers){const {name,description:desc,deliverables,examples}=resolveOfferEditorial(offer,lang,offerEditorial);
    if(!examples||examples.length!==3)throw Error('Missing public offer use cases: '+offer.slug);
-   const solutionCatalogue=offer.slug==='saas'?'<div class="public-solution-catalogue"><h2>'+(en?'Business solution families':'Familles de solutions métiers')+'</h2><p>'+(en?'Indicative areas for assessment, not a list of available products.':'Domaines à étudier avec vous, et non un inventaire de produits disponibles.')+'</p><div class="expertise-grid sector-directory">'+publicSolutionFamilies.map(f=>{if(!sectors.some(sector=>sector.slug===f.sector))throw Error('Unknown solution sector: '+f.sector);const item=f[lang];return '<article><h3>'+esc(item.title)+'</h3><p><strong>'+(en?'For: ':'Pour : ')+ '</strong>'+esc(item.audience)+'</p><p>'+esc(item.benefit)+'</p><a class="service-link" href="'+sectorPath(lang,f.sector)+'">'+(en?'Explore the sector':'Découvrir le secteur')+'</a></article>';}).join('')+'</div></div>':'';
+   const solutionCatalogue=offer.slug==='saas'?'<div class="public-solution-catalogue"><h2>'+(en?'Business solution families':'Familles de solutions métiers')+'</h2><p>'+(en?'Indicative areas for assessment, not a list of available products.':'Domaines à étudier avec vous, et non un inventaire de produits disponibles.')+'</p><div class="expertise-grid sector-directory">'+publicSolutionFamilies.map(f=>{if(!sectors.some(sector=>sector.slug===f.sector))throw Error('Unknown solution sector: '+f.sector);const item=resolveSolutionEditorial(f,lang,solutionEditorial);return '<article><h3>'+esc(item.title)+'</h3><p><strong>'+(en?'For: ':'Pour : ')+ '</strong>'+esc(item.audience)+'</p><p>'+esc(item.benefit)+'</p><a class="service-link" href="'+sectorPath(lang,f.sector)+'">'+(en?'Explore the sector':'Découvrir le secteur')+'</a></article>';}).join('')+'</div></div>':'';
    const body='<nav class="sector-breadcrumb" aria-label="'+(en?'Breadcrumb':'Fil d’Ariane')+'"><a href="'+index+'">'+(en?'Offers':'Offres')+'</a> / <span aria-current="page">'+esc(name)+'</span></nav><article class="policy sector-detail offer-detail"><div class="sector-intro"><span class="tag">'+(en?'DSIG SERVICES':'LES OFFRES DSIG')+'</span><h1>'+esc(name)+'</h1><p>'+esc(desc)+'</p></div><section class="sector-insight"><h2>'+(en?'Possible deliverables':'Livrables possibles')+'</h2><p>'+esc(deliverables)+'</p></section><section class="sector-insight public-offer-use-cases"><h2>'+(en?'Illustrative use cases':'Exemples de besoins')+'</h2><ul>'+examples.map(example=>'<li>'+esc(example)+'</li>').join('')+'</ul><p>'+(en?'Examples are indicative and subject to assessment.':'Exemples indicatifs, sous réserve d’étude.')+'</p></section>'+solutionCatalogue+'<section class="sector-insight"><h2>'+(en?'Discuss your requirements':'Parlons de votre besoin')+'</h2><p>'+esc(note)+'</p><p>'+request(en?'Request a quote':'Demander un devis',(en?'Quote request: ':'Demande de devis : ')+name)+'</p>'+(offer.slug==='saas'?'<p>'+request(en?'Request a demonstration':'Demander une démonstration',(en?'Demonstration request: ':'Demande de démonstration : ')+name)+'</p>':'')+'</section></article>';
    save(offer.slug,name+' | DSIG',desc,body);
   }
@@ -271,6 +272,7 @@ export function build(out,contact,options={}){
  const leadershipContent=options.leadershipContent===undefined?null:requireLeadershipContent(options.leadershipContent);
  const offerEditorial=options.offerEditorial===undefined?null:requireOfferEditorial(options.offerEditorial);
  const sectorEditorial=options.sectorEditorial===undefined?null:requireSectorEditorial(options.sectorEditorial);
+ const solutionEditorial=options.solutionEditorial===undefined?null:requireSolutionEditorial(options.solutionEditorial);
  const expertiseEditorial=options.expertiseEditorial===undefined?null:requireExpertiseEditorial(options.expertiseEditorial,Array.from(data.expertiseGroups.flatMap(group=>group.items.map(item=>data.expertiseId(item[1])))));
  const homeEditorial=options.homeEditorial===undefined?null:requireHomeEditorial(options.homeEditorial);
  // The public form can only be published once every legal field is officially validated (V161).
@@ -448,7 +450,7 @@ export function build(out,contact,options={}){
  }
  buildBlog(out,contact);
  buildSectors(out,contact,sectorEditorial);
- buildOffers(out,contact,offerEditorial);
+ buildOffers(out,contact,offerEditorial,solutionEditorial);
  optimizePublicPages(out,palette,typography,spacing);
  put(out,'public-menu.js',`const menu=document.querySelector('#menu'),nav=document.querySelector('#links');function closeMenu(){nav.classList.remove('open');menu.setAttribute('aria-expanded','false')}menu.onclick=()=>menu.setAttribute('aria-expanded',String(nav.classList.toggle('open')));nav.addEventListener('click',e=>{if(e.target.closest('a'))closeMenu()});document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();menu.focus()}});document.querySelectorAll('.corporate-mega').forEach(d=>{d.addEventListener('click',e=>{if(e.target.closest('a'))d.open=false});document.addEventListener('click',e=>{if(!d.contains(e.target))d.open=false});d.addEventListener('keydown',e=>{if(e.key==='Escape'&&d.open){e.preventDefault();e.stopPropagation();d.open=false;d.querySelector('summary').focus()}})});`);
  if(form)put(out,'public-contact.js',publicContactScript);
