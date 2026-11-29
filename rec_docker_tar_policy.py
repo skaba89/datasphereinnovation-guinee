@@ -10,6 +10,8 @@ import hashlib
 import json
 import re
 import tarfile
+import zlib
+import tempfile
 
 from rec_registry_reader import decode
 
@@ -22,6 +24,38 @@ META={'manifest.json','index.json','oci-layout','repositories'}
 
 def sha(raw):
     return hashlib.sha256(raw).hexdigest()
+
+
+class BoundedReader:
+    def __init__(self,stream,limit):
+        self.stream,self.limit,self.count=stream,limit,0
+
+    def read(self,size):
+        if size<0:
+            raise ValueError('unbounded read')
+        raw=self.stream.read(min(size,self.limit-self.count+1))
+        self.count+=len(raw)
+        if self.count>self.limit:
+            raise ValueError('outer archive limit')
+        return raw
+
+
+def gzip_diff_id(source,remaining):
+    """Hash decompressed bytes, rejecting extra gzip streams and trailing data."""
+    decoder=zlib.decompressobj(16+zlib.MAX_WBITS)
+    h=hashlib.sha256()
+    total=0
+    for chunk in iter(lambda:source.read(65536),b''):
+        while chunk:
+            raw=decoder.decompress(chunk,min(1024*1024,remaining-total+1))
+            total+=len(raw)
+            if total>remaining or decoder.unused_data:
+                raise ValueError('invalid compressed layer')
+            h.update(raw)
+            chunk=decoder.unconsumed_tail
+    if not decoder.eof or not total:
+        raise ValueError('truncated compressed layer')
+    return 'sha256:'+h.hexdigest(),total
 
 
 def inspect(stream,*,image_id,commit,uncompressed_size):
@@ -38,8 +72,11 @@ def inspect(stream,*,image_id,commit,uncompressed_size):
         members={}
         metadata={}
         total=0
+        diff_ids={}
+        expanded=0
         with gzip.GzipFile(fileobj=stream,mode='rb') as gz:
-            with tarfile.open(fileobj=gz,mode='r|') as tar:
+            bounded=BoundedReader(gz,uncompressed_size)
+            with tarfile.open(fileobj=bounded,mode='r|') as tar:
                 for member in tar:
                     name=member.name
                     if name in members or len(members)>=256:
@@ -60,14 +97,24 @@ def inspect(stream,*,image_id,commit,uncompressed_size):
                     h=hashlib.sha256()
                     small=bytearray()
                     count=0
-                    with source:
+                    compressed=False
+                    with source, tempfile.TemporaryFile() as spool:
                         for chunk in iter(lambda:source.read(1024*1024),b''):
                             count+=len(chunk)
                             if count>member.size:
                                 raise ValueError('member limit')
                             h.update(chunk)
+                            if count==len(chunk):
+                                compressed=chunk.startswith(b'\x1f\x8b') and name.startswith('blobs/')
+                            if compressed:
+                                spool.write(chunk)
                             if member.size<=JSON_LIMIT:
                                 small.extend(chunk)
+                        if compressed:
+                            spool.seek(0)
+                            diff,used=gzip_diff_id(spool,LIMIT-expanded)
+                            expanded+=used
+                            diff_ids[name]=diff
                     if count!=member.size:
                         raise ValueError('truncated member')
                     value=h.hexdigest()
@@ -77,9 +124,11 @@ def inspect(stream,*,image_id,commit,uncompressed_size):
                     if member.size<=JSON_LIMIT:
                         metadata[name]=bytes(small)
             # Reject nonzero data after the TAR end marker.
-            for chunk in iter(lambda:gz.read(1024*1024),b''):
+            for chunk in iter(lambda:bounded.read(1024*1024),b''):
                 if any(chunk):
                     raise ValueError('unexpected trailing data')
+            if bounded.count!=uncompressed_size:
+                raise ValueError('outer size mismatch')
         checks['members']=True
         manifest=decode(metadata['manifest.json'])
         if type(manifest) is not list or len(manifest)!=1:
@@ -134,13 +183,22 @@ def inspect(stream,*,image_id,commit,uncompressed_size):
             raise ValueError('OCI config mismatch')
         if [path(d) for d in om['layers']]!=layers:
             raise ValueError('OCI layer mismatch')
-        # Only raw uncompressed OCI layers are accepted here; compressed
-        # layers require a separate bounded diff-id verification path.
-        if any(d['mediaType'] not in ('application/vnd.oci.image.layer.v1.tar',
-                  'application/vnd.docker.image.rootfs.diff.tar') for d in om['layers']):
-            raise ValueError('unsupported compressed layer')
+        expected=[]
+        for p,d in zip(layers,om['layers']):
+            media=d['mediaType']
+            if media in ('application/vnd.oci.image.layer.v1.tar+gzip',
+                         'application/vnd.docker.image.rootfs.diff.tar.gzip'):
+                expected.append(diff_ids[p])
+            elif media in ('application/vnd.oci.image.layer.v1.tar',
+                           'application/vnd.docker.image.rootfs.diff.tar') and p not in diff_ids:
+                expanded+=members[p][1]
+                expected.append('sha256:'+members[p][0])
+            else:
+                raise ValueError('unsupported layer encoding')
+        if expanded>LIMIT:
+            raise ValueError('expanded layer limit')
         root=config['rootfs']
-        if root['type']!='layers' or root['diff_ids']!=['sha256:'+members[p][0] for p in layers]:
+        if root['type']!='layers' or root['diff_ids']!=expected:
             raise ValueError('layer diff-id mismatch')
         checks['layers']=True
         if {p for p in members if p.startswith('blobs/sha256/')}!={config_path,mp,*layers}:
@@ -148,6 +206,6 @@ def inspect(stream,*,image_id,commit,uncompressed_size):
         checks['oci_index']=True
         result.update(status='PASS',image_id=image_id,git_commit=commit,
                       layer_count=len(layers),layer_content_verified=True)
-    except (OSError,ValueError,TypeError,KeyError,AttributeError,IndexError,EOFError,tarfile.TarError):
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,IndexError,EOFError,tarfile.TarError,zlib.error):
         pass
     return result
