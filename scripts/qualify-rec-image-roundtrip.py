@@ -6,6 +6,8 @@ import re
 import subprocess
 import tempfile
 import gzip
+import tarfile
+import secrets
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from rec_docker_tar_policy import inspect
@@ -28,13 +30,27 @@ def main():
     # No container start, no existing image deletion, no external pull.
     with tempfile.TemporaryDirectory(prefix='dsig-load-fixture-') as tmp:
         root=Path(tmp)
-        (root/'fixture').write_text('synthetic REC import fixture\n')
-        (root/'Dockerfile').write_text('FROM scratch\nCOPY fixture /fixture\nUSER 10001:10001\nLABEL org.opencontainers.image.revision='+commit+'\n')
-        tag='dsig-ci-load-fixture:'+commit
-        run('build','--provenance=false','--platform','linux/amd64','-t',tag,str(root))
+        # Import a unique rootfs directly: no BuildKit index/attestations or
+        # build-generated descriptor annotations. Docker still performs the
+        # real save/load roundtrip and the strict policy sees the raw archive.
+        nonce=secrets.token_hex(16)
+        (root/'fixture').write_text('synthetic REC import fixture '+nonce+'\n')
+        rootfs=root/'rootfs.tar'
+        with tarfile.open(rootfs,'x') as tar:
+            tar.add(root/'fixture',arcname='fixture',recursive=False)
+        tag='dsig-ci-load-fixture:'+nonce
+        original=observe()
+        if original['status']!='PASS':
+            raise ValueError('initial inventory unavailable')
+        run('image','import','--platform','linux/amd64',
+            '--change','USER 10001:10001',
+            '--change','LABEL org.opencontainers.image.revision='+commit,
+            str(rootfs),tag)
         image=run('image','inspect','--format','{{.Id}}',tag).decode().strip()
         if not re.fullmatch(r'sha256:[0-9a-f]{64}',image):
             raise ValueError('invalid fixture image')
+        if image in original['images']:
+            raise ValueError('fixture identity already exists')
         raw=root/'fixture.tar'
         with raw.open('xb') as stream:
             subprocess.run([DOCKER,'image','save',image],stdout=stream,check=True,timeout=120)
@@ -56,7 +72,7 @@ def main():
             raise ValueError('fixture ownership rejected')
         run('image','rm',tag)
         before=observe()
-        if before['status']!='PASS' or image in before['images']:
+        if before['status']!='PASS' or before['images']!=original['images']:
             raise ValueError('fixture not absent')
         with archive.open('rb') as stream:
             run('image','load',input=stream.read())
