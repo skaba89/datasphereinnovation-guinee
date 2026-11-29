@@ -139,6 +139,10 @@ jobs:
           find dist -type d -exec chmod 0700 {} +
           find dist -type f -exec chmod 0600 {} +
           docker build --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" -t dsig-ci .
+      - name: Qualify protected Docker inventories in disposable runner
+        run: |
+          image_id=$(docker image inspect --format '{{.Id}}' dsig-ci)
+          "$RUNNER_TEMP/dsig-prod-check/bin/python" scripts/qualify-rec-protected-inventory.py "$image_id"
       - name: Verify application image content in isolated sandbox
         run: python scripts/verify-prod-image.py "$(git rev-parse HEAD)" dsig-ci --ci-local --require-revision
       - name: Qualify consolidated REC workload in real isolated Docker
