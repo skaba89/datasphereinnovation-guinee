@@ -19,6 +19,7 @@ class DockerTarPolicyTests(unittest.TestCase):
         self.identity_mode='config'
         self.attestation=False
         self.bad_attestation=False
+        self.outer_annotations={}
 
     def archive(self):
         def blob(raw):
@@ -59,6 +60,8 @@ class DockerTarPolicyTests(unittest.TestCase):
             self.image=top['digest']
         elif self.identity_mode=='wrong':
             self.image='sha256:'+'0'*64
+        if self.outer_annotations:
+            top['annotations']=self.outer_annotations
         entries=nested+[(lp,layer),(cp,config),(mp,manifest),
             ('manifest.json',json.dumps([dict(Config=cp,RepoTags=self.tags,Layers=[lp])]).encode()),
             ('index.json',json.dumps(dict(schemaVersion=2,manifests=[top])).encode()),
@@ -148,4 +151,22 @@ class DockerTarPolicyTests(unittest.TestCase):
         self.identity_mode='index'
         self.attestation=True
         self.bad_attestation=True
+        self.assertEqual(self.check()['status'],'BLOCKED')
+
+    def test_containerd_outer_distribution_metadata(self):
+        self.outer_annotations={'containerd.io/distribution.source.docker.io':'library/example'}
+        self.assertEqual(self.check()['status'],'PASS')
+
+    def test_outer_name_annotations_remain_forbidden(self):
+        for key in ('io.containerd.image.name','org.opencontainers.image.ref.name'):
+            with self.subTest(key=key):
+                self.outer_annotations={key:'dsig:historical'}
+                self.assertEqual(self.check()['status'],'BLOCKED')
+
+    def test_outer_distribution_url_rejected(self):
+        self.outer_annotations={'containerd.io/distribution.source.docker.io':'https://example.org/repo'}
+        self.assertEqual(self.check()['status'],'BLOCKED')
+
+    def test_unknown_outer_annotation_rejected(self):
+        self.outer_annotations={'unknown.annotation':'value'}
         self.assertEqual(self.check()['status'],'BLOCKED')
