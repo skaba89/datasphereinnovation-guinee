@@ -74,3 +74,23 @@ class RecoveryPolicyTests(unittest.TestCase):
 
     def test_authorized_without_consumption(self):
         self.assertEqual(self.scenario(['BACKUP_VERIFIED','AUTHORIZED'])['status'],'BLOCKED')
+
+    def test_rollback_required_interruption(self):
+        result=self.scenario(['BACKUP_VERIFIED','AUTHORIZED','ACTIVATING',
+                              'VERIFYING','ROLLBACK_REQUIRED'],ledger='consumed')
+        self.assertEqual(result['action'],'REVIEW_ROLLBACK_EVIDENCE')
+        self.assertEqual(result['status'],'BLOCKED')
+
+    def test_activation_with_unused_authorization(self):
+        result=self.scenario(['BACKUP_VERIFIED','AUTHORIZED','ACTIVATING'])
+        self.assertEqual(result['action'],'MANUAL_REQUIRED')
+        self.assertEqual(result['status'],'BLOCKED')
+
+    def test_verification_runtime_disagreement(self):
+        result=self.scenario(['BACKUP_VERIFIED','AUTHORIZED','ACTIVATING','VERIFYING'],
+                             ledger='consumed',runtime_release=self.target)
+        self.assertEqual(result['action'],'MANUAL_REQUIRED')
+        self.assertEqual(result['status'],'BLOCKED')
+
+    def test_wrong_environment(self):
+        self.assertEqual(self.scenario([],environment='PROD')['status'],'BLOCKED')
