@@ -12,7 +12,8 @@ const homeLabels={offres:'Nos offres',services:'Nos expertises',technologies:'No
 const spacingFields={};
 const spacingLabels={sectionMobile:['Sections mobile',20,48],sectionDesktop:['Sections ordinateur',32,88],gap:['Entre les cartes',10,28],cardPadding:['Marges internes',12,28]};
 
-let previewToken=null,previewBusy=false;
+let previewToken=null,previewBusy=false,editorial;
+const designLimit=2*1024*1024;
 let slots=[],items=[],assigned=new Map(),colors={...palettes[defaultPalette]},registryReady=false,catalogReady=false;
 const revision={slots:0,catalog:0,config:0};
 const names={violet:'DSIG Violet Premium — officiel',corporate:'Corporate Premium',ocean:'Ocean',forest:'Forest',graphite:'Graphite'};
@@ -95,6 +96,14 @@ load(defaultPalette);
 const exact=(x,keys)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 async function digest(value){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value)))),b=>b.toString(16).padStart(2,'0')).join('');}
 async function readConfig(value){
+ let nextEditorial;
+ if(value?.schema_version===6||(value&&Object.hasOwn(value,'editorial'))){
+  if(location.hostname!=='127.0.0.1'||!previewToken)throw Error('Local validation required');
+  const response=await fetch('/api/design-validate',{method:'POST',headers:{'Content-Type':'application/json','X-DSIG-Preview-Token':previewToken},body:JSON.stringify(value)});
+  if(!response.ok)throw Error('Invalid V6');
+  value=await response.json();if(value.schema_version!==6||value.publication_authorized!==false)throw Error('Invalid V6 response');
+  nextEditorial=value.editorial;
+ }
  let nextColors,entries,saved=false,nextTypography=defaultTypography,nextSpacing=null,nextHomeOrder=defaultHomeOrder,nextNavigationOrder=defaultNavigationOrder,nextSubmenuOrder=defaultSubmenuOrder;
  if(value&&typeof value==='object'&&!Array.isArray(value)&&Object.hasOwn(value,'colors')&&Object.hasOwn(value,'assignments')&&Object.keys(value).every(k=>['colors','assignments','typography','spacing','homeOrder','navigationOrder','submenuOrder'].includes(k))){
   if(Object.hasOwn(value,'homeOrder'))nextHomeOrder=requireHomeOrder(value.homeOrder);
@@ -103,7 +112,7 @@ async function readConfig(value){
   if(Object.hasOwn(value,'spacing'))nextSpacing=value.spacing===null&&['homeOrder','navigationOrder','submenuOrder'].some(k=>Object.hasOwn(value,k))?null:requireSpacing(value.spacing);
   if(Object.hasOwn(value,'typography'))nextTypography=requireTypography(value.typography);
   nextColors=value.colors;entries=value.assignments;
- }else if([1,2,3,4,5].includes(value?.schema_version)&&exact(value,['schema_version','theme','media','id','status','publication_authorized',...(value.schema_version>=2?['typography']:[]),...(value.schema_version>=3?['spacing']:[]),...(value.schema_version>=4?['homeOrder']:[]),...(value.schema_version===5?['navigationOrder','submenuOrder']:[])])&&value.status==='DRAFT'&&value.publication_authorized===false){
+ }else if([1,2,3,4,5,6].includes(value?.schema_version)&&exact(value,['schema_version','theme','media','id','status','publication_authorized',...(value.schema_version>=2?['typography']:[]),...(value.schema_version>=3?['spacing']:[]),...(value.schema_version>=4?['homeOrder']:[]),...(value.schema_version>=5?['navigationOrder','submenuOrder']:[]),...(value.schema_version===6?['editorial']:[])])&&value.status==='DRAFT'&&value.publication_authorized===false){
   saved=true;
   let theme=null;
   if(value.theme!==null){
@@ -120,7 +129,8 @@ async function readConfig(value){
   const payload={schema_version:value.schema_version,theme,media};if(value.schema_version>=2){nextTypography=requireTypography(value.typography);payload.typography=nextTypography;}
   if(value.schema_version>=3){nextSpacing=value.schema_version>=4&&value.spacing===null?null:requireSpacing(value.spacing);payload.spacing=nextSpacing;}
   if(value.schema_version>=4){nextHomeOrder=requireHomeOrder(value.homeOrder);payload.homeOrder=nextHomeOrder;}
-  if(value.schema_version===5){nextNavigationOrder=requireNavigationOrder(value.navigationOrder);nextSubmenuOrder=requireSubmenuOrder(value.submenuOrder);payload.navigationOrder=nextNavigationOrder;payload.submenuOrder=nextSubmenuOrder;}
+  if(value.schema_version>=5){nextNavigationOrder=requireNavigationOrder(value.navigationOrder);nextSubmenuOrder=requireSubmenuOrder(value.submenuOrder);payload.navigationOrder=nextNavigationOrder;payload.submenuOrder=nextSubmenuOrder;}
+  if(value.schema_version===6)payload.editorial=nextEditorial;
   if(value.id!==await digest(payload))throw Error('Design integrity mismatch');
  }
  else throw Error('Invalid configuration');
@@ -133,17 +143,17 @@ async function readConfig(value){
   if(!slot||!item||slot.kind!==item.kind||(saved&&item.sha256!==e.source_sha256))throw Error('Incompatible media');
   next.set(e.slot,e.mediaId);
  }
- return {colors:v.colors,assigned:next,typography:nextTypography,spacing:nextSpacing,homeOrder:nextHomeOrder,navigationOrder:nextNavigationOrder,submenuOrder:nextSubmenuOrder};
+ return {editorial:nextEditorial,colors:v.colors,assigned:next,typography:nextTypography,spacing:nextSpacing,homeOrder:nextHomeOrder,navigationOrder:nextNavigationOrder,submenuOrder:nextSubmenuOrder};
 }
 $('config-import').addEventListener('change',async()=>{
  const current=++revision.config,slotRevision=revision.slots,catalogRevision=revision.catalog,file=$('config-import').files[0];
  if(!file)return;
  try{
-  if(!registryReady||!catalogReady||file.size>32768)throw Error('Invalid import');
+  if(!registryReady||!catalogReady||file.size>designLimit)throw Error('Invalid import');
   const next=await readConfig(JSON.parse(await file.text()));
   if(current!==revision.config)return;
   if(slotRevision!==revision.slots||catalogRevision!==revision.catalog)throw Error('Inventory changed during import');
-  colors={...next.colors};assigned=next.assigned;loadTypography(next.typography);loadSpacing(next.spacing);homeOrder=[...next.homeOrder];renderHomeOrder();$('home-status').textContent='Ordre importé.';navigationOrder=[...next.navigationOrder];submenuOrder=structuredClone(next.submenuOrder);renderNavigation();$('navigation-status').textContent='Navigation importée.';
+  editorial=next.editorial;colors={...next.colors};assigned=next.assigned;loadTypography(next.typography);loadSpacing(next.spacing);homeOrder=[...next.homeOrder];renderHomeOrder();$('home-status').textContent='Ordre importé.';navigationOrder=[...next.navigationOrder];submenuOrder=structuredClone(next.submenuOrder);renderNavigation();$('navigation-status').textContent='Navigation importée.';
   $('preset').value=Object.keys(palettes).find(id=>roles.every(r=>palettes[id][r]===colors[r]))??'custom';
   for(const role of roles)fields[role].value=colors[role];
   render();$('config-status').textContent='Configuration rouverte — brouillon non publié.';
@@ -151,7 +161,7 @@ $('config-import').addEventListener('change',async()=>{
  finally{if(current===revision.config)$('config-import').value='';}
 });
 
-function currentConfig(){return {navigationOrder:requireNavigationOrder(navigationOrder),submenuOrder:requireSubmenuOrder(submenuOrder),homeOrder:requireHomeOrder(homeOrder),...(spacing===null?{}:{spacing:requireSpacing(spacing)}),typography:requireTypography(typography),colors:validateCustomPalette(colors).colors,assignments:[...assigned].sort(([a],[b])=>a.localeCompare(b)).map(([slot,mediaId])=>({slot,mediaId}))};}
+function currentConfig(){return {...(editorial===undefined?{}:{editorial}),navigationOrder:requireNavigationOrder(navigationOrder),submenuOrder:requireSubmenuOrder(submenuOrder),homeOrder:requireHomeOrder(homeOrder),...(spacing===null?{}:{spacing:requireSpacing(spacing)}),typography:requireTypography(typography),colors:validateCustomPalette(colors).colors,assignments:[...assigned].sort(([a],[b])=>a.localeCompare(b)).map(([slot,mediaId])=>({slot,mediaId}))};}
 if(location.hostname==='127.0.0.1'){
  fetch('/api/preview-session',{cache:'no-store'}).then(async r=>{if(!r.ok)return;const v=await r.json();if(typeof v.token==='string'&&/^[a-f0-9]{64}$/.test(v.token)){previewToken=v.token;$('preview-status').textContent='Service local connecté.';update();}}).catch(()=>{});
 }
