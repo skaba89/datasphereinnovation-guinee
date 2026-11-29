@@ -11,6 +11,7 @@ import {requireSpacing,spacingCss} from './public-spacing.mjs';
 import {requireHomeOrder,reorderHome} from './public-home-layout.mjs';
 import {requireNavigationOrder,reorderNavigation} from './public-navigation.mjs';
 import {requireSubmenuOrder,reorderSubmenus} from './public-submenus.mjs';
+import {defaultHeroContent,requireHeroContent} from './public-hero-content.mjs';
 import {sectors} from './sector-content.mjs';
 import {offers,offerUseCases} from './offer-content.mjs';
 import {publicSolutionFamilies} from './public-solution-families.mjs';
@@ -260,6 +261,7 @@ export function build(out,contact,options={}){
  const homeOrder=options.homeOrder===undefined?null:requireHomeOrder(options.homeOrder);
  const navigationOrder=options.navigationOrder===undefined?null:requireNavigationOrder(options.navigationOrder);
  const submenuOrder=options.submenuOrder===undefined?null:requireSubmenuOrder(options.submenuOrder);
+ const heroContent=options.heroContent===undefined?defaultHeroContent:requireHeroContent(options.heroContent);
  // The public form can only be published once every legal field is officially validated (V161).
  if(form&&!legalReadiness(fields).complete)throw Error('Public contact form refused: legal information is incomplete ('+legalReadiness(fields).missing.length+' missing).');
  const logos=loadReferenceLogos(source);
@@ -342,27 +344,16 @@ export function build(out,contact,options={}){
   const sectorDropdown='<details class="corporate-mega public-sector-mega"><summary>'+(english?'Industries':'Secteurs')+'</summary><div class="corporate-mega-panel">'+sectorMenu+'<div><strong>'+(english?'Directory':'Annuaire')+'</strong><a href="'+sectorPath(lang)+'">'+(english?'All industries':'Tous les secteurs')+'</a></div></div></details>';
 
   // Public positioning only: retain the shared REC homepage unchanged.
-  const publicHero=english?{
-   eyebrow:'CONSULTING · ENGINEERING · TECHNOLOGY · BUSINESS SOLUTIONS',
-   heading:'Your multiservice partner for <em>lasting business transformation.</em>',
-   description:'From data and digital strategy to transport, logistics, industry, finance and public services, DSIG helps organisations design and implement solutions tailored to their needs.',
-   note:'Serving businesses, industries and institutions in Guinea, Africa and internationally.',
-   action:'Explore our sectors'
-  }:{
-   eyebrow:'CONSEIL · INGÉNIERIE · TECHNOLOGIES · SOLUTIONS MÉTIERS',
-   heading:'Votre partenaire multiservices pour <em>transformer durablement vos activités.</em>',
-   description:'De la Data et du numérique au transport, à la logistique, à l’industrie, à la finance et aux services publics, DSIG accompagne les organisations dans la conception et la mise en œuvre de solutions adaptées.',
-   note:'Au service des entreprises, industries et institutions en Guinée, en Afrique et à l’international.',
-   action:'Découvrir nos secteurs'
-  };
+  const copy=heroContent[lang];
+  const publicHero={...copy,heading:esc(copy.heading)+' <em>'+esc(copy.emphasis)+'</em>'};
   let heroUpdated=false;
   html=html.replace(/<div class="hero-content">[\s\S]*?<\/div><div class="visual"/,hero=>{
    heroUpdated=true;
-   return hero.replace(/(<div class="eyebrow"><i><\/i> )[\s\S]*?<\/div>/,'$1'+esc(publicHero.eyebrow)+'</div>')
-    .replace(/<h1>[\s\S]*?<\/h1>/,'<h1>'+publicHero.heading+'</h1>')
-    .replace(/<\/h1><p>[\s\S]*?<\/p>/,'</h1><p>'+esc(publicHero.description)+'</p>')
-    .replace(/<div class="hero-note">[\s\S]*?<\/div>/,'<div class="hero-note">'+esc(publicHero.note)+'</div>')
-    .replace('</div><div class="hero-note">','<a class="outline" href="'+sectorPath(lang)+'">'+esc(publicHero.action)+'</a></div><div class="hero-note">');
+   return hero.replace(/(<div class="eyebrow"><i><\/i> )[\s\S]*?<\/div>/,(_,prefix)=>prefix+esc(publicHero.eyebrow)+'</div>')
+    .replace(/<h1>[\s\S]*?<\/h1>/,()=>'<h1>'+publicHero.heading+'</h1>')
+    .replace(/<\/h1><p>[\s\S]*?<\/p>/,()=>'</h1><p>'+esc(publicHero.description)+'</p>')
+    .replace(/<div class="hero-note">[\s\S]*?<\/div>/,()=>'<div class="hero-note">'+esc(publicHero.note)+'</div>')
+    .replace('</div><div class="hero-note">',()=>'<a class="outline" href="'+sectorPath(lang)+'">'+esc(publicHero.action)+'</a></div><div class="hero-note">');
   });
   if(!heroUpdated||!html.includes(publicHero.heading)||!html.includes(esc(publicHero.action)))throw Error('Missing public multiservice hero');
 
