@@ -79,9 +79,48 @@ def inspect_export(image,commit,*,validate=False):
                     prefix=stream.read(4)
                 compression.append('gzip' if prefix.startswith(b'\x1f\x8b') else
                                    'zstd' if prefix==b'\x28\xb5\x2f\xfd' else 'other_or_raw')
+            def describe_index(name,depth=0):
+                if depth>2:
+                    raise ValueError('invalid metadata size')
+                obj=metadata(name)
+                rows=obj.get('manifests',[])
+                if type(rows) is not list or len(rows)>16:
+                    raise ValueError('invalid metadata size')
+                result=[]
+                for item in rows:
+                    dg=item.get('digest','')
+                    if not isinstance(dg,str) or not re.fullmatch(r'sha256:[0-9a-f]{64}',dg):
+                        raise ValueError('invalid identity')
+                    media=item.get('mediaType')
+                    known={'application/vnd.oci.image.index.v1+json',
+                           'application/vnd.docker.distribution.manifest.list.v2+json',
+                           'application/vnd.oci.image.manifest.v1+json',
+                           'application/vnd.docker.distribution.manifest.v2+json'}
+                    platform=item.get('platform') or {}
+                    annotations=item.get('annotations') or {}
+                    row=dict(digest=dg,media_type=media if media in known else 'other',
+                        platform_linux_amd64=platform.get('os')=='linux' and platform.get('architecture')=='amd64',
+                        platform_unknown=platform.get('os')=='unknown' and platform.get('architecture')=='unknown',
+                        has_annotations=bool(annotations),
+                        has_ref_name='org.opencontainers.image.ref.name' in annotations,
+                        has_attestation_reference=annotations.get('vnd.docker.reference.type')=='attestation-manifest',
+                        matches_local_id=dg==image)
+                    blob='blobs/sha256/'+dg[7:]
+                    if media in ('application/vnd.oci.image.index.v1+json','application/vnd.docker.distribution.manifest.list.v2+json'):
+                        row['children']=describe_index(blob,depth+1)
+                    elif media in known:
+                        om=metadata(blob)
+                        row['config_matches_export']=om.get('config',{}).get('digest')==config_digest
+                        row['layer_count']=len(om.get('layers',[]))
+                        row['has_subject']=bool(om.get('subject'))
+                        row['has_annotations']=row['has_annotations'] or bool(om.get('annotations'))
+                    result.append(row)
+                return result
+            oci_descriptors=describe_index('index.json') if 'index.json' in names else []
             if local_identity()!=before:
                 raise ValueError('local image changed')
             result=dict(status='PASS',scope='docker_save_format_observation',
+                oci_descriptors=oci_descriptors,
                 config_digest=config_digest,config_matches_image_id=config_matches_image_id,
                 image_id=image,git_commit=commit,archive_size=path.stat().st_size,
                 member_count=len(members),layer_count=len(layers),
@@ -102,6 +141,7 @@ def inspect_export(image,commit,*,validate=False):
             # Only fixed boolean checks and status, no raw metadata.
             result['tar_policy_status']=policy['status']
             result['tar_policy_checks']=policy['checks']
+            result['tar_policy_failure_reason']=policy.get('failure_reason')
             result['layer_content_verified']=policy.get('layer_content_verified') is True
             # Diagnostic for the still unsupported OCI variants: no automatic
             # approval or import, and a separate strict gate must follow.

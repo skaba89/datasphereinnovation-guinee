@@ -231,6 +231,7 @@ def inspect(stream,*,image_id,commit,uncompressed_size):
                       layer_count=len(layers),layer_content_verified=True,
                       config_digest='sha256:'+members[config_path][0],
                       manifest_digest='sha256:'+members[mp][0])
-    except (OSError,ValueError,TypeError,KeyError,AttributeError,IndexError,EOFError,tarfile.TarError,zlib.error):
-        pass
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,IndexError,EOFError,tarfile.TarError,zlib.error) as exc:
+        allowed=["unbounded read","outer archive limit","invalid compressed layer","truncated compressed layer","invalid expected identity","duplicate or excessive members","unexpected member","archive payload limit","missing member","member limit","truncated member","blob digest mismatch","unexpected trailing data","outer size mismatch","single image required","unknown manifest fields","tagged or external layer image","config identity mismatch","invalid layers","repository references forbidden","image configuration rejected","invalid OCI layout","ambiguous OCI index","invalid descriptor digest","invalid descriptor","OCI reference forbidden","invalid nested OCI index","ambiguous nested OCI index","unsupported manifest media type","Docker identity not bound to OCI chain","OCI config mismatch","OCI layer mismatch","unsupported layer encoding","expanded layer limit","layer diff-id mismatch","unreferenced blobs"]
+        result['failure_reason']=str(exc) if type(exc) is ValueError and str(exc) in allowed else 'invalid_archive_data'
     return result
