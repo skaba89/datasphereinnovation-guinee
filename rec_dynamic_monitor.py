@@ -53,7 +53,8 @@ def sample(*, registry=REGISTRY, lock=LOCK, canonical_path=Path(CANONICAL),
                     else:
                         state=validate(record)
                         result['journal_state']=state
-                        checks['journal']=state in TERMINAL and record['source']==revision
+                        checks['journal']=(state in TERMINAL and
+                            record['target' if state=='COMMITTED' else 'source']==revision)
             result['status']='PASS' if all(checks.values()) else 'FAIL'
     except BlockingIOError:
         result['status']='DEFERRED'
