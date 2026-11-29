@@ -1,6 +1,8 @@
 import {designByteLimit} from './public-editorial-contract.mjs';
 // Separate local-only preview service. Never mount the repository or private inventory.
 import {compareEditorialDrafts} from './public-editorial-comparison.mjs';
+import {designFromConfig} from './public-design-config.mjs';
+import {verifyDesignDraft} from './public-design-draft.mjs';
 import {listMedia} from './public-media-store.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -24,6 +26,15 @@ export function createPreviewServer(inventory,processed){
    if(req.headers.host!==host||!req.url.startsWith('/')||req.url.startsWith('//'))return json(403,{error:'Local access only'});
    const url=new URL(req.url,origin);
    if(req.method==='GET'&&url.pathname==='/api/preview-session')return json(200,{token});
+   if(req.method==='POST'&&url.pathname==='/api/design-validate'){
+    if(req.headers.origin!==origin||req.headers['x-dsig-preview-token']!==token||req.headers['content-type']!=='application/json')return json(403,{error:'Invalid local session'});
+    const chunks=[];let size=0;
+    for await(const chunk of req){size+=chunk.length;if(size>designByteLimit)return json(413,{error:'Configuration too large'});chunks.push(chunk);}
+    const input=JSON.parse(Buffer.concat(chunks).toString('utf8')),items=listMedia(inventory);
+    const draft=input?.schema_version===6?verifyDesignDraft(input,items):designFromConfig(input,items);
+    if(draft.schema_version!==6)return json(400,{error:'Expected V6'});
+    return json(200,draft);
+   }
    if(req.method==='POST'&&url.pathname==='/api/editorial-comparison'){
     if(req.headers.origin!==origin||req.headers['x-dsig-preview-token']!==token||req.headers['content-type']!=='application/json')return json(403,{error:'Invalid local session'});
     const chunks=[];let size=0;
