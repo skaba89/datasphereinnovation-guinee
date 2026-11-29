@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {createMfaEnvelope} from './public-cms-mfa-envelope.mjs';
+const key=Buffer.alloc(32,1),secret=Buffer.alloc(20,2),vault=createMfaEnvelope(key,'v1');
+const record=vault.seal('alice',secret);
+assert.deepEqual(vault.open('alice',record),secret);
+assert.notEqual(vault.seal('alice',secret).nonce,record.nonce);
+assert.throws(()=>vault.open('bob',record));
+assert.throws(()=>vault.open('alice',{...record,tag:'0'.repeat(32)}));
+assert.throws(()=>createMfaEnvelope(Buffer.alloc(32,3),'v1').open('alice',record));
+assert.throws(()=>createMfaEnvelope(key,'v2').open('alice',record));
+assert.throws(()=>vault.seal('alice',Buffer.alloc(3)));
+assert.throws(()=>vault.open('alice',{...record,extra:true}));
