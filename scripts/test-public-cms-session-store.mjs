@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {createCmsSessionStore} from './public-cms-session-store.mjs';
+let t=1000;const store=createCmsSessionStore({clock:()=>t,absoluteMs:100,idleMs:40,maxSessions:2});
+const editor={id:'alice',role:'editor'},reader={id:'bob',role:'viewer'};
+const a=store.issue(editor),b=store.issue(reader);
+assert.match(a,/^[a-f0-9]{64}$/);assert.notEqual(a,b);
+assert.deepEqual(store.require(a,'draft:edit'),editor);
+assert.throws(()=>store.require(b,'draft:edit'));
+assert.throws(()=>store.require(a,'publish'));
+assert.throws(()=>store.issue(editor));
+t+=39;store.require(a,'draft:read');t+=2;
+assert.throws(()=>store.require(b,'draft:read'));
+const c=store.issue(reader);store.revokeActor('bob');assert.throws(()=>store.require(c,'draft:read'));
+t+=35;store.require(a,'draft:read');t=1100;assert.throws(()=>store.require(a,'draft:read'));
+const d=store.issue(editor);assert.equal(store.revoke(d),true);assert.throws(()=>store.require(d,'draft:read'));
+assert.throws(()=>store.issue({id:'alice',role:'unknown'}));assert.equal(store.count(),0);
+console.log('CMS session store PASS');
