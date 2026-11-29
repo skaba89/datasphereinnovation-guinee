@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createCmsAuditEvent,verifyCmsAuditEvent} from './public-cms-audit-event.mjs';
+import {createCmsAuditEvent,verifyCmsAuditEvent,verifyCmsAuditChain} from './public-cms-audit-event.mjs';
 const input={actorId:'operator',action:'draft.created',draftId:'a'.repeat(64),occurredAt:'2026-01-01T00:00:00.000Z'};
 const first=createCmsAuditEvent(input);
 const second=createCmsAuditEvent({...input,action:'draft.updated',previousHash:first.event_hash});
@@ -11,3 +11,11 @@ assert.equal(verifyCmsAuditEvent({...first,secret:'extra'},null),false);
 assert.throws(()=>createCmsAuditEvent({...input,action:'publish'}));
 assert.throws(()=>createCmsAuditEvent({...input,occurredAt:'invalid'}));
 console.log('CMS audit event PASS');
+
+assert.equal(verifyCmsAuditChain([first,second],second.event_hash),true);
+assert.equal(verifyCmsAuditChain([first],second.event_hash),false);
+assert.equal(verifyCmsAuditChain([second,first],second.event_hash),false);
+assert.equal(verifyCmsAuditChain([first,first],first.event_hash),false);
+assert.equal(verifyCmsAuditChain([],null),true);
+assert.equal(verifyCmsAuditChain([] ,second.event_hash),false);
+assert.equal(verifyCmsAuditChain([{...first,actor_id:'altered'},second],second.event_hash),false);
