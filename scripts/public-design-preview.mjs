@@ -15,7 +15,8 @@ export function previewDesign(root,processed,draft,out){
  const options=verified.theme?{customPalette:verified.theme.colors}:{};
  if(verified.schema_version>=2)options.typography=verified.typography;
  if(verified.schema_version>=3)options.spacing=verified.spacing;
- if(verified.schema_version===4)options.homeOrder=verified.homeOrder;
+ if(verified.schema_version>=4)options.homeOrder=verified.homeOrder;
+ if(verified.schema_version===5){options.navigationOrder=verified.navigationOrder;options.submenuOrder=verified.submenuOrder;}
  const parent=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-design-'));
  const base=path.join(parent,'base');
  try{
@@ -46,7 +47,8 @@ export function previewDesign(root,processed,draft,out){
   const report={design_id:verified.id,status:'DRAFT',publication_authorized:false,human_review:'PENDING',rights_review:'PENDING',generated_indexable_routes:count,affected_pages:pages.size,theme:verified.theme?.id??null,assignments:evidence};
   if(verified.schema_version>=2)report.typography=verified.typography;
  if(verified.schema_version>=3)report.spacing=verified.spacing;
- if(verified.schema_version===4)report.homeOrder=verified.homeOrder;
+ if(verified.schema_version>=4)report.homeOrder=verified.homeOrder;
+ if(verified.schema_version===5){report.navigationOrder=verified.navigationOrder;report.submenuOrder=verified.submenuOrder;}
  fs.writeFileSync(path.join(base,'preview-design-report.json'),JSON.stringify(report,null,2)+'\n');
   fs.mkdirSync(out,{mode:0o700});
   try{for(const name of fs.readdirSync(base))fs.cpSync(path.join(base,name),path.join(out,name),{recursive:true,errorOnExist:true,force:false});}

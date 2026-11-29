@@ -2,6 +2,8 @@
 import fs from 'node:fs';
 import {readDesign} from './public-design-store.mjs';
 import {verifyDesignDraft} from './public-design-draft.mjs';
+import {defaultNavigationOrder} from './public-navigation.mjs';
+import {defaultSubmenuOrder} from './public-submenus.mjs';
 import {defaultHomeOrder} from './public-home-layout.mjs';
 import {defaultTypography} from './public-typography.mjs';
 import {getPalette} from './public-palettes.mjs';
@@ -26,5 +28,8 @@ export function compareDesigns(left,right,items){
  const spacing=['sectionMobile','sectionDesktop','gap','cardPadding'].map(role=>({role,before:a.spacing?.[role]??null,after:b.spacing?.[role]??null,changed:(a.spacing?.[role]??null)!==(b.spacing?.[role]??null)}));
  const beforeOrder=a.homeOrder??defaultHomeOrder,afterOrder=b.homeOrder??defaultHomeOrder;
  const homeOrder=beforeOrder.map(section=>({section,before:beforeOrder.indexOf(section)+1,after:afterOrder.indexOf(section)+1,changed:beforeOrder.indexOf(section)!==afterOrder.indexOf(section)}));
- return {homeOrder,spacing,typography,left:a.id,right:b.id,theme_changed:a.theme?.id!==b.theme?.id,colors,media,publication_authorized:false};
+ const positions=(x,y)=>x.map(id=>({id,before:x.indexOf(id)+1,after:y.indexOf(id)+1,changed:x.indexOf(id)!==y.indexOf(id)}));
+ const navigationOrder=positions(a.navigationOrder??defaultNavigationOrder,b.navigationOrder??defaultNavigationOrder);
+ const submenuOrder=Object.fromEntries(Object.keys(defaultSubmenuOrder).map(k=>[k,positions((a.submenuOrder??defaultSubmenuOrder)[k],(b.submenuOrder??defaultSubmenuOrder)[k])]));
+ return {navigationOrder,submenuOrder,homeOrder,spacing,typography,left:a.id,right:b.id,theme_changed:a.theme?.id!==b.theme?.id,colors,media,publication_authorized:false};
 }
