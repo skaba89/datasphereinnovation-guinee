@@ -241,3 +241,27 @@ $('preview').addEventListener('click',async()=>{
   editors.heroContent.value=JSON.stringify(value,null,2);
   heroMessage.textContent='JSON préparé. Utiliser Valider les modifications pour appliquer le brouillon.';
  });
+
+ // Route-specific SEO editor; writes only to the existing editable JSON until validated.
+ const seoBox=document.createElement('fieldset'),seoLegend=document.createElement('legend');
+ seoLegend.textContent='Référencement — formulaire par page';seoBox.append(seoLegend);
+ const routeLabel=document.createElement('label'),routeSelect=document.createElement('select');
+ routeSelect.id='seo-route';routeLabel.htmlFor=routeSelect.id;routeLabel.textContent='Page publique';seoBox.append(routeLabel,routeSelect);
+ const seoInputs={};
+ for(const [key,label,max] of [['title','Titre SEO',140],['description','Description SEO',320],['shareTitle','Titre de partage',140],['shareDescription','Description de partage',320]]){
+  const l=document.createElement('label'),input=document.createElement('textarea');input.id='seo-field-'+key;l.htmlFor=input.id;l.textContent=label;input.maxLength=max;input.rows=2;seoBox.append(l,input);seoInputs[key]=input;
+ }
+ const seoLoad=document.createElement('button'),seoCopy=document.createElement('button'),seoMessage=document.createElement('p');
+ seoLoad.type=seoCopy.type='button';seoLoad.textContent='Charger cette page';seoCopy.textContent='Transférer les champs SEO';seoCopy.disabled=seoLoad.disabled=true;seoMessage.setAttribute('role','status');seoBox.append(seoLoad,seoCopy,seoMessage);panel.insertBefore(seoBox,editors.seoEditorial.previousElementSibling);
+ let loadedRoute=null,loadedSeo=null;
+ const seoObject=()=>{const value=JSON.parse(editors.seoEditorial.value.trim()||'{}');if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid SEO');return value;};
+ function loadSeo(){try{const value=seoObject(),route=routeSelect.value;if(!route)throw Error('Missing route');for(const [k,input] of Object.entries(seoInputs))input.value=value[route]?.[k]??'';loadedRoute=route;loadedSeo=editors.seoEditorial.value;seoMessage.textContent='Page chargée. Vide = aucune surcharge.';}catch{loadedRoute=null;seoMessage.textContent='JSON SEO invalide.';}}
+ seoLoad.addEventListener('click',loadSeo);
+ routeSelect.addEventListener('change',()=>{loadedRoute=null;for(const input of Object.values(seoInputs))input.value='';seoMessage.textContent='Charger la page sélectionnée avant modification.';});
+ seoCopy.addEventListener('click',()=>{try{
+  if(!loadedRoute||loadedRoute!==routeSelect.value||loadedSeo!==editors.seoEditorial.value)throw Error('Reload required');
+  const value=seoObject(),fields=Object.fromEntries(Object.entries(seoInputs).map(([k,input])=>[k,input.value.trim()]).filter(([,v])=>v));
+  if(Object.keys(fields).length)value[loadedRoute]=fields;else delete value[loadedRoute];
+  editors.seoEditorial.value=JSON.stringify(value,null,2);loadedSeo=editors.seoEditorial.value;seoMessage.textContent='JSON préparé. Valider les modifications pour appliquer.';
+ }catch{seoMessage.textContent='Recharger la page avant de transférer les champs.';}});
+ if(location.hostname==='127.0.0.1')fetch('/api/editorial-routes',{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error('Routes');const data=await r.json();if(data.publication_authorized!==false||!Array.isArray(data.routes)||data.routes.some(x=>typeof x!=='string'))throw Error('Routes');for(const route of data.routes)routeSelect.append(option(route,route));seoLoad.disabled=seoCopy.disabled=false;}).catch(()=>{seoMessage.textContent='Catalogue des pages indisponible.';});
