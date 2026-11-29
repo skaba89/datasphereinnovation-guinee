@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {createCmsTotpVerifier} from './public-cms-totp.mjs';
+const secret=Buffer.from('12345678901234567890');let time=59000;
+const verifier=createCmsTotpVerifier({clock:()=>time,maxActors:2});
+assert.equal(verifier.verify('alice',secret,'287082'),true);
+assert.equal(verifier.verify('alice',secret,'287082'),false);
+assert.equal(verifier.verify('bob',secret,'287082'),true);
+assert.equal(verifier.verify('charlie',secret,'287082'),false);
+assert.equal(verifier.verify('alice',secret,'000000'),false);
+time=1111111109000;
+assert.equal(verifier.verify('alice',secret,'081804'),true);
+assert.equal(verifier.verify('alice',secret,'081804'),false);
+assert.equal(verifier.verify('alice',Buffer.alloc(5),'081804'),false);
