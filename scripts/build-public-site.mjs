@@ -125,7 +125,7 @@ function structuredData(html,lang,url,title,description,contact,service=null,art
  }
  // Escape markup-breaking characters so JSON can never terminate its script tag.
  const json=JSON.stringify({'@context':'https://schema.org','@graph':graph}).replaceAll('<','\\u003c');
- return html.replace('</head>','<script type="application/ld+json">'+json+'</script>\n</head>');
+ return html.replace('</head>',()=>'<script type="application/ld+json">'+json+'</script>\n</head>');
 }
 const blogPath=(lang,slug='')=>'/blog'+(lang==='en'?'-en':'')+(slug?'-'+slug:'')+'.html';
 const sectorPath=(lang,slug='')=>(lang==='en'?'/sectors':'/secteurs')+(slug?'-'+slug:'')+'.html';
