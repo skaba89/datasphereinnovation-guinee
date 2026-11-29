@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {posts} from './blog-content.mjs';
 import {requireSeoEditorial,applySeoEditorial} from './public-seo-editorial.mjs';
+import {editorialRoutes} from './public-editorial-contract.mjs';
 import {requireBlogEditorial,resolveBlogEditorial} from './public-blog-editorial.mjs';
 import {defaultPalette,getPalette,applyPalette,requireCustomPalette} from './public-palettes.mjs';
 import {defaultTypography,requireTypography,typographyCss} from './public-typography.mjs';
@@ -275,7 +276,7 @@ export function build(out,contact,options={}){
  const offerEditorial=options.offerEditorial===undefined?null:requireOfferEditorial(options.offerEditorial);
  const sectorEditorial=options.sectorEditorial===undefined?null:requireSectorEditorial(options.sectorEditorial);
  const solutionEditorial=options.solutionEditorial===undefined?null:requireSolutionEditorial(options.solutionEditorial);
- const seoRoutes=['/','/en.html',...Array.from(data.expertiseGroups.flatMap(g=>g.items.flatMap(item=>['fr','en'].map(lang=>publicPath(lang,data.expertiseId(item[1])))))),...['fr','en'].flatMap(lang=>[blogPath(lang),sectorPath(lang),offerPath(lang),...posts.map(p=>blogPath(lang,p.slug)),...sectors.map(p=>sectorPath(lang,p.slug)),...offers.map(p=>offerPath(lang,p.slug))])];
+ const seoRoutes=editorialRoutes;
  const seoEditorial=options.seoEditorial===undefined?null:requireSeoEditorial(options.seoEditorial,seoRoutes);
  const blogEditorial=options.blogEditorial===undefined?null:requireBlogEditorial(options.blogEditorial);
  const expertiseEditorial=options.expertiseEditorial===undefined?null:requireExpertiseEditorial(options.expertiseEditorial,Array.from(data.expertiseGroups.flatMap(group=>group.items.map(item=>data.expertiseId(item[1])))));

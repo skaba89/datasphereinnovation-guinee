@@ -1,3 +1,4 @@
+import {designByteLimit} from './public-editorial-contract.mjs';
 // Separate local-only preview service. Never mount the repository or private inventory.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -24,7 +25,7 @@ export function createPreviewServer(inventory,processed){
    if(req.method==='POST'&&url.pathname==='/api/preview'){
     if(req.headers.origin!==origin||req.headers['x-dsig-preview-token']!==token||req.headers['content-type']!=='application/json')return json(403,{error:'Invalid local session'});
     const chunks=[];let size=0;
-    for await(const chunk of req){size+=chunk.length;if(size>32768){json(413,{error:'Configuration too large'});return;}chunks.push(chunk);}
+    for await(const chunk of req){size+=chunk.length;if(size>designByteLimit){json(413,{error:'Configuration too large'});return;}chunks.push(chunk);}
     const output=path.join(workspace,randomBytes(16).toString('hex'));
     try{
      const report=previewConfig(inventory,processed,JSON.parse(Buffer.concat(chunks).toString('utf8')),output);

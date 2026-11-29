@@ -21,7 +21,7 @@ try{
  assert.equal((await post(config,{...headers,Origin:'https://example.invalid'})).status,403);
  assert.equal((await post(config,{...headers,'X-DSIG-Preview-Token':'wrong'})).status,403);
  assert.equal((await post(config,{...headers,'Content-Type':'text/plain'})).status,403);
- assert.equal((await post('x'.repeat(33000))).status,413);
+ assert.equal((await post('x'.repeat(2*1024*1024+1))).status,413);
  const badHost=await new Promise((resolve,reject)=>{http.get(base+'/api/preview-session',{headers:{Host:'example.invalid'}},r=>{r.resume();resolve(r.statusCode);}).on('error',reject);});
  assert.equal(badHost,403);
  const result=await post(config);assert.equal(result.status,200);

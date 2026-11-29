@@ -1,3 +1,4 @@
+import {designByteLimit} from './public-editorial-contract.mjs';
 // Private immutable design records; no application or publication authority.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -5,7 +6,7 @@ import {randomUUID} from 'node:crypto';
 import {verifyDesignDraft} from './public-design-draft.mjs';
 import {readBounded} from './public-media-pipeline.mjs';
 const idPattern=/^[a-f0-9]{64}$/;
-const limit=32768;
+const limit=designByteLimit;
 function checkRoot(root){
  const st=fs.lstatSync(root);
  if(!st.isDirectory()||(st.mode&0o077)!==0)throw Error('Expected a private design directory');
