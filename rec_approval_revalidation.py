@@ -9,7 +9,8 @@ import stat
 import os
 from contextlib import closing
 
-from prod_authorization import canonical
+from datetime import datetime, timezone
+from prod_authorization import canonical, timestamp
 from rec_signed_approval import verify
 from rec_approval_replay import check_path,SCHEMA,VERSION
 from rec_transaction_journal import validate,digest
@@ -19,12 +20,12 @@ FLAGS=dict(activation_authorized=False,activation_executed=False,
            startup_authorized=False,production_authorized=False)
 
 
-def consumed(path,payload):
+def consumption_time(path,payload):
     path=check_path(path)
     before=path.lstat()
     if (not stat.S_ISREG(before.st_mode) or before.st_uid!=os.getuid()
             or stat.S_IMODE(before.st_mode)!=0o600 or before.st_nlink!=1):
-        return False
+        return None
     with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True,timeout=5)) as db:
         db.execute('PRAGMA trusted_schema=OFF')
         db.execute('PRAGMA query_only=ON')
@@ -32,16 +33,22 @@ def consumed(path,payload):
         if (db.execute('PRAGMA user_version').fetchone()!=(VERSION,)
                 or db.execute('PRAGMA quick_check').fetchall()!=[('ok',)]
                 or db.execute("SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").fetchall()!=[('table','rec_rehearsal_consumed',SCHEMA)]):
-            return False
-        row=db.execute('SELECT payload_sha256,transaction_id FROM rec_rehearsal_consumed WHERE nonce=?',
+            return None
+        row=db.execute('SELECT payload_sha256,transaction_id,consumed_at FROM rec_rehearsal_consumed WHERE nonce=?',
                        (payload['nonce'],)).fetchone()
         after=path.lstat()
-        return ((before.st_dev,before.st_ino)==(after.st_dev,after.st_ino)
-                and row==(hashlib.sha256(canonical(payload)).hexdigest(),payload['transaction_id']))
+        if ((before.st_dev,before.st_ino)!=(after.st_dev,after.st_ino) or row is None
+                or row[:2]!=(hashlib.sha256(canonical(payload)).hexdigest(),payload['transaction_id'])):
+            return None
+        return timestamp(row[2])
 
 
-def review(record,receipt,envelope,public_key,*,approved_pin,ledger,target_manifest,source_manifest,
-           expected_head,now=None):
+def consumed(path,payload):
+    return consumption_time(path,payload) is not None
+
+
+def _review(record,receipt,envelope,public_key,*,approved_pin,ledger,target_manifest,source_manifest,
+           expected_head,now=None,historical=False):
     checks=dict.fromkeys(('journal','receipt','envelope','signature','consumed'),False)
     try:
         checks['journal']=(validate(record)=='AUTHORIZED' and record['head']==expected_head
@@ -63,11 +70,36 @@ def review(record,receipt,envelope,public_key,*,approved_pin,ledger,target_manif
             image_id=target_manifest['image_id'],config_sha256=target_manifest['configuration_sha256'],
             backup_sha256=receipt['archive_sha256'],evidence_sha256=events[0]['evidence_sha256'],
             journal_head=events[1]['hash'],nonce=p['nonce'])
-        checks['signature']=verify(envelope,public_key,approved_pin=approved_pin,expected=expected,now=now)['status']=='PASS'
-        if checks['signature']:
-            checks['consumed']=consumed(ledger,p)
+        current=now if now is not None else datetime.now(timezone.utc)
+        consumed_at=consumption_time(ledger,p)
+        checks['consumed']=(consumed_at is not None and consumed_at<=current
+            and timestamp(p['issued_at'])<=consumed_at<timestamp(p['expires_at']))
+        if checks['consumed']:
+            checks['signature']=verify(envelope,public_key,approved_pin=approved_pin,expected=expected,
+                now=consumed_at if historical else current)['status']=='PASS'
     except (OSError,ValueError,TypeError,KeyError,AttributeError,IndexError,sqlite3.Error,RuntimeError):
         pass
     return dict(status='PASS' if all(checks.values()) else 'BLOCKED',checks=checks,
-                scope='consumed_rehearsal_approval_review',archive_bytes_verified=False,
+                scope='historical_rehearsal_approval_review' if historical else 'consumed_rehearsal_approval_review',
+                operational_permit=False,archive_bytes_verified=False,
                 nonce_consumed_again=False,**FLAGS)
+
+
+def review(record,receipt,envelope,public_key,*,approved_pin,ledger,target_manifest,source_manifest,
+           expected_head,now=None):
+    """Live review retains expiration enforcement."""
+    return _review(record,receipt,envelope,public_key,approved_pin=approved_pin,ledger=ledger,
+                   target_manifest=target_manifest,source_manifest=source_manifest,
+                   expected_head=expected_head,now=now)
+
+
+def review_historical(record,receipt,envelope,public_key,*,approved_pin,ledger,target_manifest,
+                      source_manifest,expected_head,now=None):
+    """Audit only: validate at the recorded consumption time, never grant a permit.
+
+    Trusts the protected local ledger under the existing privileged-host boundary.
+    Does not replace the live preactivation review or permit any transition.
+    """
+    return _review(record,receipt,envelope,public_key,approved_pin=approved_pin,ledger=ledger,
+                   target_manifest=target_manifest,source_manifest=source_manifest,
+                   expected_head=expected_head,now=now,historical=True)
