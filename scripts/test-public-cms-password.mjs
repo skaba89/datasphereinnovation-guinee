@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {hashCmsPassword,verifyCmsPassword} from './public-cms-password.mjs';
+const password='test-only-long-password';
+const a=await hashCmsPassword(password),b=await hashCmsPassword(password);
+assert.notEqual(a,b);
+assert.equal(await verifyCmsPassword(password,a),true);
+assert.equal(await verifyCmsPassword('different-password',a),false);
+assert.equal(await verifyCmsPassword(password,'invalid'),false);
+assert.equal(await verifyCmsPassword('x',a),false);
+await assert.rejects(hashCmsPassword('short'));
+await assert.rejects(hashCmsPassword('x'.repeat(1025)));
+console.log('CMS password verifier PASS');
