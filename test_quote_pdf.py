@@ -114,7 +114,10 @@ class QuotePdfApiTests(unittest.TestCase):
         text = pdf_text(pdf)
         self.assertIn('3 000,00 EUR', text)
         self.assertIn('Contact PDF', text)
-        self.assertNotIn('432', text)
+        # Check text operands, not layout coordinates or random public quote references.
+        visible = '\n'.join(re.findall(r'\(((?:\\.|[^\\()])*)\) Tj ET', text))
+        visible = re.sub(r'DSIG-\d{4}-[0-9A-F]{8}-v\d+', '', visible)
+        self.assertNotRegex(visible, r'(?<!\d)432(?:[,.]17)?(?!\d)')
         self.assertEqual(self.call('GET', f'/api/admin/quotes/{self.qid}/pdf?lang=en', headers=self.admin)[0], 200)
         self.assertEqual(self.call('GET', f'/api/admin/quotes/{self.qid}/pdf?lang=de', headers=self.admin)[0], 400)
         self.assertEqual(self.call('GET', '/api/admin/quotes/00000000-0000-0000-0000-000000000000/pdf', headers=self.admin)[0], 404)
