@@ -183,7 +183,7 @@ $('preview').addEventListener('click',async()=>{
  const heading=document.createElement('h2');heading.textContent='Contenus et référencement V6';panel.append(heading);
  const description=document.createElement('p');description.textContent='Modifier les surcharges de la bannière, du SEO, de la vision et de la direction. Les autres moteurs restent inchangés.';panel.append(description);
  const editors={};
- for(const [key,label] of [['heroContent','Bannière FR/EN'],['seoEditorial','SEO par route'],['institutionContent','Vision et institution FR/EN'],['leadershipContent','Direction FR/EN'],['homeEditorial','Sections accueil FR/EN']]){
+ for(const [key,label] of [['heroContent','Bannière FR/EN'],['seoEditorial','SEO par route'],['institutionContent','Vision et institution FR/EN'],['leadershipContent','Direction FR/EN'],['homeEditorial','Sections accueil FR/EN'],['offerEditorial','Offres FR/EN'],['expertiseEditorial','Expertises FR/EN']]){
   const l=document.createElement('label'),t=document.createElement('textarea');t.id='v6-'+key;l.htmlFor=t.id;l.textContent=label;t.rows=8;t.spellcheck=false;panel.append(l,t);editors[key]=t;
  }
  const refreshButton=document.createElement('button');refreshButton.type='button';refreshButton.textContent='Charger les surcharges actuelles';
@@ -315,3 +315,21 @@ $('preview').addEventListener('click',async()=>{
   else{if(Object.values(fields).some(s=>!s))throw Error('Incomplete');v[lang][section]=fields;}
   editors.homeEditorial.value=JSON.stringify(v,null,2);homeBaseline=editors.homeEditorial.value;homeMessage.textContent='Section préparée. Valider les modifications pour appliquer.';
  }catch{homeMessage.textContent='Recharger la section et compléter les trois champs ou les vider tous.';}});
+
+ // Canonical routes supply selectable existing slugs; no new public routes are created.
+ for(const [engine,label,prefix,fields] of [
+  ['offerEditorial','Offres','/offres-',[['description','Description',320],['deliverables','Livrables',400],['examples.0','Exemple 1',150],['examples.1','Exemple 2',150],['examples.2','Exemple 3',150]]],
+  ['expertiseEditorial','Expertises','/expertise-',[['description','Description',320],['benefit','Bénéfice',400],['scope','Périmètre',500],['deliverables','Livrables',500]]]
+ ]){
+  const box=document.createElement('fieldset'),legend=document.createElement('legend');legend.textContent=label+' — FR/EN';box.append(legend);
+  const select=document.createElement('select'),l=document.createElement('label');select.id=engine+'-choice';l.htmlFor=select.id;l.textContent='Contenu et langue';box.append(l,select);
+  const inputs={};
+  for(const [key,name,max] of fields){const input=document.createElement('textarea'),labelNode=document.createElement('label');input.id=engine+'-'+key.replace('.','-');labelNode.htmlFor=input.id;labelNode.textContent=name;input.maxLength=max;box.append(labelNode,input);inputs[key]=input;}
+  const load=document.createElement('button'),transfer=document.createElement('button'),status=document.createElement('p');load.type=transfer.type='button';load.textContent='Charger '+label;transfer.textContent='Transférer '+label;load.disabled=transfer.disabled=true;status.setAttribute('role','status');box.append(load,transfer,status);panel.insertBefore(box,editors[engine].previousElementSibling);
+  let baseline=null,selected=null;
+  const get=()=>{const v=JSON.parse(editors[engine].value.trim()||'{"fr":{},"en":{}}');if(!v||!v.fr||!v.en||typeof v.fr!=='object'||typeof v.en!=='object'||Array.isArray(v.fr)||Array.isArray(v.en))throw Error('Invalid content');return v;};
+  select.addEventListener('change',()=>{selected=null;for(const input of Object.values(inputs))input.value='';});
+  load.addEventListener('click',()=>{try{const [lang,slug]=select.value.split(':'),entry=get()[lang][slug];for(const [key,input] of Object.entries(inputs))input.value=key.startsWith('examples.')?entry?.examples?.[Number(key.slice(-1))]??'':entry?.[key]??'';baseline=editors[engine].value;selected=select.value;status.textContent='Contenu chargé.';}catch{selected=null;status.textContent='JSON invalide.';}});
+  transfer.addEventListener('click',()=>{try{if(!selected||selected!==select.value||baseline!==editors[engine].value)throw Error('Reload');const [lang,slug]=selected.split(':'),v=get(),values=Object.fromEntries(Object.entries(inputs).map(([k,input])=>[k,input.value.trim()]));if(Object.values(values).every(x=>!x))delete v[lang][slug];else{if(Object.values(values).some(x=>!x))throw Error('Incomplete');v[lang][slug]=engine==='offerEditorial'?{description:values.description,deliverables:values.deliverables,examples:[values['examples.0'],values['examples.1'],values['examples.2']]}:values;}editors[engine].value=JSON.stringify(v,null,2);baseline=editors[engine].value;status.textContent='Brouillon préparé. Valider les modifications.';}catch{status.textContent='Recharger et compléter tous les champs ou les vider tous.';}});
+  if(location.hostname==='127.0.0.1')fetch('/api/editorial-routes',{cache:'no-store'}).then(async response=>{if(!response.ok)throw Error('Routes');const data=await response.json();if(data.publication_authorized!==false||!Array.isArray(data.routes))throw Error('Routes');for(const route of data.routes.filter(x=>typeof x==='string'&&x.startsWith(prefix)&&x.endsWith('.html')&&!x.startsWith('/expertise-en-'))){const slug=route.slice(prefix.length,-5);if(!/^[a-z0-9-]+$/.test(slug))continue;for(const lang of ['fr','en'])select.append(option(lang+':'+slug,lang.toUpperCase()+' — '+slug));}load.disabled=transfer.disabled=!select.options.length;}).catch(()=>{status.textContent='Catalogue indisponible.';});
+ }
