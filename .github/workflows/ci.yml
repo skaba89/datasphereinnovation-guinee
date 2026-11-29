@@ -70,6 +70,7 @@ jobs:
           node scripts/test-public-preview-server.mjs
           node scripts/test-public-design-store.mjs
           node scripts/test-public-design-library.mjs
+          node scripts/test-public-design-restore-plan.mjs
           node scripts/test-public-indexing.mjs
           node scripts/test-public-release-gate.mjs
           node scripts/test-legal-compliance.mjs
