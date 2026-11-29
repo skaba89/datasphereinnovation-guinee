@@ -142,6 +142,30 @@ class PreviewServiceTests(unittest.TestCase):
                             self.assertEqual(commercial_export["editorial"][engine]["fr"][slug]["description"],"Description test")
                         for engine,value in home_export["editorial"].items():
                             self.assertEqual(commercial_export["editorial"][engine],value)
+                        sector_expected={}
+                        sector_fields={"description":"Description sectorielle test"}
+                        for i in range(5):
+                            sector_fields["sections-"+str(i)+"-0"]="Titre section "+str(i)
+                            sector_fields["sections-"+str(i)+"-1"]="Texte section "+str(i)
+                        for engine,label,fields in (("sectorEditorial","Secteurs",sector_fields),("solutionEditorial","Solutions",{"audience":"Public test","benefit":"Bénéfice test"})):
+                            expect(page.get_by_role("button",name="Charger "+label,exact=True)).to_be_enabled()
+                            choice=page.locator("#"+engine+"-choice")
+                            selected=choice.locator("option").first.get_attribute("value")
+                            choice.select_option(selected)
+                            page.get_by_role("button",name="Charger "+label,exact=True).click()
+                            for key,value in fields.items():
+                                page.locator("#"+engine+"-"+key).fill(value)
+                            page.get_by_role("button",name="Transférer "+label,exact=True).click()
+                            sector_expected[engine]=selected.split(":",1)[1]
+                        page.get_by_role("button",name="Valider les modifications",exact=True).click()
+                        expect(page.get_by_text("Modifications validées — brouillon non publié.")).to_be_visible()
+                        with page.expect_download() as download:
+                            page.locator("#export").click()
+                        sector_export=json.loads(pathlib.Path(download.value.path()).read_text(encoding="utf-8"))
+                        self.assertEqual(sector_export["editorial"]["sectorEditorial"]["fr"][sector_expected["sectorEditorial"]]["sections"],[[sector_fields["sections-"+str(i)+"-0"],sector_fields["sections-"+str(i)+"-1"]] for i in range(5)])
+                        self.assertEqual(sector_export["editorial"]["solutionEditorial"]["fr"][sector_expected["solutionEditorial"]]["benefit"],"Bénéfice test")
+                        for engine,value in commercial_export["editorial"].items():
+                            self.assertEqual(sector_export["editorial"][engine],value)
                         page.locator("#type-heroDesktop").fill("40")
                         page.select_option("#spacing-preset","compact")
                         page.locator("#home-services-up").click()
