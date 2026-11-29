@@ -1,10 +1,11 @@
+import {designByteLimit} from './public-editorial-contract.mjs';
 import {saveDesign} from './public-design-store.mjs';
 import {designFromConfig} from './public-design-config.mjs';
 import {listMedia} from './public-media-store.mjs';
 import {readBounded} from './public-media-pipeline.mjs';
 const [inventory,config,root,...extra]=process.argv.slice(2);
 if(!inventory||!config||!root||extra.length)throw Error('Usage: node scripts/save-public-design.mjs PRIVATE_MEDIA_STORE CONFIG.json PRIVATE_DESIGN_DIR');
-const input=JSON.parse(readBounded(config,32768).toString('utf8'));
+const input=JSON.parse(readBounded(config,designByteLimit).toString('utf8'));
 const items=listMedia(inventory);
 const draft=designFromConfig(input,items);
 const saved=saveDesign(root,draft,items);
