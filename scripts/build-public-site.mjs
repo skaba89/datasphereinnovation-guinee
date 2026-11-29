@@ -18,6 +18,7 @@ import {requireHomeEditorial,applyHomeEditorial} from './public-home-editorial.m
 import {sectors} from './sector-content.mjs';
 import {offers} from './offer-content.mjs';
 import {requireOfferEditorial,resolveOfferEditorial} from './public-offer-editorial.mjs';
+import {requireExpertiseEditorial,resolveExpertiseEditorial} from './public-expertise-editorial.mjs';
 import {publicSolutionFamilies} from './public-solution-families.mjs';
 import {loadReferenceLogos,renderReferenceLogos} from './reference-logos.mjs';
 import {renderLegalMain,renderPrivacyMain,legalPaths,legalFields,legalReadiness,approvedContact} from './legal-content.mjs';
@@ -44,7 +45,7 @@ function metadata(html,title,description,fr,en,lang){
  ].join('\n');
  return html.replace(/<title>[^<]*<\/title>/,'<title>'+esc(title)+'</title>')
   .replace(/<meta name="(?:robots|description)"[^>]*>/g,'')
-  .replace('</head>',tags+'\n</head>');
+  .replace('</head>',()=>tags+'\n</head>');
 }
 function put(out,name,content){fs.writeFileSync(path.join(out,name),content);}
 // Bundle in original cascade order, at the same directory depth as the source CSS.
@@ -124,7 +125,7 @@ function structuredData(html,lang,url,title,description,contact,service=null,art
  }
  // Escape markup-breaking characters so JSON can never terminate its script tag.
  const json=JSON.stringify({'@context':'https://schema.org','@graph':graph}).replaceAll('<','\\u003c');
- return html.replace('</head>','<script type="application/ld+json">'+json+'</script>\n</head>');
+ return html.replace('</head>',()=>'<script type="application/ld+json">'+json+'</script>\n</head>');
 }
 const blogPath=(lang,slug='')=>'/blog'+(lang==='en'?'-en':'')+(slug?'-'+slug:'')+'.html';
 const sectorPath=(lang,slug='')=>(lang==='en'?'/sectors':'/secteurs')+(slug?'-'+slug:'')+'.html';
@@ -268,6 +269,7 @@ export function build(out,contact,options={}){
  const institutionContent=options.institutionContent===undefined?null:requireInstitutionContent(options.institutionContent);
  const leadershipContent=options.leadershipContent===undefined?null:requireLeadershipContent(options.leadershipContent);
  const offerEditorial=options.offerEditorial===undefined?null:requireOfferEditorial(options.offerEditorial);
+ const expertiseEditorial=options.expertiseEditorial===undefined?null:requireExpertiseEditorial(options.expertiseEditorial,Array.from(data.expertiseGroups.flatMap(group=>group.items.map(item=>data.expertiseId(item[1])))));
  const homeEditorial=options.homeEditorial===undefined?null:requireHomeEditorial(options.homeEditorial);
  // The public form can only be published once every legal field is officially validated (V161).
  if(form&&!legalReadiness(fields).complete)throw Error('Public contact form refused: legal information is incomplete ('+legalReadiness(fields).missing.length+' missing).');
@@ -291,14 +293,14 @@ export function build(out,contact,options={}){
    const fr=publicPath('fr',slug),en=publicPath('en',slug);
    for(const lang of ['fr','en']){
     const english=lang==='en';
-    const [title,desc,benefit,scope,deliverables]=english?data.expertiseEnglish[i]:[name,description,...data.expertiseDetails[i]];
+    const [title,desc,benefit,scope,deliverables]=resolveExpertiseEditorial(english?data.expertiseEnglish[i]:[name,description,...data.expertiseDetails[i]],slug,lang,expertiseEditorial);
     const groupName=english?data.expertiseEnglishGroups[g]:group.name;
     const url=english?en:fr;
     let html=read(english?'expertise-en.html':'expertise.html');
     for(const [id,value] of Object.entries({group:groupName,name:title,description:desc,benefit,scope,deliverables})){
      const marker='id="'+id+'">';
      if(!html.includes(marker))throw Error('Missing detail field '+id);
-     html=html.replace(marker,marker+esc(value));
+     html=html.replace(marker,()=>marker+esc(value));
     }
     html=html.replace('id="expertise-mark"','id="expertise-mark" data-icon="'+esc(icon)+'"')
      .replace('<script src="expertise.js"></script>','')
@@ -412,7 +414,7 @@ export function build(out,contact,options={}){
   });
   const placeholder='<div id="expertise-groups"></div>';
   if(!html.includes(placeholder))throw Error('Missing expertise group');
-  html=html.replace(placeholder,'<div id="expertise-groups">'+groups[lang].join('')+'</div>')
+  html=html.replace(placeholder,()=>'<div id="expertise-groups">'+groups[lang].join('')+'</div>')
    .replace('En recette locale, utilisez des données fictives, sans CV ni document personnel.','Ne transmettez pas de CV ni de document personnel lors du premier contact.')
    .replace('In the test environment, use fictitious data without CVs or personal documents.','Do not send CVs or personal documents during initial contact.')
    .replace('<small>Coordonnées commerciales définitives à confirmer.</small>','')
