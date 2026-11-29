@@ -106,6 +106,21 @@ class PreviewServiceTests(unittest.TestCase):
                         self.assertEqual(institutional_export["editorial"]["leadershipContent"],leadership)
                         self.assertEqual(institutional_export["editorial"]["seoEditorial"],seo_export["editorial"]["seoEditorial"])
                         self.assertEqual(institutional_export["editorial"]["heroContent"],hero)
+                        for choice,values in (("fr:offres",["OFFRES","Nos offres de qualification","Description de qualification"]),("en:services",["SERVICES","Test services","Test description"])):
+                            page.select_option("#home-editorial-choice",choice)
+                            page.get_by_role("button",name="Charger la section",exact=True).click()
+                            for key,value in zip(("tag","title","description"),values):
+                                page.locator("#home-editorial-"+key).fill(value)
+                            page.get_by_role("button",name="Transférer la section",exact=True).click()
+                        page.get_by_role("button",name="Valider les modifications",exact=True).click()
+                        expect(page.get_by_text("Modifications validées — brouillon non publié.")).to_be_visible()
+                        with page.expect_download() as download:
+                            page.locator("#export").click()
+                        home_export=json.loads(pathlib.Path(download.value.path()).read_text(encoding="utf-8"))
+                        self.assertEqual(home_export["editorial"]["homeEditorial"]["fr"]["offres"]["title"],"Nos offres de qualification")
+                        self.assertEqual(home_export["editorial"]["homeEditorial"]["en"]["services"]["title"],"Test services")
+                        for engine,value in institutional_export["editorial"].items():
+                            self.assertEqual(home_export["editorial"][engine],value)
                         page.locator("#type-heroDesktop").fill("40")
                         page.select_option("#spacing-preset","compact")
                         page.locator("#home-services-up").click()
