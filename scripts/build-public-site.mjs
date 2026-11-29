@@ -16,6 +16,7 @@ import {requireInstitutionContent,applyInstitutionContent} from './public-instit
 import {requireLeadershipContent,applyLeadershipContent} from './public-leadership-content.mjs';
 import {requireHomeEditorial,applyHomeEditorial} from './public-home-editorial.mjs';
 import {sectors} from './sector-content.mjs';
+import {requireSectorEditorial,resolveSectorEditorial} from './public-sector-editorial.mjs';
 import {offers} from './offer-content.mjs';
 import {requireOfferEditorial,resolveOfferEditorial} from './public-offer-editorial.mjs';
 import {requireExpertiseEditorial,resolveExpertiseEditorial} from './public-expertise-editorial.mjs';
@@ -157,13 +158,13 @@ const sectorFamilies=[
    {id:'institutions',fr:'Institutions et services à la population',en:'Institutions and public services',slugs:['administrations','education','sante','culture']}
   ];
 
-function buildSectors(out,contact){
+function buildSectors(out,contact,sectorEditorial){
  const slugs=new Set();
  for(const sector of sectors){
   if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(sector.slug)||slugs.has(sector.slug))throw Error('Invalid sector slug');
   slugs.add(sector.slug);
   for(const lang of ['fr','en']){
-   const en=lang==='en',entry=sector[lang],url=sectorPath(lang,sector.slug),fr=sectorPath('fr',sector.slug),english=sectorPath('en',sector.slug);
+   const en=lang==='en',entry=resolveSectorEditorial(sector,lang,sectorEditorial),url=sectorPath(lang,sector.slug),fr=sectorPath('fr',sector.slug),english=sectorPath('en',sector.slug);
    const links=sector.expertise.map(slug=>{
     const target=publicPath(lang,slug);
     if(!pages.includes(target))throw Error('Unknown sector expertise: '+target);
@@ -184,7 +185,7 @@ function buildSectors(out,contact){
   if(remaining.length)available.push({id:'other',fr:'Autres secteurs',en:'Other industries',items:remaining});
   if(new Set(available.flatMap(family=>family.items)).size!==sectors.length)throw Error('Incomplete public sector navigation');
   const familyNav='<nav class="sector-intro" aria-label="'+(en?'Industry families':'Familles de secteurs')+'"><ul>'+available.map(family=>'<li><a href="#family-'+family.id+'">'+esc(family[lang])+'</a></li>').join('')+'</ul></nav>';
-  const familyCards=available.map(family=>'<section class="sector-insight" id="family-'+family.id+'"><h2>'+esc(family[lang])+'</h2><div class="expertise-grid sector-directory">'+family.items.map(sector=>'<article><h3><a href="'+sectorPath(lang,sector.slug)+'">'+esc(sector[lang].title)+'</a></h3><p>'+esc(sector[lang].description)+'</p><a class="service-link" href="'+sectorPath(lang,sector.slug)+'">'+(en?'Explore this industry':'Découvrir ce secteur')+'</a></article>').join('')+'</div></section>').join('');
+  const familyCards=available.map(family=>'<section class="sector-insight" id="family-'+family.id+'"><h2>'+esc(family[lang])+'</h2><div class="expertise-grid sector-directory">'+family.items.map(sector=>'<article><h3><a href="'+sectorPath(lang,sector.slug)+'">'+esc(sector[lang].title)+'</a></h3><p>'+esc(resolveSectorEditorial(sector,lang,sectorEditorial).description)+'</p><a class="service-link" href="'+sectorPath(lang,sector.slug)+'">'+(en?'Explore this industry':'Découvrir ce secteur')+'</a></article>').join('')+'</div></section>').join('');
   const body='<div class="sector-intro"><span class="tag">'+(en?'DSIG INDUSTRIES':'LES SECTEURS DSIG')+'</span><h1>'+(en?'Digital expertise for your industry':'Des expertises adaptées à votre secteur')+'</h1><p>'+esc(description)+'</p></div>'+familyNav+familyCards+'<div class="sector-intro sector-contact"><h2>'+(en?'Discuss your industry challenges':'Parlons de vos enjeux métier')+'</h2><a class="btn" href="mailto:'+esc(contact)+'">'+(en?'Contact our team':'Contacter notre équipe')+'</a></div>';
   put(out,url.slice(1),structuredData(metadata(blogTemplate(lang,body,sectorPath(en?'fr':'en')),title,description,sectorPath('fr'),sectorPath('en'),lang),lang,url,title,description,contact));pages.push(url);
  }
@@ -269,6 +270,7 @@ export function build(out,contact,options={}){
  const institutionContent=options.institutionContent===undefined?null:requireInstitutionContent(options.institutionContent);
  const leadershipContent=options.leadershipContent===undefined?null:requireLeadershipContent(options.leadershipContent);
  const offerEditorial=options.offerEditorial===undefined?null:requireOfferEditorial(options.offerEditorial);
+ const sectorEditorial=options.sectorEditorial===undefined?null:requireSectorEditorial(options.sectorEditorial);
  const expertiseEditorial=options.expertiseEditorial===undefined?null:requireExpertiseEditorial(options.expertiseEditorial,Array.from(data.expertiseGroups.flatMap(group=>group.items.map(item=>data.expertiseId(item[1])))));
  const homeEditorial=options.homeEditorial===undefined?null:requireHomeEditorial(options.homeEditorial);
  // The public form can only be published once every legal field is officially validated (V161).
@@ -445,7 +447,7 @@ export function build(out,contact,options={}){
   }
  }
  buildBlog(out,contact);
- buildSectors(out,contact);
+ buildSectors(out,contact,sectorEditorial);
  buildOffers(out,contact,offerEditorial);
  optimizePublicPages(out,palette,typography,spacing);
  put(out,'public-menu.js',`const menu=document.querySelector('#menu'),nav=document.querySelector('#links');function closeMenu(){nav.classList.remove('open');menu.setAttribute('aria-expanded','false')}menu.onclick=()=>menu.setAttribute('aria-expanded',String(nav.classList.toggle('open')));nav.addEventListener('click',e=>{if(e.target.closest('a'))closeMenu()});document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();menu.focus()}});document.querySelectorAll('.corporate-mega').forEach(d=>{d.addEventListener('click',e=>{if(e.target.closest('a'))d.open=false});document.addEventListener('click',e=>{if(!d.contains(e.target))d.open=false});d.addEventListener('keydown',e=>{if(e.key==='Escape'&&d.open){e.preventDefault();e.stopPropagation();d.open=false;d.querySelector('summary').focus()}})});`);
