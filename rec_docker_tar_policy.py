@@ -138,8 +138,8 @@ def inspect(stream,*,image_id,commit,uncompressed_size):
             raise ValueError('unknown manifest fields')
         if entry.get('RepoTags') not in (None,[]) or entry.get('LayerSources'):
             raise ValueError('tagged or external layer image')
-        config_path='blobs/sha256/'+image_id[7:]
-        if entry['Config']!=config_path or config_path not in members:
+        config_path=entry['Config']
+        if not re.fullmatch(BLOB,config_path) or config_path not in members:
             raise ValueError('config identity mismatch')
         layers=entry['Layers']
         if (type(layers) is not list or not layers or len(layers)>128
@@ -167,8 +167,6 @@ def inspect(stream,*,image_id,commit,uncompressed_size):
         if type(descriptors) is not list or len(descriptors)!=1:
             raise ValueError('ambiguous OCI index')
         desc=descriptors[0]
-        if desc.get('annotations') or desc.get('urls') or desc.get('artifactType'):
-            raise ValueError('OCI reference forbidden')
         def path(d):
             if not re.fullmatch('sha256:'+HEX,d['digest']):
                 raise ValueError('invalid descriptor digest')
@@ -177,9 +175,34 @@ def inspect(stream,*,image_id,commit,uncompressed_size):
                 or members[p][1]!=d['size'] or d.get('urls')):
                 raise ValueError('invalid descriptor')
             return p
+        def no_reference(d):
+            if d.get('annotations') or d.get('urls') or d.get('artifactType'):
+                raise ValueError('OCI reference forbidden')
+        no_reference(desc)
         mp=path(desc)
+        chain={mp}
+        identities={'sha256:'+members[config_path][0],desc['digest']}
+        if desc['mediaType'] in ('application/vnd.oci.image.index.v1+json',
+                                 'application/vnd.docker.distribution.manifest.list.v2+json'):
+            nested=decode(metadata[mp])
+            if nested.get('schemaVersion')!=2 or nested.get('annotations'):
+                raise ValueError('invalid nested OCI index')
+            children=nested['manifests']
+            if type(children) is not list or len(children)!=1:
+                raise ValueError('ambiguous nested OCI index')
+            desc=children[0]
+            no_reference(desc)
+            mp=path(desc)
+            chain.add(mp)
+            identities.add(desc['digest'])
+        if desc['mediaType'] not in ('application/vnd.oci.image.manifest.v1+json',
+                                     'application/vnd.docker.distribution.manifest.v2+json'):
+            raise ValueError('unsupported manifest media type')
+        if image_id not in identities:
+            raise ValueError('Docker identity not bound to OCI chain')
         om=decode(metadata[mp])
-        if om.get('schemaVersion')!=2 or path(om['config'])!=config_path:
+        if (om.get('schemaVersion')!=2 or om.get('annotations') or om.get('subject')
+                or om.get('artifactType') or path(om['config'])!=config_path):
             raise ValueError('OCI config mismatch')
         if [path(d) for d in om['layers']]!=layers:
             raise ValueError('OCI layer mismatch')
@@ -201,11 +224,13 @@ def inspect(stream,*,image_id,commit,uncompressed_size):
         if root['type']!='layers' or root['diff_ids']!=expected:
             raise ValueError('layer diff-id mismatch')
         checks['layers']=True
-        if {p for p in members if p.startswith('blobs/sha256/')}!={config_path,mp,*layers}:
+        if {p for p in members if p.startswith('blobs/sha256/')}!={config_path,*chain,*layers}:
             raise ValueError('unreferenced blobs')
         checks['oci_index']=True
         result.update(status='PASS',image_id=image_id,git_commit=commit,
-                      layer_count=len(layers),layer_content_verified=True)
+                      layer_count=len(layers),layer_content_verified=True,
+                      config_digest='sha256:'+members[config_path][0],
+                      manifest_digest='sha256:'+members[mp][0])
     except (OSError,ValueError,TypeError,KeyError,AttributeError,IndexError,EOFError,tarfile.TarError,zlib.error):
         pass
     return result
