@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from rec_ci_qualification_evidence import bind,unique
 from rec_isolated_docker_lifecycle import exact_result
+from rec_docker_tar_policy import inspect as validate_tar
 
 DOCKER='/usr/bin/docker'
 LIMIT=1024*1024*1024
@@ -77,6 +78,12 @@ def main():
             finally:
                 if proc.poll() is None:
                     proc.kill()
+    with archive.open('rb') as stream:
+        policy=validate_tar(stream,image_id=image,commit=commit,uncompressed_size=total)
+    if (policy['status']!='PASS' or policy.get('layer_content_verified') is not True
+        or set(policy['checks'])!={'members','manifest','config','layers','oci_index'}
+        or any(v is not True for v in policy['checks'].values())):
+        raise ValueError('export TAR policy rejected')
     after=inspect_image(image,commit)
     if not exact_result(before,after):
         raise ValueError('image inspection changed')

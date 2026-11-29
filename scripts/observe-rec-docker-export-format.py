@@ -163,7 +163,13 @@ def main():
         raise ValueError('invalid identity')
     if os.environ.get('GITHUB_SHA')!=commit:
         raise ValueError('checkout mismatch')
-    print(json.dumps(inspect_export(image,commit,validate=validate),sort_keys=True))
+    result=inspect_export(image,commit,validate=validate)
+    print(json.dumps(result,sort_keys=True),flush=True)
+    if validate and (result.get('tar_policy_status')!='PASS'
+        or result.get('layer_content_verified') is not True
+        or set(result.get('tar_policy_checks',{}))!={'members','manifest','config','layers','oci_index'}
+        or any(v is not True for v in result['tar_policy_checks'].values())):
+        raise SystemExit(1)
 
 
 if __name__=='__main__':
