@@ -211,3 +211,33 @@ $('preview').addEventListener('click',async()=>{
   }catch{editorialStatus.textContent='Modification refusée. Recharger les surcharges et vérifier les champs JSON.';}
   finally{applyButton.disabled=false;}
  });
+
+ // Field-oriented editing of a complete bilingual hero override. The JSON panel remains available.
+ const heroFields=document.createElement('fieldset'),heroLegend=document.createElement('legend');
+ heroLegend.textContent='Bannière — formulaire FR/EN';heroFields.append(heroLegend);
+ const heroInputs={fr:{},en:{}};
+ for(const lang of ['fr','en']){
+  const h=document.createElement('h3');h.textContent=lang==='fr'?'Français':'English';heroFields.append(h);
+  for(const [key,label,max] of [['eyebrow','Surtitre',100],['heading','Titre',90],['emphasis','Accent du titre',90],['description','Description',320],['note','Note',160],['action','Libellé du bouton',45]]){
+   const input=document.createElement(key==='description'?'textarea':'input'),l=document.createElement('label');
+   input.id='hero-field-'+lang+'-'+key;input.maxLength=max;l.htmlFor=input.id;l.textContent=label+' ('+lang.toUpperCase()+')';
+   heroFields.append(l,input);heroInputs[lang][key]=input;
+  }
+ }
+ const heroLoad=document.createElement('button'),heroCopy=document.createElement('button'),heroMessage=document.createElement('p');
+ heroLoad.type=heroCopy.type='button';heroLoad.textContent='Charger le JSON de la bannière';heroCopy.textContent='Transférer vers le brouillon JSON';heroMessage.setAttribute('role','status');
+ heroFields.append(heroLoad,heroCopy,heroMessage);panel.insertBefore(heroFields,editors.heroContent.previousElementSibling);
+ heroLoad.addEventListener('click',()=>{
+  try{
+   const value=JSON.parse(editors.heroContent.value);
+   for(const lang of ['fr','en'])for(const key of Object.keys(heroInputs[lang]))if(typeof value?.[lang]?.[key]!=='string')throw Error('Incomplete hero');
+   for(const lang of ['fr','en'])for(const [key,input] of Object.entries(heroInputs[lang]))input.value=value[lang][key];
+   heroMessage.textContent='Champs chargés.';
+  }catch{heroMessage.textContent='Aucune surcharge complète à charger. Saisir les deux langues.';}
+ });
+ heroCopy.addEventListener('click',()=>{
+  const value=Object.fromEntries(['fr','en'].map(lang=>[lang,Object.fromEntries(Object.entries(heroInputs[lang]).map(([key,input])=>[key,input.value.trim()]))]));
+  if(Object.values(value).some(v=>Object.values(v).some(s=>!s))){heroMessage.textContent='Tous les champs FR et EN sont obligatoires.';return;}
+  editors.heroContent.value=JSON.stringify(value,null,2);
+  heroMessage.textContent='JSON préparé. Utiliser Valider les modifications pour appliquer le brouillon.';
+ });
