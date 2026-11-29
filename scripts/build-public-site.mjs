@@ -45,7 +45,7 @@ function metadata(html,title,description,fr,en,lang){
  ].join('\n');
  return html.replace(/<title>[^<]*<\/title>/,'<title>'+esc(title)+'</title>')
   .replace(/<meta name="(?:robots|description)"[^>]*>/g,'')
-  .replace('</head>',tags+'\n</head>');
+  .replace('</head>',()=>tags+'\n</head>');
 }
 function put(out,name,content){fs.writeFileSync(path.join(out,name),content);}
 // Bundle in original cascade order, at the same directory depth as the source CSS.
@@ -414,7 +414,7 @@ export function build(out,contact,options={}){
   });
   const placeholder='<div id="expertise-groups"></div>';
   if(!html.includes(placeholder))throw Error('Missing expertise group');
-  html=html.replace(placeholder,'<div id="expertise-groups">'+groups[lang].join('')+'</div>')
+  html=html.replace(placeholder,()=>'<div id="expertise-groups">'+groups[lang].join('')+'</div>')
    .replace('En recette locale, utilisez des données fictives, sans CV ni document personnel.','Ne transmettez pas de CV ni de document personnel lors du premier contact.')
    .replace('In the test environment, use fictitious data without CVs or personal documents.','Do not send CVs or personal documents during initial contact.')
    .replace('<small>Coordonnées commerciales définitives à confirmer.</small>','')
