@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import {readDesign} from './public-design-store.mjs';
 import {verifyDesignDraft} from './public-design-draft.mjs';
+import {defaultHomeOrder} from './public-home-layout.mjs';
 import {defaultTypography} from './public-typography.mjs';
 import {getPalette} from './public-palettes.mjs';
 export function listDesigns(root,items){
@@ -23,5 +24,7 @@ export function compareDesigns(left,right,items){
  });
  const typography=Object.keys(defaultTypography).map(role=>({role,before:(a.typography??defaultTypography)[role],after:(b.typography??defaultTypography)[role],changed:(a.typography??defaultTypography)[role]!==(b.typography??defaultTypography)[role]}));
  const spacing=['sectionMobile','sectionDesktop','gap','cardPadding'].map(role=>({role,before:a.spacing?.[role]??null,after:b.spacing?.[role]??null,changed:(a.spacing?.[role]??null)!==(b.spacing?.[role]??null)}));
- return {spacing,typography,left:a.id,right:b.id,theme_changed:a.theme?.id!==b.theme?.id,colors,media,publication_authorized:false};
+ const beforeOrder=a.homeOrder??defaultHomeOrder,afterOrder=b.homeOrder??defaultHomeOrder;
+ const homeOrder=beforeOrder.map(section=>({section,before:beforeOrder.indexOf(section)+1,after:afterOrder.indexOf(section)+1,changed:beforeOrder.indexOf(section)!==afterOrder.indexOf(section)}));
+ return {homeOrder,spacing,typography,left:a.id,right:b.id,theme_changed:a.theme?.id!==b.theme?.id,colors,media,publication_authorized:false};
 }

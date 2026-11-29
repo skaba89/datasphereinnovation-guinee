@@ -14,7 +14,8 @@ export function previewDesign(root,processed,draft,out){
  const verified=verifyDesignDraft(draft,listMedia(root));
  const options=verified.theme?{customPalette:verified.theme.colors}:{};
  if(verified.schema_version>=2)options.typography=verified.typography;
- if(verified.schema_version===3)options.spacing=verified.spacing;
+ if(verified.schema_version>=3)options.spacing=verified.spacing;
+ if(verified.schema_version===4)options.homeOrder=verified.homeOrder;
  const parent=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-design-'));
  const base=path.join(parent,'base');
  try{
@@ -44,7 +45,8 @@ export function previewDesign(root,processed,draft,out){
   fs.writeFileSync(path.join(base,'robots.txt'),'User-agent: *\nDisallow: /\n');
   const report={design_id:verified.id,status:'DRAFT',publication_authorized:false,human_review:'PENDING',rights_review:'PENDING',generated_indexable_routes:count,affected_pages:pages.size,theme:verified.theme?.id??null,assignments:evidence};
   if(verified.schema_version>=2)report.typography=verified.typography;
- if(verified.schema_version===3)report.spacing=verified.spacing;
+ if(verified.schema_version>=3)report.spacing=verified.spacing;
+ if(verified.schema_version===4)report.homeOrder=verified.homeOrder;
  fs.writeFileSync(path.join(base,'preview-design-report.json'),JSON.stringify(report,null,2)+'\n');
   fs.mkdirSync(out,{mode:0o700});
   try{for(const name of fs.readdirSync(base))fs.cpSync(path.join(base,name),path.join(out,name),{recursive:true,errorOnExist:true,force:false});}
