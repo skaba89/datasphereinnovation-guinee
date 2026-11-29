@@ -17,3 +17,5 @@ jobs:
       - run: node scripts/test-public-cms-audit-event.mjs
 
       - run: node scripts/test-public-cms-audit-checkpoint.mjs
+
+      - run: node scripts/test-public-cms-audit-store.mjs
