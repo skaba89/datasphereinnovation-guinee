@@ -18,7 +18,11 @@ def review(*,registry,lock,journal,owner=0,invoke=command):
             target=store.release(record['target'])
             rec=inspect(REC,invoke)
             prod=inspect(PROD,invoke)
-            if (prod['State']['Status']!='created' or prod['State']['Running'] is not False
+            if (prod['Config']['Labels'].get('com.docker.compose.project')!='dsig-prod'
+                or prod['Config']['Labels'].get('com.docker.compose.service')!='app'
+                or rec['Config']['Labels'].get('com.docker.compose.project')!='dsig-rec'
+                or rec['Config']['Labels'].get('com.docker.compose.service')!='dsig'
+                or prod['State']['Status']!='created' or prod['State']['Running'] is not False
                 or invoke(['/usr/bin/ss','-H','-ltn','sport = :8320']).strip()):
                 return result
             def position(revision):
