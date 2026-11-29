@@ -34,13 +34,17 @@ def collect(*, registry, lock, journal, expected_head, expected_baseline_sha256,
             try:
                 checked_dir(fd,owner)
                 canonical=read_private(fd,path.name,owner)
-                cid=inspect(REC,invoke)['Id']
+                first=inspect(REC,invoke)
+                cid=first['Id']
+                generation=(cid,first['Image'],first['State']['StartedAt'])
                 a,b=containers(cid,invoke=invoke),resources(cid,invoke=invoke)
                 if a['status']!='PASS' or b['status']!='PASS':
                     return blocked
                 result=review(record,manifest,raw,canonical,baseline,a['snapshot'],b['snapshot'],
                               expected_baseline_sha256=expected_baseline_sha256,invoke=invoke)
-                if (result['status']!='PASS' or inspect(REC,invoke)['Id']!=cid
+                last=inspect(REC,invoke)
+                if (result['status']!='PASS'
+                    or (last['Id'],last['Image'],last['State']['StartedAt'])!=generation
                     or containers(cid,invoke=invoke)!=a or resources(cid,invoke=invoke)!=b
                     or store.active()[1]!=pointer_raw or store.release(record['target'])!=(manifest,raw)
                     or log.read()!=record or read_private(log.fd,NAME,owner)!=baseline_raw
