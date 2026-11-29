@@ -70,3 +70,51 @@ class ProtectedInventoryTests(unittest.TestCase):
                     return (self.rec+'\n').encode()
             return self.invoke(args)
         self.assertEqual(observe(self.rec,invoke=unstable)['status'],'BLOCKED')
+
+    def mount_fixture(self):
+        return [dict(Type='bind',Source='/synthetic/a',Destination='/a',RW=False),
+                dict(Type='volume',Name='synthetic',Source='/synthetic/b',Destination='/b',RW=True)]
+
+    def test_mount_order_stable_during_observe(self):
+        self.objects[self.other]['Mounts']=self.mount_fixture()
+        def alternating(args):
+            if args[1:3]==['container','inspect'] and args[-1]==self.other:
+                self.objects[self.other]['Mounts'].reverse()
+            return self.invoke(args)
+        result=observe(self.rec,invoke=alternating)
+        self.assertEqual(result['status'],'PASS')
+        self.assertEqual(result['snapshot'],self.baseline())
+        self.assertNotIn('/synthetic/',json.dumps(result))
+
+    def test_real_mount_changes_blocked(self):
+        for change in ('add','remove','duplicate','Source','Destination','RW','Type'):
+            with self.subTest(change=change):
+                self.objects[self.other]['Mounts']=self.mount_fixture()
+                before=self.baseline()
+                mounts=self.objects[self.other]['Mounts']
+                if change=='add':
+                    mounts.append(dict(Type='bind',Source='/c',Destination='/c',RW=False))
+                elif change=='remove':
+                    mounts.pop()
+                elif change=='duplicate':
+                    mounts.append(copy.deepcopy(mounts[0]))
+                else:
+                    mounts[0][change]=not mounts[0][change] if change=='RW' else 'changed'
+                self.assertEqual(compare(before,self.baseline(),expected_old=self.rec,
+                                         expected_new=self.rec)['status'],'BLOCKED')
+
+    def test_port_and_image_changes_blocked(self):
+        before=self.baseline()
+        self.objects[self.other]['HostConfig']['PortBindings']={'80/tcp':[{'HostPort':'8080'}]}
+        self.assertEqual(compare(before,self.baseline(),expected_old=self.rec,
+                                 expected_new=self.rec)['status'],'BLOCKED')
+        before=self.baseline()
+        self.objects[self.other]['Image']='sha256:'+'e'*64
+        self.assertEqual(compare(before,self.baseline(),expected_old=self.rec,
+                                 expected_new=self.rec)['status'],'BLOCKED')
+
+    def test_invalid_mounts_blocked(self):
+        for mounts in (None,{},['invalid']):
+            with self.subTest(mounts=mounts):
+                self.objects[self.other]['Mounts']=mounts
+                self.assertEqual(observe(self.rec,invoke=self.invoke)['status'],'BLOCKED')
