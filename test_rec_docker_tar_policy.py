@@ -15,14 +15,15 @@ class DockerTarPolicyTests(unittest.TestCase):
         self.extra=[]
         self.bad_diff=False
         self.compressed=False
+        self.invalid_gzip=False
 
     def archive(self):
         def blob(raw):
             return 'blobs/sha256/'+hashlib.sha256(raw).hexdigest(),raw
-        lp,layer=blob(self.layer)
+        lp,layer=blob(gzip.compress(self.layer) if self.compressed and not self.invalid_gzip else self.layer)
         cfg=dict(os='linux',architecture='amd64',config=dict(User='10001:10001',
             Labels={'org.opencontainers.image.revision':self.commit}),
-            rootfs=dict(type='layers',diff_ids=['sha256:'+('0'*64 if self.bad_diff else lp.split('/')[-1])]))
+            rootfs=dict(type='layers',diff_ids=['sha256:'+('0'*64 if self.bad_diff else hashlib.sha256(self.layer).hexdigest())]))
         cp,config=blob(json.dumps(cfg).encode())
         self.image='sha256:'+cp.split('/')[-1]
         def desc(p,raw,kind):
@@ -63,9 +64,24 @@ class DockerTarPolicyTests(unittest.TestCase):
         self.bad_diff=True
         self.assertEqual(self.check()['status'],'BLOCKED')
 
-    def test_compressed_layers_refused(self):
+    def test_compressed_layers_verified(self):
         self.compressed=True
+        self.assertEqual(self.check()['status'],'PASS')
+
+    def test_false_gzip_descriptor(self):
+        self.compressed=True
+        self.invalid_gzip=True
         self.assertEqual(self.check()['status'],'BLOCKED')
+
+    def test_compressed_wrong_diff_id(self):
+        self.compressed=True
+        self.bad_diff=True
+        self.assertEqual(self.check()['status'],'BLOCKED')
+
+    def test_outer_size_limit(self):
+        raw=self.archive()
+        self.assertEqual(inspect(io.BytesIO(gzip.compress(raw)),image_id=self.image,
+            commit=self.commit,uncompressed_size=len(raw)-1)['status'],'BLOCKED')
 
     def test_path_traversal(self):
         self.extra=[('../unexpected',b'x')]
