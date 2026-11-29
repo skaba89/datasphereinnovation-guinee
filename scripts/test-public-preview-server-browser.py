@@ -166,6 +166,28 @@ class PreviewServiceTests(unittest.TestCase):
                         self.assertEqual(sector_export["editorial"]["solutionEditorial"]["fr"][sector_expected["solutionEditorial"]]["benefit"],"Bénéfice test")
                         for engine,value in commercial_export["editorial"].items():
                             self.assertEqual(sector_export["editorial"][engine],value)
+                        expect(page.get_by_role("button",name="Charger article",exact=True)).to_be_enabled()
+                        article=page.locator("#blog-editorial-choice")
+                        selected=article.locator("option").first.get_attribute("value")
+                        article.select_option(selected)
+                        page.get_by_role("button",name="Charger article",exact=True).click()
+                        page.locator("#blog-editorial-title").fill("Article de qualification")
+                        page.locator("#blog-editorial-description").fill("Description de qualification")
+                        sections=page.locator("textarea[id^='blog-editorial-sections-']")
+                        self.assertGreater(sections.count(),0)
+                        for i in range(sections.count()):
+                            sections.nth(i).fill("Contenu section "+str(i))
+                        page.get_by_role("button",name="Transférer article",exact=True).click()
+                        page.get_by_role("button",name="Valider les modifications",exact=True).click()
+                        expect(page.get_by_text("Modifications validées — brouillon non publié.")).to_be_visible()
+                        with page.expect_download() as download:
+                            page.locator("#export").click()
+                        blog_export=json.loads(pathlib.Path(download.value.path()).read_text(encoding="utf-8"))
+                        lang,slug=selected.split(":",1)
+                        self.assertEqual(blog_export["editorial"]["blogEditorial"][lang][slug]["title"],"Article de qualification")
+                        self.assertEqual(len(blog_export["editorial"]["blogEditorial"][lang][slug]["sections"])*2,sections.count())
+                        for engine,value in sector_export["editorial"].items():
+                            self.assertEqual(blog_export["editorial"][engine],value)
                         page.locator("#type-heroDesktop").fill("40")
                         page.select_option("#spacing-preset","compact")
                         page.locator("#home-services-up").click()
