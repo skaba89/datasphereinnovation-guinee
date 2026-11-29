@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {posts} from './blog-content.mjs';
+import {requireBlogEditorial,resolveBlogEditorial} from './public-blog-editorial.mjs';
 import {defaultPalette,getPalette,applyPalette,requireCustomPalette} from './public-palettes.mjs';
 import {defaultTypography,requireTypography,typographyCss} from './public-typography.mjs';
 import {requireSpacing,spacingCss} from './public-spacing.mjs';
@@ -45,7 +46,7 @@ function metadata(html,title,description,fr,en,lang){
   ...Object.entries({'og:title':title,'og:description':description,'og:type':'website','og:url':origin+canonical,'og:image':origin+'/hero-image.webp','og:locale':lang==='fr'?'fr_FR':'en_US'}).map(([k,v])=>'<meta property="'+k+'" content="'+esc(v)+'">'),
   '<meta name="twitter:card" content="summary_large_image">'
  ].join('\n');
- return html.replace(/<title>[^<]*<\/title>/,'<title>'+esc(title)+'</title>')
+ return html.replace(/<title>[^<]*<\/title>/,()=>'<title>'+esc(title)+'</title>')
   .replace(/<meta name="(?:robots|description)"[^>]*>/g,'')
   .replace('</head>',()=>tags+'\n</head>');
 }
@@ -191,13 +192,13 @@ function buildSectors(out,contact,sectorEditorial){
   put(out,url.slice(1),structuredData(metadata(blogTemplate(lang,body,sectorPath(en?'fr':'en')),title,description,sectorPath('fr'),sectorPath('en'),lang),lang,url,title,description,contact));pages.push(url);
  }
 }
-function buildBlog(out,contact){
+function buildBlog(out,contact,blogEditorial){
  const slugs=new Set();
  for(const post of posts){
   if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.slug)||slugs.has(post.slug))throw Error('Invalid or duplicate post slug');
   slugs.add(post.slug);
   for(const lang of ['fr','en']){
-   const en=lang==='en',entry=post[lang],url=blogPath(lang,post.slug);
+   const en=lang==='en',entry=resolveBlogEditorial(post,lang,blogEditorial),url=blogPath(lang,post.slug);
    const expertise=publicPath(lang,post.expertise);
    if(!pages.includes(expertise))throw Error('Unknown related expertise: '+expertise);
    const body='<nav class="sector-breadcrumb" aria-label="'+(en?'Breadcrumb':'Fil d’Ariane')+'"><a href="'+home(lang)+'">'+(en?'Home':'Accueil')+'</a> / <a href="'+blogPath(lang)+'">Blog</a> / <span aria-current="page">'+esc(entry.title)+'</span></nav><article class="policy sector-detail public-blog-article"><div class="sector-intro"><span class="tag">DSIG INSIGHTS</span><h1>'+esc(entry.title)+'</h1><p>'+esc(entry.description)+'</p><p>DataSphere Innovation Guinée</p></div>'+
@@ -211,7 +212,7 @@ function buildBlog(out,contact){
  }
  for(const lang of ['fr','en']){
   const en=lang==='en',url=blogPath(lang),title=en?'DSIG Insights — Data, AI and digital transformation':'Blog DSIG — Data, IA et transformation digitale',description=en?'Practical guides for organisations in Guinea and Africa.':'Guides pratiques pour les organisations en Guinée et en Afrique.';
-  const body='<div class="sector-intro"><span class="tag">DSIG INSIGHTS</span><h1>'+esc(title)+'</h1><p>'+esc(description)+'</p></div><div class="expertise-grid sector-directory public-blog-directory">'+posts.map(post=>'<article><span class="tag">'+(en?'PRACTICAL GUIDE':'GUIDE PRATIQUE')+'</span><h2><a href="'+blogPath(lang,post.slug)+'">'+esc(post[lang].title)+'</a></h2><p>'+esc(post[lang].description)+'</p><a class="service-link" href="'+blogPath(lang,post.slug)+'">'+(en?'Read the guide':'Lire le guide')+'</a></article>').join('')+'</div>';
+  const body='<div class="sector-intro"><span class="tag">DSIG INSIGHTS</span><h1>'+esc(title)+'</h1><p>'+esc(description)+'</p></div><div class="expertise-grid sector-directory public-blog-directory">'+posts.map(post=>'<article><span class="tag">'+(en?'PRACTICAL GUIDE':'GUIDE PRATIQUE')+'</span><h2><a href="'+blogPath(lang,post.slug)+'">'+esc(resolveBlogEditorial(post,lang,blogEditorial).title)+'</a></h2><p>'+esc(resolveBlogEditorial(post,lang,blogEditorial).description)+'</p><a class="service-link" href="'+blogPath(lang,post.slug)+'">'+(en?'Read the guide':'Lire le guide')+'</a></article>').join('')+'</div>';
   let html=metadata(blogTemplate(lang,body,blogPath(en?'fr':'en')),title,description,blogPath('fr'),blogPath('en'),lang);
   html=structuredData(html,lang,url,title,description,contact);
   put(out,url.slice(1),html);pages.push(url);
@@ -273,6 +274,7 @@ export function build(out,contact,options={}){
  const offerEditorial=options.offerEditorial===undefined?null:requireOfferEditorial(options.offerEditorial);
  const sectorEditorial=options.sectorEditorial===undefined?null:requireSectorEditorial(options.sectorEditorial);
  const solutionEditorial=options.solutionEditorial===undefined?null:requireSolutionEditorial(options.solutionEditorial);
+ const blogEditorial=options.blogEditorial===undefined?null:requireBlogEditorial(options.blogEditorial);
  const expertiseEditorial=options.expertiseEditorial===undefined?null:requireExpertiseEditorial(options.expertiseEditorial,Array.from(data.expertiseGroups.flatMap(group=>group.items.map(item=>data.expertiseId(item[1])))));
  const homeEditorial=options.homeEditorial===undefined?null:requireHomeEditorial(options.homeEditorial);
  // The public form can only be published once every legal field is officially validated (V161).
@@ -448,7 +450,7 @@ export function build(out,contact,options={}){
    put(out,file,html.replace(/<main[\s\S]*?<\/main>/,()=>main));
   }
  }
- buildBlog(out,contact);
+ buildBlog(out,contact,blogEditorial);
  buildSectors(out,contact,sectorEditorial);
  buildOffers(out,contact,offerEditorial,solutionEditorial);
  optimizePublicPages(out,palette,typography,spacing);
