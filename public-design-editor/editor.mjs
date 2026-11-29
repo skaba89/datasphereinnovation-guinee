@@ -181,9 +181,9 @@ $('preview').addEventListener('click',async()=>{
  // Private editing of existing hero and SEO overrides; server validates before committing.
  const panel=document.createElement('section');
  const heading=document.createElement('h2');heading.textContent='Contenus et référencement V6';panel.append(heading);
- const description=document.createElement('p');description.textContent='Modifier les surcharges JSON de la bannière FR/EN et du SEO. Les autres moteurs restent inchangés.';panel.append(description);
+ const description=document.createElement('p');description.textContent='Modifier les surcharges de la bannière, du SEO, de la vision et de la direction. Les autres moteurs restent inchangés.';panel.append(description);
  const editors={};
- for(const [key,label] of [['heroContent','Bannière FR/EN'],['seoEditorial','SEO par route']]){
+ for(const [key,label] of [['heroContent','Bannière FR/EN'],['seoEditorial','SEO par route'],['institutionContent','Vision et institution FR/EN'],['leadershipContent','Direction FR/EN']]){
   const l=document.createElement('label'),t=document.createElement('textarea');t.id='v6-'+key;l.htmlFor=t.id;l.textContent=label;t.rows=8;t.spellcheck=false;panel.append(l,t);editors[key]=t;
  }
  const refreshButton=document.createElement('button');refreshButton.type='button';refreshButton.textContent='Charger les surcharges actuelles';
@@ -265,3 +265,29 @@ $('preview').addEventListener('click',async()=>{
   editors.seoEditorial.value=JSON.stringify(value,null,2);loadedSeo=editors.seoEditorial.value;seoMessage.textContent='JSON préparé. Valider les modifications pour appliquer.';
  }catch{seoMessage.textContent='Recharger la page avant de transférer les champs.';}});
  if(location.hostname==='127.0.0.1')fetch('/api/editorial-routes',{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error('Routes');const data=await r.json();if(data.publication_authorized!==false||!Array.isArray(data.routes)||data.routes.some(x=>typeof x!=='string'))throw Error('Routes');for(const route of data.routes)routeSelect.append(option(route,route));seoLoad.disabled=seoCopy.disabled=false;}).catch(()=>{seoMessage.textContent='Catalogue des pages indisponible.';});
+
+ // Form fields reuse the existing transactional JSON validation.
+ for(const [engine,label,fields] of [
+  ['institutionContent','Vision et engagements',[['tag','Surtitre',80],['title','Titre',120],['missionTitle','Titre mission',60],['mission','Mission',280],['ambitionTitle','Titre ambition',60],['ambition','Ambition',280],['commitmentsTitle','Titre engagements',60],['commitments','Engagements',280]]],
+  ['leadershipContent','Direction',[['tag','Surtitre',80],['title','Titre',120],['moussaBio','Biographie Moussa',400],['sekounaBio','Biographie Sekouna',400]]]
+ ]){
+  const fieldset=document.createElement('fieldset'),legend=document.createElement('legend');legend.textContent=label+' — FR/EN';fieldset.append(legend);
+  const inputs={fr:{},en:{}};
+  for(const lang of ['fr','en'])for(const [key,name,max] of fields){
+   const input=document.createElement(max>120?'textarea':'input'),l=document.createElement('label');input.id=engine+'-'+lang+'-'+key;l.htmlFor=input.id;l.textContent=name+' ('+lang.toUpperCase()+')';input.maxLength=max;fieldset.append(l,input);inputs[lang][key]=input;
+  }
+  const load=document.createElement('button'),copy=document.createElement('button'),status=document.createElement('p');load.type=copy.type='button';load.textContent='Charger '+label;copy.textContent='Transférer '+label;status.setAttribute('role','status');fieldset.append(load,copy,status);
+  panel.insertBefore(fieldset,editors[engine].previousElementSibling);
+  let baseline=null;
+  load.addEventListener('click',()=>{try{
+   const raw=editors[engine].value,value=raw.trim()?JSON.parse(raw):null;
+   for(const lang of ['fr','en'])for(const [key,input] of Object.entries(inputs[lang]))input.value=value?.[lang]?.[key]??'';
+   baseline=raw;status.textContent='Champs chargés. Les biographies sont facultatives dans les deux langues.';
+  }catch{baseline=null;status.textContent='JSON invalide.';}});
+  copy.addEventListener('click',()=>{
+   if(baseline===null||baseline!==editors[engine].value){status.textContent='Recharger les champs avant transfert.';return;}
+   const value=Object.fromEntries(['fr','en'].map(lang=>[lang,Object.fromEntries(Object.entries(inputs[lang]).map(([k,input])=>[k,input.value.trim()]))]));
+   if(Object.values(value).some(v=>Object.entries(v).some(([k,s])=>!k.endsWith('Bio')&&!s))){status.textContent='Compléter les champs obligatoires.';return;}
+   editors[engine].value=JSON.stringify(value,null,2);baseline=editors[engine].value;status.textContent='JSON préparé. Valider les modifications pour appliquer.';
+  });
+ }
