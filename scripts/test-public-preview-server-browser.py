@@ -86,6 +86,26 @@ class PreviewServiceTests(unittest.TestCase):
                         self.assertEqual(seo_export["editorial"]["seoEditorial"]["/en.html"]["title"],"English qualification")
                         self.assertEqual(seo_export["editorial"]["seoEditorial"]["/"],before["editorial"]["seoEditorial"]["/"])
                         self.assertEqual(seo_export["editorial"]["heroContent"],hero)
+                        institution_code="import {defaultInstitutionContent} from './scripts/public-institution-content.mjs';import {defaultLeadershipContent} from './scripts/public-leadership-content.mjs';console.log(JSON.stringify([defaultInstitutionContent,defaultLeadershipContent]));"
+                        institution,leadership=json.loads(subprocess.check_output(["node","--input-type=module","-e",institution_code],cwd=ROOT,text=True))
+                        institution["fr"]["title"]="Vision de qualification"
+                        leadership["fr"]["moussaBio"]="Biographie de test"
+                        leadership["en"]["moussaBio"]="Test biography"
+                        for engine,label,data in (("institutionContent","Vision et engagements",institution),("leadershipContent","Direction",leadership)):
+                            page.get_by_role("button",name="Charger "+label,exact=True).click()
+                            for lang,fields in data.items():
+                                for key,value in fields.items():
+                                    page.locator("#"+engine+"-"+lang+"-"+key).fill(value)
+                            page.get_by_role("button",name="Transférer "+label,exact=True).click()
+                        page.get_by_role("button",name="Valider les modifications",exact=True).click()
+                        expect(page.get_by_text("Modifications validées — brouillon non publié.")).to_be_visible()
+                        with page.expect_download() as download:
+                            page.locator("#export").click()
+                        institutional_export=json.loads(pathlib.Path(download.value.path()).read_text(encoding="utf-8"))
+                        self.assertEqual(institutional_export["editorial"]["institutionContent"],institution)
+                        self.assertEqual(institutional_export["editorial"]["leadershipContent"],leadership)
+                        self.assertEqual(institutional_export["editorial"]["seoEditorial"],seo_export["editorial"]["seoEditorial"])
+                        self.assertEqual(institutional_export["editorial"]["heroContent"],hero)
                         page.locator("#type-heroDesktop").fill("40")
                         page.select_option("#spacing-preset","compact")
                         page.locator("#home-services-up").click()
