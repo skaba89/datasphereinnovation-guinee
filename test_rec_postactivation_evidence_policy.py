@@ -38,3 +38,29 @@ class PostactivationPolicyTests(unittest.TestCase):
     def test_missing_protected_resources(self):
         del self.report['checks']['protected_resources']
         self.assertEqual(self.check()['status'],'BLOCKED')
+
+    def test_all_required_checks_fail_closed(self):
+        for key in self.report['checks']:
+            with self.subTest(check=key):
+                self.report['checks'][key]=False
+                self.assertEqual(self.check()['status'],'BLOCKED')
+                self.report['checks'][key]=True
+
+    def test_authorization_flags_never_accepted(self):
+        for key in ('production_authorized','activation_executed','operational_permit'):
+            with self.subTest(flag=key):
+                self.report[key]=True
+                self.assertEqual(self.check()['status'],'BLOCKED')
+                self.report[key]=False
+
+    def test_transaction_binding(self):
+        for key in ('transaction_id','journal_head','release_id','image_id'):
+            with self.subTest(field=key):
+                old=self.report[key]
+                self.report[key]='incorrect'
+                self.assertEqual(self.check()['status'],'BLOCKED')
+                self.report[key]=old
+
+    def test_live_scope_rejected(self):
+        self.report['scope']='live'
+        self.assertEqual(self.check()['status'],'BLOCKED')
