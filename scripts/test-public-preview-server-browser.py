@@ -44,6 +44,18 @@ class PreviewServiceTests(unittest.TestCase):
                         page.locator("#slots").set_input_files(str(registry))
                         page.locator("#catalog").set_input_files({"name":"catalog.json","mimeType":"application/json","buffer":json.dumps({"schema_version":1,"publication_authorized":False,"items":[]}).encode()})
                         expect(page.locator("#preview")).to_be_enabled(timeout=15000)
+                        page.locator("#config-import").set_input_files({"name":"v6.json","mimeType":"application/json","buffer":json.dumps(before,ensure_ascii=False).encode()})
+                        expect(page.locator("#config-status")).to_contain_text("Configuration rouverte")
+                        with page.expect_download() as download:
+                            page.locator("#export").click()
+                        exported=json.loads(pathlib.Path(download.value.path()).read_text(encoding="utf-8"))
+                        self.assertEqual(exported["editorial"],before["editorial"])
+                        invalid=dict(before,id="0"*64)
+                        page.locator("#config-import").set_input_files({"name":"invalid.json","mimeType":"application/json","buffer":json.dumps(invalid).encode()})
+                        expect(page.locator("#config-status")).to_contain_text("Import refusé")
+                        with page.expect_download() as download:
+                            page.locator("#export").click()
+                        self.assertEqual(json.loads(pathlib.Path(download.value.path()).read_text(encoding="utf-8"))["editorial"],before["editorial"])
                         page.locator("#type-heroDesktop").fill("40")
                         page.select_option("#spacing-preset","compact")
                         page.locator("#home-services-up").click()
