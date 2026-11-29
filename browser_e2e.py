@@ -199,8 +199,17 @@ class BrowserTests(unittest.TestCase):
     def login(self, username, otp=''):
         for name, value in {'username': username, 'password': self.password, 'otp': otp}.items():
             self.page.locator(f'#signin [name={name}]').fill(value)
-        self.page.locator('#signin button').click()
-        expect(self.page.locator('#workspace')).to_be_visible()
+        # Wait for the single login request, including slow SQLite/auth work on CI.
+        # Never retry a recovery code: a successful server-side login consumes it.
+        with self.page.expect_response(
+            lambda response: response.request.method == 'POST'
+            and response.url == self.url + '/api/auth/login',
+            timeout=20000
+        ) as pending:
+            self.page.locator('#signin button').click()
+        response = pending.value
+        self.assertEqual(response.status, 200, 'Login HTTP status')
+        expect(self.page.locator('#workspace')).to_be_visible(timeout=10000)
 
     def assert_responsive(self, page_name):
         for width in (360, 768, 1280):
