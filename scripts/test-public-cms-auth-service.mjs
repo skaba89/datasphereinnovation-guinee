@@ -20,3 +20,11 @@ assert.equal(csrf.verify(token,result.csrf),true);assert.equal(sessions.require(
 assert.throws(()=>sessions.require(token,'users:manage'));
 assert.equal(await service.login({id:'alice',password,source:'local'}),null);
 assert.equal(sessions.count(),1);
+
+const mfaSessions=createCmsSessionStore();
+const protectedService=await createCmsAuthService({accounts,throttle:createCmsLoginThrottle({perIdentity:5}),sessions:mfaSessions,csrf,mfa:{verify:(id,otp)=>id==='alice'&&otp==='123456'}});
+assert.equal(await protectedService.login({id:'alice',password,source:'local'}),null);
+assert.equal(await protectedService.login({id:'alice',password,source:'local',otp:'000000'}),null);
+assert.equal(mfaSessions.count(),0);
+assert.equal((await protectedService.login({id:'alice',password,source:'local',otp:'123456'})).actor.id,'alice');
+assert.equal(mfaSessions.count(),1);

@@ -21,9 +21,9 @@ export function createCmsAuthHttpHandler({service,sessions,accounts,csrf,origin}
    if(Object.keys(input).length||!token||!csrf.verify(token,headers['x-dsig-csrf']))return reply(403,{error:'Access denied'});
    sessions.revoke(token);return reply(200,{publication_authorized:false},clearSessionCookie());
   }
-  if(Object.keys(input).length!==2||!Object.hasOwn(input,'id')||!Object.hasOwn(input,'password')||typeof input.id!=='string'||typeof input.password!=='string')return reply(400,{error:'Invalid body'});
+  if(![2,3].includes(Object.keys(input).length)||Object.keys(input).some(k=>!['id','password','otp'].includes(k))||(Object.hasOwn(input,'otp')&&(typeof input.otp!=='string'||!/^\d{6}$/.test(input.otp)))||!Object.hasOwn(input,'id')||!Object.hasOwn(input,'password')||typeof input.id!=='string'||typeof input.password!=='string')return reply(400,{error:'Invalid body'});
   try{
-   const result=await service.login({id:input.id,password:input.password,source});
+   const result=await service.login({id:input.id,password:input.password,otp:input.otp,source});
    if(!result)return reply(401,{error:'Access denied'});
    const previous=readSessionCookie(headers.cookie);if(previous)sessions.revoke(previous);
    return reply(200,{actor:result.actor,csrf:result.csrf,publication_authorized:false},result.cookie);
