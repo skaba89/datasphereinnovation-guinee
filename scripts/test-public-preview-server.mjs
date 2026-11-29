@@ -26,6 +26,16 @@ try{
  const diff=await compare({before,after});assert.equal(diff.status,200);
  assert.deepEqual((await diff.json()).counts,{added:0,modified:1,removed:0});
  assert.equal((await fetch(base+'/public-design-editor/comparison.mjs')).status,200);
+ const validate=(body,h=headers)=>fetch(base+'/api/design-validate',{method:'POST',headers:h,body:JSON.stringify(body)});
+ const v6={...config,editorial:{seoEditorial:{'/':{title:'Titre V6'},'/en.html':{title:'English V6'}}}};
+ const accepted=await validate(v6);assert.equal(accepted.status,200);
+ const manifest=await accepted.json();assert.equal(manifest.schema_version,6);assert.equal(manifest.publication_authorized,false);
+ assert.deepEqual(manifest.editorial,v6.editorial);
+ const reopened=await validate(manifest);assert.equal(reopened.status,200);assert.deepEqual(await reopened.json(),manifest);
+ assert.equal((await validate({...manifest,id:'0'.repeat(64)})).status,400);
+ assert.equal((await validate({...v6,editorial:{seoEditorial:{'/private.html':{title:'Rejected'}}}})).status,400);
+ assert.equal((await validate(v6,{...headers,Origin:'https://example.invalid'})).status,403);
+ assert.equal((await validate(v6,{...headers,'X-DSIG-Preview-Token':'wrong'})).status,403);
  const post=(body,h=headers)=>fetch(base+'/api/preview',{method:'POST',headers:h,body:JSON.stringify(body)});
  assert.equal((await fetch(base+'/')).status,404);
  assert.equal((await post(config,{...headers,Origin:'https://example.invalid'})).status,403);
