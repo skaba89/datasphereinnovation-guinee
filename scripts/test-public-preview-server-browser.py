@@ -56,6 +56,23 @@ class PreviewServiceTests(unittest.TestCase):
                         with page.expect_download() as download:
                             page.locator("#export").click()
                         self.assertEqual(json.loads(pathlib.Path(download.value.path()).read_text(encoding="utf-8"))["editorial"],before["editorial"])
+                        page.get_by_role("button",name="Charger les surcharges actuelles").click()
+                        page.get_by_role("button",name="Transférer vers le brouillon JSON").click()
+                        expect(page.get_by_text("Tous les champs FR et EN sont obligatoires.")).to_be_visible()
+                        hero_code="import {defaultHeroContent} from './scripts/public-hero-content.mjs';console.log(JSON.stringify(defaultHeroContent));"
+                        hero=json.loads(subprocess.check_output(["node","--input-type=module","-e",hero_code],cwd=ROOT,text=True))
+                        hero["fr"]["heading"]="Titre de qualification"
+                        for lang,fields in hero.items():
+                            for key,value in fields.items():
+                                page.locator("#hero-field-"+lang+"-"+key).fill(value)
+                        page.get_by_role("button",name="Transférer vers le brouillon JSON").click()
+                        page.get_by_role("button",name="Valider les modifications",exact=True).click()
+                        expect(page.get_by_text("Modifications validées — brouillon non publié.")).to_be_visible()
+                        with page.expect_download() as download:
+                            page.locator("#export").click()
+                        changed=json.loads(pathlib.Path(download.value.path()).read_text(encoding="utf-8"))
+                        self.assertEqual(changed["editorial"]["heroContent"],hero)
+                        self.assertEqual(changed["editorial"]["seoEditorial"],before["editorial"]["seoEditorial"])
                         page.locator("#type-heroDesktop").fill("40")
                         page.select_option("#spacing-preset","compact")
                         page.locator("#home-services-up").click()
