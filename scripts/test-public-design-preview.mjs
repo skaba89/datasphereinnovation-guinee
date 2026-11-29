@@ -92,6 +92,32 @@ try{
  }
  assert.throws(()=>previewConfig(root,processed,{...config,spacing:{}},path.join(tmp,'invalid-spacing')));
  assert(!fs.existsSync(path.join(tmp,'invalid-spacing')));
+ const homeOrder=['secteurs','services','offres','technologies','references','approche','apropos','carriere'];
+ const layout=createDesignDraft(theme,assignments,listMedia(root),typography,spacing,homeOrder);
+ assert.equal(layout.schema_version,4);
+ assert.notEqual(layout.id,spaced.id);
+ for(const record of [draft,typed,spaced,layout])assert.deepEqual(verifyDesignDraft(record,listMedia(root)),record);
+ assert.throws(()=>verifyDesignDraft({...layout,homeOrder:[...homeOrder].reverse()},listMedia(root)));
+ saveDesign(storage,layout,listMedia(root));
+ assert.deepEqual(readDesign(storage,layout.id,listMedia(root)),layout);
+ assert(compareDesigns(spaced,layout,listMedia(root)).homeOrder.some(x=>x.changed));
+ assert(compareDesigns(layout,layout,listMedia(root)).homeOrder.every(x=>!x.changed));
+ const layoutOut=path.join(tmp,'layout');
+ const layoutReport=previewConfig(root,processed,{colors:theme.colors,assignments,typography,spacing,homeOrder},layoutOut);
+ assert.equal(layoutReport.design_id,layout.id);
+ assert.deepEqual(layoutReport.homeOrder,homeOrder);
+ for(const name of ['index.html','en.html']){
+  const html=fs.readFileSync(path.join(layoutOut,name),'utf8');
+  const ids=[...html.matchAll(/<section\b[^>]*\bid="([^"]+)"/g)].map(m=>m[1]);
+  assert.deepEqual(ids,['accueil',...homeOrder,'contact']);
+  assert(html.includes(layoutReport.assignments.find(a=>a.slot==='home-hero').asset));
+  assert(html.includes('content="noindex,nofollow"'));
+ }
+ const originalSpacing=createDesignDraft(theme,assignments,listMedia(root),undefined,undefined,homeOrder);
+ assert.equal(originalSpacing.spacing,null);
+ assert.deepEqual(verifyDesignDraft(originalSpacing,listMedia(root)),originalSpacing);
+ assert.throws(()=>previewConfig(root,processed,{...config,homeOrder:[]},path.join(tmp,'invalid-order')));
+ assert(!fs.existsSync(path.join(tmp,'invalid-order')));
  assert.throws(()=>previewDesign(root,processed,draft,out));
  assert.throws(()=>previewDesign(root,processed,{...draft,id:'invalid'},path.join(tmp,'invalid')));
  assert(!fs.existsSync(path.join(tmp,'invalid')));
