@@ -3,3 +3,19 @@
 #spacing-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px}#spacing-fields input{width:100%}#spacing-sample{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:var(--gap,16px);padding-block:clamp(var(--sectionMobile,24px),5vw,var(--sectionDesktop,48px));padding-inline:12px;background:#f3effb;border-radius:8px}#spacing-sample article{padding:var(--cardPadding,20px);background:#fff;border:1px solid #ded4eb;border-radius:8px;overflow-wrap:anywhere}
 #home-order{padding-left:24px}#home-order li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #ded4eb}#home-order span{overflow-wrap:anywhere}#home-order button{font-size:13px;padding:8px}#home-order button:focus-visible{outline:3px solid #622a96;outline-offset:2px}@media(max-width:480px){#home-order li{grid-template-columns:1fr 1fr}#home-order span{grid-column:1/-1}}
 .navigation-order{padding-left:24px}.navigation-order li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #ded4eb}.navigation-order span{overflow-wrap:anywhere}.navigation-order button{font-size:13px;padding:8px}.navigation-order button:focus-visible{outline:3px solid #622a96;outline-offset:2px}@media(max-width:480px){.navigation-order li{grid-template-columns:1fr 1fr}.navigation-order span{grid-column:1/-1}}
+
+/* Private studio only: preserve public theme and all editor controls. */
+.studio-shell{max-width:1440px;margin:auto;display:grid;grid-template-columns:224px minmax(0,1fr);gap:16px;padding:16px}
+.studio-shell main{width:100%;max-width:1080px;min-width:0;margin:0 auto;padding:4px 12px}
+.studio-nav{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;background:#350950;color:white;border-radius:12px;padding:16px;display:grid;gap:6px}
+.studio-nav strong{padding:8px 10px;border-bottom:1px solid #76509c;margin-bottom:6px}
+.studio-nav a{color:#fff;text-decoration:none;padding:9px 10px;border-radius:6px;overflow-wrap:anywhere}
+.studio-nav a:hover,.studio-nav a:focus-visible{background:#67418b;outline:2px solid #d9bff5;outline-offset:2px}
+#editor fieldset{min-width:0;border:1px solid #ded4eb;border-radius:10px;padding:16px;margin:16px 0}
+#editor legend{font-weight:700;max-width:100%;overflow-wrap:anywhere}
+#editor textarea,#editor fieldset input:not([type=file]){width:100%;min-width:0;max-width:100%;font:inherit;padding:9px;border:1px solid #ac9abc;border-radius:6px}
+#editor textarea{resize:vertical;display:block}
+#editor fieldset button{margin:8px 8px 0 0}
+#editor :is(button,input,select,textarea):focus-visible{outline:3px solid #622a96;outline-offset:2px}
+[id]{scroll-margin-top:16px}
+@media(max-width:760px){.studio-shell{display:block;padding:8px}.studio-nav{position:static;max-height:none;display:flex;flex-wrap:wrap;gap:4px;padding:10px}.studio-nav strong{width:100%}.studio-nav a{font-size:14px;padding:6px}.studio-shell main{padding:8px}.studio-shell section{padding:12px}.studio-shell fieldset{padding:10px}}
