@@ -10,6 +10,8 @@ import prod_b2_export as export
 
 
 def verify_remote(*, root, now, public, pin, key, run_id, bucket_id, remote, allow_create=True):
+    if type(allow_create) is not bool:
+        raise ValueError('invalid remote creation selector')
     if not isinstance(run_id,str) or not re.fullmatch(r'[0-9a-f]{32}',run_id):
         raise ValueError('invalid qualification id')
     if not isinstance(bucket_id,str) or not re.fullmatch(r'[A-Za-z0-9_-]{8,128}',bucket_id):
