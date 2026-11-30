@@ -37,7 +37,9 @@ from rec_registry_cli import exclusive_lock
 from rec_registry_reader import sha
 from rec_rollback_approval import PURPOSE as ROLLBACK
 from rec_signed_approval import PURPOSE as REHEARSAL
-from rec_transaction_journal import canonical
+from scripts.rec_b2 import ARCHIVE
+from rec_restore_qualification import CHECKS as RESTORE_CHECKS, SCOPE as RESTORE_SCOPE
+from rec_transaction_journal import canonical, digest
 
 SOURCE, TARGET = 'a' * 40, 'b' * 40
 BASE = 'dsig-lab:base'
@@ -235,9 +237,17 @@ class World:
         self.ok(self.o.prepare(TARGET))
         archive = self.ok(self.o.backup())['archive_sha256']
         private(P.qualification / TARGET)
-        write(P.qualification / TARGET / 'restore-evidence.json', raw(dict(
-            status=restore, scope='rec_independent_restore', archive_sha256=archive, remote_archive_sha256=archive,
-            production_authorized=False)))
+        exports = STATE / 'exports'
+        private(exports)
+        done = self.ok(self.o.export_backup(exports))
+        if not ARCHIVE.fullmatch(done['archive']) or sha((exports / done['archive']).read_bytes()) != archive:
+            raise AssertionError(done)
+        if self.o.export_backup(exports)['status'] != 'BLOCKED':
+            raise AssertionError('export overwritten')
+        proof = dict(schema_version=1, scope=RESTORE_SCOPE, status=restore, archive_sha256=archive,
+                     remote_archive_sha256=archive, checks=dict.fromkeys(RESTORE_CHECKS, True), differences=[],
+                     releases=[SOURCE, TARGET], production_authorized=False)
+        write(P.qualification / TARGET / 'restore-evidence.json', raw(dict(proof, evidence_sha256=digest(proof))))
         write(P.qualification / TARGET / 'release-gate.json', raw(dict(
             decision='GO', git_commit=TARGET, image_id=self.images[TARGET], production_authorized=False)))
         self.rehearsal = self.keys.bound('rehearsal', REHEARSAL, self.ok(self.o.rehearsal_bindings())['bindings'])

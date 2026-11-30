@@ -40,6 +40,7 @@ def parser():
     for name in ('status', 'backup', 'rehearsal-bindings', 'rollback-bindings', 'abort', 'manual', 'archive'):
         sub.add_parser(name)
     sub.add_parser('prepare').add_argument('target')
+    sub.add_parser('export-backup').add_argument('destination')
     sub.add_parser('approve').add_argument('rehearsal')
     sub.add_parser('operational-bindings').add_argument('rehearsal')
     for name in ('authorize', 'activate'):
@@ -62,8 +63,8 @@ def main(argv=None):
         check_layout()
         o = Orchestrator(authorities(args.authorities, {r: getattr(args, r + '_pin') for r in FILES}, args.revocation_head))
         method = getattr(o, args.phase.replace('-', '_'))
-        values = [getattr(args, k) if k in ('target', 'reason') else envelope(getattr(args, k))
-                  for k in ('target', 'reason', 'rehearsal', 'operational', 'business', 'approval') if hasattr(args, k)]
+        values = [getattr(args, k) if k in ('target', 'reason', 'destination') else envelope(getattr(args, k))
+                  for k in ('target', 'reason', 'destination', 'rehearsal', 'operational', 'business', 'approval') if hasattr(args, k)]
         result = method(*values)
     except ERRORS as error:
         result['reason'] = 'setup_' + type(error).__name__

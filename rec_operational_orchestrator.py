@@ -4,6 +4,7 @@ Every phase is a separate explicit call holding the global lock. Nothing is
 resumed, retried or rolled back automatically, and an attempt marker is durable
 before each container mutation so an interrupted phase can never be replayed.
 """
+import base64
 import hashlib
 import os
 import re
@@ -43,6 +44,7 @@ from rec_operational_review_locked import review_locked
 from rec_operational_source_measurement import collect
 from rec_operational_volume_probe import compare, compatibility, live, quiesced, users
 from rec_backup_journal_gate import generation
+from rec_backup_receipt_generation import read_archive
 from rec_persisted_backup_review import review as backup_review
 from rec_pointer_cas_integration import install as install_pointer
 from rec_postcheck_readiness_integration import review as readiness
@@ -54,6 +56,7 @@ from rec_registry_cli import evidence, exclusive_lock
 from rec_registry_reader import Registry, checked_dir, decode, read_private, sha
 from rec_rehearsal_orchestrator import Rehearsal
 from rec_replacement_runner_fixture import COMMAND
+from rec_restore_qualification import verify_evidence
 from rec_rollback_approval import PATTERNS as ROLLBACK_PATTERNS, verify as verify_rollback
 from rec_rollback_config_cas import install as restore_config
 from rec_rollback_pointer_cas import install as restore_pointer
@@ -195,10 +198,7 @@ class Orchestrator:
             restore, gate = self.read(fd, 'restore-evidence.json'), self.read(fd, 'release-gate.json')
         finally:
             os.close(fd)
-        need(restore['status'] == 'PASS' and restore['scope'] == 'rec_independent_restore'
-             and restore['production_authorized'] is False
-             and restore['archive_sha256'] == restore['remote_archive_sha256'] == receipt['archive_sha256'],
-             'independent_restore_not_proven')
+        need(verify_evidence(restore, archive_sha256=receipt['archive_sha256']), 'independent_restore_not_proven')
         need(gate['decision'] == 'GO' and gate['git_commit'] == record['target']
              and gate['image_id'] == target['image_id'] and gate['production_authorized'] is False,
              'release_gate_not_go')
@@ -312,6 +312,30 @@ class Orchestrator:
             passed(done, 'backup_failed')
             result.update(journal_head=done['journal_head'], archive_sha256=done['receipt']['archive_sha256'])
         return self.phase('backup', body)
+
+    def export_backup(self, destination):
+        """Copy the transaction archive under the name expected by the B2 export and restore tools."""
+        def body(result):
+            with self.session() as s:
+                record = s.log.read()
+                need(rehearsal_state(record) in ('BACKUP_VERIFIED', 'AUTHORIZED'), 'unexpected_state')
+                source = s.store.release(record['source'])[0]
+                passed(backup_review(record, self.p.backups, source, expected_head=record['head'],
+                                     owner=self.owner), 'backup_rejected')
+                data, _ = read_archive(self.p.backups / record['transaction_id'] / 'archive.dsigbak', self.owner)
+                need(hashlib.sha256(data).hexdigest() == self.receipt(record['transaction_id'])['archive_sha256'],
+                     'backup_rejected')
+                # Fernet carries its creation time in clear, authenticated by the key holder later.
+                created = int.from_bytes(base64.urlsafe_b64decode(data[:16])[1:9], 'big')
+                name = time.strftime('dsig-rec-%Y%m%dT%H%M%SZ.dsigbak', time.gmtime(created))
+                fd = os.open(destination, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+                try:
+                    checked_dir(fd, self.owner)
+                    persist(fd, name, data)
+                finally:
+                    os.close(fd)
+                result.update(archive=name, archive_sha256=hashlib.sha256(data).hexdigest())
+        return self.phase('export-backup', body)
 
     def rehearsal_bindings(self):
         def body(result):
