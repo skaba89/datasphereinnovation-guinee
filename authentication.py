@@ -154,7 +154,9 @@ def handle(h,connect):
             except (ValueError,TypeError,InvalidToken):return h.json_response(503,{'error':'Configuration MFA indisponible.'})
             otp=v.get('otp','');step=verify_code(plain,otp,m['last_step'])
             if step is None:
-                if not re.fullmatch(r'[a-f0-9]{32}',otp) or not db.execute('DELETE FROM recovery_codes WHERE account_id=? AND code_hash=?',(row['id'],accounts.digest(otp))).rowcount:return h.json_response(401,{'error':'Code MFA manquant, invalide ou déjà utilisé.'})
+                if not re.fullmatch(r'[a-f0-9]{32}',otp) or not db.execute('DELETE FROM recovery_codes WHERE account_id=? AND code_hash=?',(row['id'],accounts.digest(otp))).rowcount:
+                    accounts.event(db,row['username'],'MFA_REFUSEE','auth')
+                    return h.json_response(401,{'error':'Code MFA manquant, invalide ou déjà utilisé.'})
                 db.execute('DELETE FROM sessions WHERE account_id=?',(row['id'],));accounts.event(db,row['username'],'CODE_SECOURS_UTILISE','auth')
             else:db.execute('UPDATE mfa SET last_step=? WHERE account_id=?',(step,row['id']))
             if not m['secret'].startswith('fernet:'):db.execute('UPDATE mfa SET secret=? WHERE account_id=?',(encrypt_secret(plain),row['id']))

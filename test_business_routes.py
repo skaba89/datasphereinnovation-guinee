@@ -217,7 +217,7 @@ class BusinessServer:
     def fingerprint(self):
         with self.db() as db:
             tables = sorted(r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name<>'access_events'"))
-            return hashlib.sha256(repr([(t, db.execute(f'SELECT * FROM "{t}" ORDER BY 1').fetchall()) for t in tables]).encode()).hexdigest()
+            return {t: hashlib.sha256(repr(sorted(db.execute(f'SELECT * FROM "{t}"').fetchall())).encode()).hexdigest() for t in tables}
 
     def chain(self, tag):
         """Organisation, opportunity, accepted quote, contract, mission, invoice and document through the API."""
@@ -272,9 +272,10 @@ class RouteMatrixTests(unittest.TestCase):
 
     def test_rbac_matrix_over_http(self):
         s = BusinessServer(self)
-        s.chain('x')
+        o = s.chain('x')
         for role in LETTERS.values():
-            s.session(role)
+            s.session(role, consultant=o['consultant'] if role == 'CONSULTANT' else '',
+                      organization=o['organization'] if role == 'CLIENT' else '')
         for role in MFA:
             s.session(role, 'nomfa-' + role, mfa=False)
         before, accepted, denied = s.fingerprint(), 0, 0

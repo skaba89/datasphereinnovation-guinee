@@ -166,7 +166,7 @@ class AcceptanceTests(unittest.TestCase):
     def test_each_check_fails_on_a_broken_product(self):
         mutants = (
             ('authentication', 'wrong_password', ("authentication.py", "if not row or not row['verifier'] or not hmac.compare_digest(actual,row['verifier']):", "if not row:"), False),
-            ('authentication', 'missing_otp', ('authentication.py', 'if step is None:\n                if not', 'if step is None and otp:\n                if not'), True),
+            ('authentication', 'missing_otp', ('authentication.py', "otp=v.get('otp','');step=verify_code(plain,otp,m['last_step'])", "otp=v.get('otp','');step=verify_code(plain,otp,m['last_step']) if otp else m['last_step']"), True),
             ('authentication', 'replayed_otp', ('authentication.py', 'if step>last and', 'if'), True),
             ('authentication', 'logout_revokes', ('authentication.py', "db.execute('DELETE FROM sessions WHERE token_hash=?',(accounts.digest(token[7:]),))", 'pass'), True),
             ('authentication', 'cookie_attributes', ('authentication.py', 'HttpOnly; ', ''), True),
