@@ -5,6 +5,7 @@ from unittest.mock import Mock,patch
 from rec_operational_journal_storage import Storage
 from rec_operational_journal_contract import prepare,validate
 from rec_verifying_boundary import advance
+from rec_dynamic_alert_policy import RUNTIME
 
 class VerifyingRealStorageTests(unittest.TestCase):
     def test_transition_once(self):
@@ -17,7 +18,7 @@ class VerifyingRealStorageTests(unittest.TestCase):
                 reg.active.return_value=({'active_release':r['source']},b'pointer')
                 reg.release.return_value=({},b'config')
                 args=dict(expected_head=r['head'],source_container_id='1'*64)
-                with patch('rec_verifying_boundary.generation',return_value=('2'*64,'time')),patch('rec_verifying_boundary.preflight',return_value={'status':'PASS'}),patch('rec_verifying_boundary.readiness',return_value={'status':'PASS'}):
+                with patch('rec_verifying_boundary.generation',return_value=('2'*64,'time')),patch('rec_verifying_boundary.preflight',return_value={'status':'PASS','checks':dict.fromkeys(RUNTIME,True)}),patch('rec_verifying_boundary.readiness',return_value={'status':'PASS'}):
                     out=advance(s,reg,b'config',**args)
                     self.assertEqual(out['status'],'PASS')
                     self.assertFalse(out['operational_permit'])

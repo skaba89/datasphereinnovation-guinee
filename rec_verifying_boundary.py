@@ -7,6 +7,7 @@ from rec_backup_journal_gate import generation
 from rec_live_preflight import command,preflight
 from rec_operational_http_readiness import review as readiness
 from rec_transaction_journal import digest
+from rec_dynamic_alert_policy import RUNTIME
 
 def advance(storage,registry,canonical_raw,*,expected_head,source_container_id,invoke=command):
     result=dict(status='BLOCKED',scope='verifying_boundary_only',operational_permit=False,
@@ -24,7 +25,8 @@ def advance(storage,registry,canonical_raw,*,expected_head,source_container_id,i
             return result
         runtime=preflight(target,raw,canonical_raw,invoke=invoke)
         http=readiness(target,expected_generation_sha256=digest(list(before)),invoke=invoke)
-        if runtime['status']!='PASS' or http['status']!='PASS':
+        if (runtime['status']!='PASS' or set(runtime.get('checks',{}))!=RUNTIME
+            or not all(v is True for v in runtime['checks'].values()) or http['status']!='PASS'):
             return result
         if generation(target,invoke)!=before or storage.read()!=r or registry.active()!=pointer or registry.release(r['target'])!=(target,raw):
             return result
