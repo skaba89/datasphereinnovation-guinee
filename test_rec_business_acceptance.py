@@ -89,7 +89,6 @@ class AcceptanceTests(unittest.TestCase):
         # Fixture only: allow the provisioning TOTP window to be used again at once.
         with closing(sqlite3.connect(cls.seed)) as db, db:
             db.execute('UPDATE mfa SET last_step=-1')
-            db.execute('PRAGMA wal_checkpoint')
 
     @classmethod
     def provision(cls, client):
