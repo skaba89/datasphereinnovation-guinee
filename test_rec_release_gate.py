@@ -45,7 +45,7 @@ def pack(**members):
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, 'w') as archive:
         for name, raw in members.items():
-            archive.writestr(name + '.json', raw)
+            archive.writestr(zipfile.ZipInfo(name + '.json'), raw)
     return buffer.getvalue()
 
 
