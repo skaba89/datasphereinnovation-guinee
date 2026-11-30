@@ -490,6 +490,7 @@ class ReleaseGateTests(GateCase):
         self.check('dependency_audit', 'MISSING')
         self.audits = {'3.10': dict(git_commit='c' * 40)}
         self.check('dependency_audit', 'FAIL')
+        self.build()
         with patch.object(g, 'PYTHONS', ('3.10', '3.12', '3.13')):
             with patch.object(self, 'artifacts', lambda run, real=self.artifacts: [
                     dict(a, name=a['name'].replace('py3.12', 'py3.13')) for a in real(run)]):
