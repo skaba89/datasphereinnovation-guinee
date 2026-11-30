@@ -217,7 +217,9 @@ class BusinessServer:
     def fingerprint(self):
         with self.db() as db:
             tables = sorted(r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name<>'access_events'"))
-            return {t: hashlib.sha256(repr(sorted(db.execute(f'SELECT * FROM "{t}"').fetchall())).encode()).hexdigest() for t in tables}
+            # Empty tables are omitted: some modules create theirs on first use.
+            content = {t: sorted(db.execute(f'SELECT * FROM "{t}"').fetchall()) for t in tables}
+            return {t: hashlib.sha256(repr(rows).encode()).hexdigest() for t, rows in content.items() if rows}
 
     def chain(self, tag):
         """Organisation, opportunity, accepted quote, contract, mission, invoice and document through the API."""
