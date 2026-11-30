@@ -76,6 +76,8 @@ COMPATIBILITY = ('sqlite_integrity', 'foreign_keys', 'schema_equal', 'row_conten
 HEALTH = {'sqlite_quick_check', 'monitor_freshness', 'monitor_checks', 'pending_age', 'queue_capacity',
           'b2_local_scheduled_proof'}
 LIMIT = 4 * 1024 * 1024
+# Every interpreter of the regression matrix must be audited, not just one.
+PYTHONS = tuple(sorted(re.findall(r'regression \((\d+\.\d+)\)', ' '.join(JOBS))))
 SHA = r'[0-9a-f]{40}'
 HASH = r'[0-9a-f]{64}'
 IMAGE = r'sha256:[0-9a-f]{64}'
@@ -451,16 +453,20 @@ class Gate:
     def dependency_audit(self):
         run = self.run_of(AUDIT, ('push', 'schedule'), AUDIT_AGE)
         self.jobs(run)
-        item = self.artifact(run, 'dependency-audit-%d-%d' % (run['id'], run['run_attempt']))
+        return {version: self.audited(run, version) for version in PYTHONS}
+
+    def audited(self, run, version):
+        item = self.artifact(run, 'dependency-audit-%d-%d-py%s' % (run['id'], run['run_attempt'], version))
         raw = zip_member(self.download(item), 'dependency-audit.json')
         report = decode(raw)
         have(type(report) is dict and set(report) == {
-            'schema_version', 'scope', 'git_commit', 'tool', 'tool_version', 'requirements', 'dependencies',
+            'schema_version', 'scope', 'git_commit', 'tool', 'tool_version', 'python', 'platform', 'requirements', 'dependencies',
             'vulnerabilities', 'status', 'created_at', 'production_authorized'}
              and type(report['schema_version']) is int and report['schema_version'] == 1
              and report['scope'] == 'rec_dependency_audit' and report['tool'] == 'pip-audit'
              and type(report['vulnerabilities']) is int and report['production_authorized'] is False, 'audit_schema')
         hold(report['git_commit'] == self.commit, 'audit_other_commit')
+        have(match(re.escape(version) + r'\.\d+', report['python']), 'audit_interpreter:' + version)
         fresh(report['created_at'], AUDIT_AGE, self.now)
         files = {p: blob(self.repo, self.commit, p) for p in REQUIREMENTS}
         have(report['requirements'] == {p: sha(b) for p, b in files.items()}, 'audit_requirements')
@@ -473,7 +479,7 @@ class Gate:
         have(pinned and pinned <= audited, 'audit_incomplete')
         hold(sum(len(r['vulns']) for r in rows) == report['vulnerabilities'] == 0 and report['status'] == 'PASS',
              'vulnerable_dependency')
-        return dict(sha256=sha(raw), dependencies=len(rows))
+        return dict(sha256=sha(raw), python=report['python'], dependencies=len(rows))
 
     def transaction(self):
         def call():

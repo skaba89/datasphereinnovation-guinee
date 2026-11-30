@@ -1,6 +1,7 @@
 """Audit the requirement files with pip-audit and write the evidence that ran."""
 import hashlib
 import json
+import platform
 import re
 import subprocess
 import sys
@@ -29,7 +30,8 @@ def audit(commit, invoke=run):
     dependencies = [dict(name=n, version=v, vulns=sorted(ids)) for (n, v), ids in sorted(found.items())]
     count = sum(len(d['vulns']) for d in dependencies)
     return dict(schema_version=1, scope='rec_dependency_audit', git_commit=commit, tool='pip-audit',
-                tool_version=version, created_at=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                tool_version=version, python=platform.python_version(), platform=platform.platform(),
+                created_at=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
                 requirements={p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in REQUIREMENTS},
                 dependencies=dependencies, vulnerabilities=count,
                 status='PASS' if dependencies and clean and not count else 'FAIL', production_authorized=False)

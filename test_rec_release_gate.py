@@ -128,11 +128,12 @@ class GateCase(unittest.TestCase):
                                 scenarios={n: dict(status='PASS', expected=same, observed=same, seconds=1)
                                            for n in g.SCENARIOS + ('revoked_authority',)})
         self.audit = dict(schema_version=1, scope='rec_dependency_audit', git_commit=commit, tool='pip-audit',
-                          tool_version='2.9.0', created_at=at(hours=1), vulnerabilities=0, status='PASS',
+                          tool_version='2.9.0', platform='Linux', created_at=at(hours=1), vulnerabilities=0, status='PASS',
                           requirements={p: g.sha((self.repo / p).read_bytes()) for p in g.REQUIREMENTS},
                           dependencies=[dict(name='cryptography', version='50.0.0', vulns=[])],
                           production_authorized=False)
         self.qualification = pack(report=raw, evidence=json.dumps(bound).encode())
+        self.audits = {}
         self.compare = dict(status='ahead', base_commit=dict(sha=commit))
         self.inspect = dict(Id=IMAGE, Config=dict(User='10001:10001', Labels={
             'org.opencontainers.image.revision': commit}))
@@ -177,7 +178,9 @@ class GateCase(unittest.TestCase):
         zips = {1: {'dsig-rec-qualification-1-1': (101, self.qualification), 'dsig-rec-image-1-1': (102, b'x')},
                 2: {'rec-transaction-qualification-2-1':
                     (201, pack(**{'rec-transaction-qualification': json.dumps(self.transaction)}))},
-                3: {'dependency-audit-3-1': (301, pack(**{'dependency-audit': json.dumps(self.audit)}))}}
+                3: {'dependency-audit-3-1-py' + v: (301 + n, pack(**{'dependency-audit': json.dumps(
+                    dict(dict(self.audit, python=v + '.7'), **self.audits.get(v, {})))}))
+                    for n, v in enumerate(g.PYTHONS) if self.audits.get(v, {}) is not None}}
         self.zips = {i: raw for i, raw in zips.get(run, {}).values()}
         return [dict(id=i, name=n, expired=False, digest='sha256:' + g.sha(raw), size_in_bytes=len(raw),
                      workflow_run=dict(id=run, head_sha=self.commit, head_branch='main'))
@@ -475,6 +478,23 @@ class ReleaseGateTests(GateCase):
             self.audit[field] = value
             self.check('dependency_audit', status)
 
+    def test_every_interpreter_is_audited(self):
+        self.assertEqual(g.PYTHONS, ('3.10', '3.12'))
+        for version in g.PYTHONS:
+            for change, status in ((None, 'MISSING'), (dict(status='FAIL'), 'FAIL'),
+                                   (dict(dependencies=[dict(name='cryptography', version='50.0.0', vulns=['CVE'])]),
+                                    'FAIL')):
+                self.audits = {version: change}
+                self.check('dependency_audit', status)
+        self.audits = {'3.10': dict(python='3.12.7')}
+        self.check('dependency_audit', 'MISSING')
+        self.audits = {'3.10': dict(git_commit='c' * 40)}
+        self.check('dependency_audit', 'FAIL')
+        with patch.object(g, 'PYTHONS', ('3.10', '3.12', '3.13')):
+            with patch.object(self, 'artifacts', lambda run, real=self.artifacts: [
+                    dict(a, name=a['name'].replace('py3.12', 'py3.13')) for a in real(run)]):
+                self.check('dependency_audit', 'MISSING')
+
     def test_artifact_digest(self):
         rows = self.artifacts
 
@@ -570,6 +590,7 @@ class SmallTests(unittest.TestCase):
         self.assertEqual((report['status'], report['vulnerabilities']), ('FAIL', 1))
         self.assertEqual(audit.audit('c' * 40, lambda *a: run(*a, code=1))['status'], 'FAIL')
         self.assertEqual(audit.REQUIREMENTS, g.REQUIREMENTS)
+        self.assertEqual(report['python'], audit.platform.python_version())
         with self.assertRaises(ValueError):
             audit.audit('c' * 40, lambda *a: SimpleNamespace(stdout='2.9.0', returncode=1) if a[0] == '--version'
                         else SimpleNamespace(stdout='', returncode=1))
