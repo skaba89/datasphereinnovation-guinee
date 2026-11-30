@@ -137,7 +137,8 @@ class Case(unittest.TestCase):
                 db.execute(sql, args)
                 db.commit()
             data = plain.read_bytes()
-        path.write_bytes(key.encrypt(data))
+        # Keep the authenticated timestamp: the defect under test is the content only.
+        path.write_bytes(key.encrypt_at_time(data, key.extract_timestamp(path.read_bytes())))
 
 
 class ContentTests(Case):
