@@ -35,6 +35,8 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+# The lock is held: a partial file left by a killed run belongs to nobody.
+find "$directory" -maxdepth 1 -type f -name '.partial.????????' -delete
 [[ ! -e "$destination" && ! -L "$destination" ]]
 docker exec "$cid" python preflight.py
 remote=$(docker exec "$cid" mktemp -d /tmp/dsig-backup.XXXXXXXX)
@@ -64,6 +66,10 @@ docker exec "$cid" rm -f -- "$remote/archive.dsigbak" "$remote/restored.sqlite3"
 docker exec "$cid" rmdir -- "$remote"
 remote=''
 assert_source
+sync -- "$stage"
 ln -T -- "$stage" "$destination"
+rm -f -- "$stage"
+stage=''
+sync -- "$directory"
 echo "Verified backup: $destination"
 sha256sum "$destination"

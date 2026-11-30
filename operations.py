@@ -48,13 +48,29 @@ def safe_target(destination, active, served):
     return path
 
 
+def sync_directory(path):
+    if hasattr(os, 'O_DIRECTORY'):
+        fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+        try: os.fsync(fd)
+        finally: os.close(fd)
+
+
+def decrypt(encrypted, key):
+    if len(encrypted)>MAX_ENCRYPTED_BYTES: raise ValueError('Sauvegarde trop volumineuse.')
+    try: data = key.decrypt(encrypted)
+    except InvalidToken as exc: raise ValueError('Sauvegarde altérée ou clé incorrecte.') from exc
+    if len(data)>MAX_DB_BYTES: raise ValueError('Base trop volumineuse.')
+    return data
+
+
 def write_new(path, data):
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         with os.fdopen(fd, 'wb') as handle:
             handle.write(data); handle.flush(); os.fsync(handle.fileno())
-    except Exception:
-        path.unlink()
+        sync_directory(Path(path).parent)
+    except BaseException:
+        Path(path).unlink()
         raise
 
 
@@ -73,16 +89,13 @@ def encrypted_backup(active, destination, served):
         write_new(path, key.encrypt(snapshot.read_bytes()))
 
 
-def restore_isolated(source, destination, active, served):
+def restore_isolated(source, destination, active, served, key=None):
     path = safe_target(destination, active, served)
     if path.exists(): raise FileExistsError(path)
-    key = cipher()
+    key = key or cipher()
     with Path(source).open('rb') as handle:
         encrypted = handle.read(MAX_ENCRYPTED_BYTES+1)
-    if len(encrypted)>MAX_ENCRYPTED_BYTES: raise ValueError('Sauvegarde trop volumineuse.')
-    try: data = key.decrypt(encrypted)
-    except InvalidToken as exc: raise ValueError('Sauvegarde altérée ou clé incorrecte.') from exc
-    if len(data)>MAX_DB_BYTES: raise ValueError('Base trop volumineuse.')
+    data = decrypt(encrypted, key)
     with tempfile.TemporaryDirectory(prefix='dsig-restore-') as temp:
         candidate = Path(temp) / 'restore.sqlite3'
         write_new(candidate, data)
