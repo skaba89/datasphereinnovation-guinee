@@ -7,25 +7,16 @@ from pathlib import Path
 
 from rec_failure_boundary import REASONS
 from rec_operational_orchestrator import Authorities, ERRORS, Orchestrator, check_layout
+from rec_operational_authority_loader import FILES, load_all
 from rec_registry_reader import checked_dir, decode, read_private
 
-AUTHORITY = Path('/etc/dsig-rec/authority')
-PREFIXES = dict(rehearsal='rec-authority', operational='rec-operational', business='rec-business')
 
-
-def authorities(directory, pins, owner=0):
+def authorities(directory, pins, revocation_head, owner=0):
     """Pins come from the operator's independent record and must match the installed files."""
-    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
-        checked_dir(fd, owner)
-        values = {}
-        for role, prefix in PREFIXES.items():
-            values[role + '_public'] = read_private(fd, prefix + '-public.raw', owner)
-            values[role + '_pin'] = pins[role]
-            if read_private(fd, prefix + '-pin.sha256', owner) != pins[role].encode() + b'\n':
-                raise ValueError('authority pin')
-    finally:
-        os.close(fd)
+    keys = load_all(directory, trusted_rehearsal_pin=pins['rehearsal'], trusted_operational_pin=pins['operational'],
+                    trusted_business_pin=pins['business'], owner=owner)
+    values = {role + '_public': key for role, key in keys.items()}
+    values.update({role + '_pin': pin for role, pin in pins.items()}, revocation_head=revocation_head)
     return Authorities(**values)
 
 
@@ -41,8 +32,10 @@ def envelope(path, owner=0):
 
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
-    for role in PREFIXES:
+    for role in FILES:
         p.add_argument('--%s-pin' % role, required=True)
+    p.add_argument('--revocation-head', required=True)
+    p.add_argument('--authorities', required=True, type=Path)
     sub = p.add_subparsers(dest='phase', required=True)
     for name in ('status', 'backup', 'rehearsal-bindings', 'rollback-bindings', 'abort', 'manual', 'archive'):
         sub.add_parser(name)
@@ -67,7 +60,7 @@ def main(argv=None):
         if os.geteuid() != 0:
             raise ValueError('root required')
         check_layout()
-        o = Orchestrator(authorities(AUTHORITY, {r: getattr(args, r + '_pin') for r in PREFIXES}))
+        o = Orchestrator(authorities(args.authorities, {r: getattr(args, r + '_pin') for r in FILES}, args.revocation_head))
         method = getattr(o, args.phase.replace('-', '_'))
         values = [getattr(args, k) if k in ('target', 'reason') else envelope(getattr(args, k))
                   for k in ('target', 'reason', 'rehearsal', 'operational', 'business', 'approval') if hasattr(args, k)]

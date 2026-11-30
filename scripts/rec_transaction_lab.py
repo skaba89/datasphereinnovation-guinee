@@ -25,6 +25,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 import rec_approval_replay
+import rec_authority_provision as provision
 import rec_operational_executor as executor
 import rec_operational_ledger
 import rec_operational_orchestrator as orch
@@ -85,8 +86,8 @@ class Keys:
     def public(self, role):
         return self.k[role].public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
 
-    def authorities(self):
-        values = {}
+    def authorities(self, head):
+        values = dict(revocation_head=head)
         for role in self.k:
             values[role + '_public'] = self.public(role)
             values[role + '_pin'] = hashlib.sha256(self.public(role)).hexdigest()
@@ -157,14 +158,15 @@ class World:
         self.keys = Keys()
         for cid in rec_ids():
             docker('rm', '-f', cid)
-        for path in (P.registry, P.evidence, P.qualification, STATE):
+        for path in (P.registry, P.evidence, P.qualification, P.rehearsal_ledger.parent, P.revocations, STATE):
             shutil.rmtree(path, ignore_errors=True)
         for path in (P.compose, P.registry, P.evidence, P.qualification, STATE, P.journal, P.operational,
-                     P.archive, P.backups, P.rehearsal_ledger.parent, P.lock.parent):
+                     P.archive, P.backups, P.rehearsal_ledger.parent, P.revocations, P.lock.parent):
             private(path)
         write(P.lock, b'')
         rec_approval_replay.initialize(P.rehearsal_ledger)
         rec_operational_ledger.initialize(P.operational_ledger)
+        self.head = provision.init_revocations(P.revocations)['revocation_head']
         self.images = {SOURCE: image(SOURCE), TARGET: image(TARGET, *target)}
         self.config = {r: raw(config(r, key)) for r in self.images}
         self.release(SOURCE, {})
@@ -186,7 +188,8 @@ class World:
         self.cid, = rec_ids()
         docker('exec', self.cid, 'python', '-c', INSERT)
         self.protected = protected()
-        self.o = orch.Orchestrator(self.keys.authorities())
+        self.a = self.keys.authorities(self.head)
+        self.o = orch.Orchestrator(self.a)
 
     def release(self, revision, qualification):
         cfg = self.config[revision]
@@ -352,6 +355,19 @@ def expired_signature(w):
     w.ok(w.o.authorize(w.rehearsal, w.envelope))
     time.sleep(31)
     return dict(w.facts(), status=w.activate()['status'])
+
+
+@scenario(dict(NOTHING, status='BLOCKED', state='AUTHORIZED', reason='authority_revoked', truncated='authority_revoked'))
+def revoked_authority(w):
+    """Revoked after authorization; truncating the list must not revive the key."""
+    w.to_authorized()
+    path = P.revocations / 'rec-authority-revocations.jsonl'
+    original = path.read_bytes()
+    head = provision.revoke(P.revocations, 'operational', w.a.operational_pin, 'compromise')['revocation_head']
+    w.o = orch.Orchestrator(w.keys.authorities(head))
+    r = w.activate()
+    write(path, original)
+    return dict(w.facts(), status=r['status'], reason=r['reason'], truncated=w.activate()['reason'])
 
 
 @scenario(dict(DONE, status='BLOCKED'))
@@ -532,7 +548,7 @@ def restart_after_interrupt(w):
         os._exit(9)
     w.o.run = lose
     w.crash('HEALTH_TIMEOUT', 1, w.activate)
-    w.o = orch.Orchestrator(w.keys.authorities())
+    w.o = orch.Orchestrator(w.a)
     assert w.activate()['status'] == 'BLOCKED'
     r = w.o.request_rollback('runtime_failed')
     assert w.o.archive()['status'] == 'BLOCKED'

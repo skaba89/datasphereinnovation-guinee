@@ -118,9 +118,9 @@ class InterfaceTests(unittest.TestCase):
     def test_authorities_must_be_distinct(self):
         keys = [bytes([i]) * 32 for i in range(3)]
         pins = [hashlib.sha256(k).hexdigest() for k in keys]
-        Authorities(keys[0], pins[0], keys[1], pins[1], keys[2], pins[2])
-        for args in ((keys[0], pins[0], keys[0], pins[0], keys[2], pins[2]),
-                     (keys[0], pins[1], keys[1], pins[0], keys[2], pins[2])):
+        Authorities(keys[0], pins[0], keys[1], pins[1], keys[2], pins[2], '0' * 64)
+        for args in ((keys[0], pins[0], keys[0], pins[0], keys[2], pins[2], '0' * 64),
+                     (keys[0], pins[1], keys[1], pins[0], keys[2], pins[2], '0' * 64)):
             with self.assertRaises(ValueError):
                 Authorities(*args)
 

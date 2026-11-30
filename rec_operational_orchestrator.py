@@ -18,6 +18,7 @@ from prod_authorization import canonical as sign_bytes
 from rec_activation_boundary import advance as activation_boundary
 from rec_activation_consumption_binding import review as activation_authorization
 from rec_approval_revalidation import review_historical
+from rec_authority_revocation import review as revocation_review
 from rec_config_cas_integration import install as install_config
 from rec_failure_boundary import record_failure
 from rec_fresh_backup_journal import bind as fresh_backup
@@ -87,8 +88,9 @@ class Paths:
     operational: Path = Path('/var/lib/dsig-rec-transaction/operational')
     archive: Path = Path('/var/lib/dsig-rec-transaction/archive')
     backups: Path = Path('/var/lib/dsig-rec-transaction/backups')
-    rehearsal_ledger: Path = Path('/var/lib/dsig-rec-transaction/ledger/rec-rehearsal-ledger.sqlite3')
-    operational_ledger: Path = Path('/var/lib/dsig-rec-transaction/ledger/rec-operational-ledger.sqlite3')
+    rehearsal_ledger: Path = Path('/etc/dsig-rec/ledgers/rec-rehearsal-ledger.sqlite3')
+    operational_ledger: Path = Path('/etc/dsig-rec/ledgers/rec-operational-ledger.sqlite3')
+    revocations: Path = Path('/etc/dsig-rec/revocations')
 
 
 @dataclass(frozen=True)
@@ -99,6 +101,7 @@ class Authorities:
     operational_pin: str
     business_public: bytes
     business_pin: str
+    revocation_head: str
 
     def __post_init__(self):
         pins = (self.rehearsal_pin, self.operational_pin, self.business_pin)
@@ -156,6 +159,12 @@ class Orchestrator:
             # The class only: messages may carry host paths or inspected values.
             result['reason'] = 'unexpected_' + type(error).__name__
         return result
+
+    def unrevoked(self):
+        """The head is recorded off the host, so a truncated list cannot revive a revoked key."""
+        pins = dict(rehearsal=self.a.rehearsal_pin, operational=self.a.operational_pin, business=self.a.business_pin)
+        passed(revocation_review(self.p.revocations, pins, self.owner, expected_head=self.a.revocation_head),
+               'authority_revoked')
 
     def read(self, fd, name):
         return decode(read_private(fd, name, self.owner))
@@ -262,6 +271,7 @@ class Orchestrator:
                 self.sleep(2)
 
     def business(self, envelope, record, release, head, observed):
+        self.unrevoked()
         report = business_evidence(envelope, self.a.business_public, trusted_pin=self.a.business_pin,
                                    operational_pin=self.a.operational_pin, rehearsal_pin=self.a.rehearsal_pin,
                                    expected=dict(transaction_id=record['transaction_id'], release_id=release,
@@ -319,6 +329,7 @@ class Orchestrator:
 
     def approve(self, envelope):
         def body(result):
+            self.unrevoked()
             with Journal(self.p.journal, self.owner) as log:
                 transaction = log.read()['transaction_id']
             rehearsal = Rehearsal(registry=self.p.registry, lock=self.p.lock, journal=self.p.journal,
@@ -351,6 +362,7 @@ class Orchestrator:
     def authorize(self, rehearsal_envelope, envelope):
         def body(result):
             with self.session() as s:
+                self.unrevoked()
                 inputs = self.operational_inputs(s, rehearsal_envelope, envelope)
             done = authorize_contract(registry=self.p.registry, lock=self.p.lock, journal=self.p.journal,
                                       operational_directory=self.p.operational,
@@ -371,6 +383,7 @@ class Orchestrator:
         record = s.storage.read()
         need(operational_state(record) == 'AUTHORIZED', 'unexpected_state')
         need(ATTEMPT not in os.listdir(s.storage.fd), 'activation_already_attempted')
+        self.unrevoked()
         inputs = self.operational_inputs(s, rehearsal_envelope, envelope)
         self.backup_fresh(record['transaction_id'])
         checked = passed(review_locked(store=s.store, log=s.log, owner=self.owner, **inputs), 'authorization_rejected')
@@ -410,6 +423,7 @@ class Orchestrator:
             passed(activation_authorization(s.storage, self.p.operational_ledger, envelope,
                                             self.a.operational_public, expected_head=head, **signed),
                    'authorization_expired')
+            self.unrevoked()
             need(generation(source, self.invoke)[0] == bindings['source_container_id'], 'source_changed')
             passed(local_image(target, invoke=self.invoke), 'local_image_rejected')
             need(self.compose_bytes(s) == target_raw, 'configuration_rejected')
@@ -566,6 +580,7 @@ class Orchestrator:
         nonce = envelope['payload']['nonce']
 
         def authorized():
+            self.unrevoked()
             expected = dict(self._rollback_bindings(s, record, cid), nonce=nonce)
             return verify_rollback(envelope, self.a.operational_public, approved_pin=self.a.operational_pin,
                                    rehearsal_pin=self.a.rehearsal_pin, expected=expected)['status'] == 'PASS'
