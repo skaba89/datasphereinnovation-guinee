@@ -1756,7 +1756,21 @@ class IntakeTests(unittest.TestCase):
         day=current_date.today().isoformat()
         invoice=period|{'action':'invoice','reference':'FAC-TEST-134','issued_on':day,'due_on':day,'tax':'10.00'}
         self.assertEqual(self.request('POST',billing_path,invoice,commercial)[0],403)
-        self.assertEqual(self.request('POST',billing_path,invoice,auth)[0],201)
+        # Observe from a separate connection before the success response is sent.
+        # This deterministically detects a response emitted before commit.
+        import sqlite3
+        observed=[]
+        original_response=server.Handler.json_response
+        def observe_response(handler,status,body):
+            if status==201 and handler.path==billing_path:
+                with sqlite3.connect(server.DB,timeout=5) as observer:
+                    observed.append(observer.execute(
+                        "SELECT COUNT(*) FROM saas_invoice_register WHERE reference=?",
+                        (invoice['reference'],)).fetchone()[0])
+            return original_response(handler,status,body)
+        with patch.object(server.Handler,'json_response',observe_response):
+            self.assertEqual(self.request('POST',billing_path,invoice,auth)[0],201)
+        self.assertEqual(observed,[1])
         with server.connect() as db:
             self.assertEqual(Decimal(saas_commercial_report(db,'2098-12-15')['items'][0]['forecast_90']),Decimal(0))
         self.assertEqual(self.request('POST',billing_path,invoice,auth)[0],409)
