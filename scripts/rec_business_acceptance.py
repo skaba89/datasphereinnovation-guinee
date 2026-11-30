@@ -527,7 +527,8 @@ class Acceptance:
             return baseline >= 0 and any(e['id'] > baseline and e['actor'] == users[actor]['username']
                                          and e['action'] == action and e['resource'] == resource for e in data['items'])
         p('failed_login', lambda: recent('admin', 'CONNEXION_REFUSEE', 'auth'))
-        p('refusal', lambda: recent('commercial', 'REFUSE', 'GET accounts'))
+        p('refusal', lambda: self.c.status('GET', '/api/admin/accounts', session=self.sessions['commercial']) == 403
+            and recent('commercial', 'REFUSE', 'GET accounts'))
         p('document', lambda: recent('admin', 'DOCUMENT_TELECHARGE', self.s['document']['id']))
 
         def order():
