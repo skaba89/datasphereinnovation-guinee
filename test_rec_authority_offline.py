@@ -102,10 +102,10 @@ class KeyTests(Base):
     def test_key_derivation_strength_and_standard_decoding(self):
         with mock.patch.object(tool,'ITERATIONS',1000000):
             key=Ed25519PrivateKey.generate()
-            for secret in (PASS.encode(),'Phrase secrète synthétique'.encode()):
+            for secret in (PASS.encode(),'Phrase secr\u00e8te synth\u00e9tique'.encode()):
                 raw=tool.encrypted_pkcs8(key,secret)
                 blob=base64.b64decode(b''.join(raw.splitlines()[1:-1]))
-                self.assertIn(b'B@',blob)
+                self.assertIn(b'\x02\x03\x0f\x42\x40',blob)
                 self.assertEqual(tool.public_of(tool.unlock(raw,secret)),tool.public_of(key))
                 with self.assertRaises(tool.Refused):
                     tool.unlock(raw,secret+b'x')

@@ -111,7 +111,7 @@ def pin_of(public):
 def der(tag,*parts):
     body=b''.join(parts)
     size=len(body)
-    length=bytes([size]) if size<128 else b''+bytes([size]) if size<256 else b''+size.to_bytes(2,'big')
+    length=bytes([size]) if size<128 else b'\x81'+bytes([size]) if size<256 else b'\x82'+size.to_bytes(2,'big')
     return bytes([tag])+length+body
 
 
@@ -131,12 +131,9 @@ def encrypted_pkcs8(key,secret):
     scheme=der(0x30,oid('60864801650304012a'),der(4,iv))
     blob=der(0x30,der(0x30,oid('2a864886f70d01050d'),der(0x30,kdf,scheme)),der(4,sealed))
     text=base64.b64encode(blob)
-    return (b'-----BEGIN ENCRYPTED PRIVATE KEY-----
-'
-            +b''.join(text[i:i+64]+b'
-' for i in range(0,len(text),64))
-            +b'-----END ENCRYPTED PRIVATE KEY-----
-')
+    return (b'-----BEGIN ENCRYPTED PRIVATE KEY-----\n'
+            +b''.join(text[i:i+64]+b'\n' for i in range(0,len(text),64))
+            +b'-----END ENCRYPTED PRIVATE KEY-----\n')
 
 
 def unlock(raw,secret):
