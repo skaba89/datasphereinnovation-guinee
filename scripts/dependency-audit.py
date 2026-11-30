@@ -9,7 +9,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-REQUIREMENTS = ('requirements.txt', 'requirements-dev.txt', 'scripts/requirements-public-media.txt')
+COVERAGE = {'3.10': ('requirements.txt', 'requirements-dev.txt'),
+            '3.12': ('requirements.txt', 'requirements-dev.txt', 'scripts/requirements-public-media.txt')}
 
 
 def run(*args):
@@ -17,12 +18,21 @@ def run(*args):
                           text=True, timeout=600)
 
 
-def audit(commit, invoke=run):
+def tracked():
+    names = subprocess.run(['git', '-C', str(ROOT), 'ls-files'], stdout=subprocess.PIPE, text=True,
+                           check=True).stdout.splitlines()
+    return {n for n in names if re.fullmatch(r'(.*/)?requirements[^/]*\.txt', n)}
+
+
+def audit(commit, invoke=run, files=tracked, python=platform.python_version()):
     if not re.fullmatch('[0-9a-f]{40}', commit):
         raise ValueError('exact commit required')
+    paths = COVERAGE['.'.join(python.split('.')[:2])]
+    if files() != {p for covered in COVERAGE.values() for p in covered}:
+        raise ValueError('requirement file audited by no interpreter, or absent')
     version = re.search(r'\d+(\.\d+)+', invoke('--version').stdout).group()
     found, clean = {}, True
-    for path in REQUIREMENTS:
+    for path in paths:
         result = invoke('--strict', '--progress-spinner', 'off', '--format', 'json', '-r', path)
         clean = clean and result.returncode == 0
         for row in json.loads(result.stdout)['dependencies']:
@@ -30,9 +40,9 @@ def audit(commit, invoke=run):
     dependencies = [dict(name=n, version=v, vulns=sorted(ids)) for (n, v), ids in sorted(found.items())]
     count = sum(len(d['vulns']) for d in dependencies)
     return dict(schema_version=1, scope='rec_dependency_audit', git_commit=commit, tool='pip-audit',
-                tool_version=version, python=platform.python_version(), platform=platform.platform(),
+                tool_version=version, python=python, platform=platform.platform(),
                 created_at=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
-                requirements={p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in REQUIREMENTS},
+                requirements={p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in paths},
                 dependencies=dependencies, vulnerabilities=count,
                 status='PASS' if dependencies and clean and not count else 'FAIL', production_authorized=False)
 

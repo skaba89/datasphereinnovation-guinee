@@ -64,7 +64,9 @@ STEPS = dict(
 SECURITY_WORKFLOWS = tuple('.github/workflows/cms-%s.yml' % n for n in (
     'auth-http', 'csrf', 'http-security', 'login-throttle', 'password-contract', 'request-authorization',
     'session-contract', 'totp', 'real-tls'))
-REQUIREMENTS = ('requirements.txt', 'requirements-dev.txt', 'scripts/requirements-public-media.txt')
+# Interpreter -> requirement files; both reports are mandatory.
+COVERAGE = {'3.10': ('requirements.txt', 'requirements-dev.txt'),
+            '3.12': ('requirements.txt', 'requirements-dev.txt', 'scripts/requirements-public-media.txt')}
 DOCUMENTS = ('docs/RELEASE_GATE.md', 'docs/DEPLOYMENT_RUNBOOK.md', 'docs/ROLLBACK_RUNBOOK.md',
              'docs/REC_AUTHORITIES.md', 'REC_AUTHORITY_HANDOFF.md', 'OPERATIONS.md', 'SECURITY.md')
 RESTORE_CHECKS = frozenset((
@@ -76,8 +78,6 @@ COMPATIBILITY = ('sqlite_integrity', 'foreign_keys', 'schema_equal', 'row_conten
 HEALTH = {'sqlite_quick_check', 'monitor_freshness', 'monitor_checks', 'pending_age', 'queue_capacity',
           'b2_local_scheduled_proof'}
 LIMIT = 4 * 1024 * 1024
-# Every interpreter of the regression matrix must be audited, not just one.
-PYTHONS = tuple(sorted(re.findall(r'regression \((\d+\.\d+)\)', ' '.join(JOBS))))
 SHA = r'[0-9a-f]{40}'
 HASH = r'[0-9a-f]{64}'
 IMAGE = r'sha256:[0-9a-f]{64}'
@@ -453,7 +453,12 @@ class Gate:
     def dependency_audit(self):
         run = self.run_of(AUDIT, ('push', 'schedule'), AUDIT_AGE)
         self.jobs(run)
-        return {version: self.audited(run, version) for version in PYTHONS}
+        have(set(COVERAGE) == set(re.findall(r'regression \((\d+\.\d+)\)', ' '.join(JOBS))), 'audit_matrix')
+        tree = git(self.repo, 'ls-tree', '-r', '--name-only', self.commit).decode().splitlines()
+        tracked = {p for p in tree if re.fullmatch(r'(.*/)?requirements[^/]*\.txt', p)}
+        uncovered = tracked - {p for paths in COVERAGE.values() for p in paths}
+        have(not uncovered, 'requirements_not_audited:' + ','.join(sorted(uncovered)))
+        return {version: self.audited(run, version) for version in sorted(COVERAGE)}
 
     def audited(self, run, version):
         item = self.artifact(run, 'dependency-audit-%d-%d-py%s' % (run['id'], run['run_attempt'], version))
@@ -468,7 +473,7 @@ class Gate:
         hold(report['git_commit'] == self.commit, 'audit_other_commit')
         have(match(re.escape(version) + r'\.\d+', report['python']), 'audit_interpreter:' + version)
         fresh(report['created_at'], AUDIT_AGE, self.now)
-        files = {p: blob(self.repo, self.commit, p) for p in REQUIREMENTS}
+        files = {p: blob(self.repo, self.commit, p) for p in COVERAGE[version]}
         have(report['requirements'] == {p: sha(b) for p, b in files.items()}, 'audit_requirements')
         rows = report['dependencies']
         have(type(rows) is list and rows and all(set(r) == {'name', 'version', 'vulns'} and r['version']

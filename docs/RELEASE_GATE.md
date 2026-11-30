@@ -20,7 +20,7 @@ Les outils antérieurs (`release-gates.py`, `release_evidence.py`, `qualify-rele
 | `immutable_image` | artefact CI téléchargé, empreinte API, ID d'image exact | 30 jours |
 | `required_ci` | tous les workflows déclenchés par un push sur main, plus toute exécution sur ce SHA ; 5 jobs `ci.yml` exacts | 30 jours |
 | `unit_tests`, `integration_tests`, `browser_tests`, `security_tests` | jobs, étapes et workflows du SHA exact | 30 jours |
-| `dependency_audit` | artefact de `dependency-audit.yml`, un rapport par interpréteur de la matrice `ci.yml` (3.10 et 3.12), versions et fichiers comparés au commit | 8 jours |
+| `dependency_audit` | artefact de `dependency-audit.yml`, deux rapports obligatoires (3.10 : exécution et développement ; 3.12 : les mêmes et l'outil média, voir `COVERAGE`), refus de tout `requirements*.txt` non couvert, versions et fichiers comparés au commit | 8 jours |
 | `transaction_qualification`, `rollback_capability` | artefact de `rec-transaction.yml`, scénarios obligatoires | 30 jours |
 | `local_backup`, `remote_backup` | preuve signée ; les deux archives sont hachées par la Gate | 24 h |
 | `independent_restore`, `data_compatibility` | rapport signé, même archive, image candidate démarrée sur les données restaurées | 24 h |
