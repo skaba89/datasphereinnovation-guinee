@@ -1,7 +1,7 @@
 # REC — Qualification indépendante de la restauration
 
 Prouve qu'une archive **retéléchargée depuis B2** se restaure réellement. Ne déploie rien, n'autorise rien
-(`production_authorized=false`). Le rapport est haché, mais **non signé** : la digest détecte une altération, pas un faussaire.
+(`production_authorized=false`). Le rapport est haché, mais **non signé** : l'empreinte détecte une altération, pas un faussaire.
 
 ## Écart constaté avant ce lot
 
@@ -39,6 +39,7 @@ L'égalité est exigée ligne à ligne : fermer la REC aux écritures (connexion
 commandes. Sur le serveur REC, hors fenêtre 02:00–04:30 UTC. Sous `ubuntu` :
 
 ```bash
+(
 set -euo pipefail
 umask 077
 bash scripts/backup-rec.sh
@@ -50,6 +51,7 @@ trap 'docker exec "$cid" rm -f -- "$tmp/snapshot.dsigbak"; docker exec "$cid" rm
 docker exec "$cid" python server.py --backup-encrypted "$tmp/snapshot.dsigbak"
 docker exec "$cid" cat "$tmp/snapshot.dsigbak" > "$shots/snapshot.dsigbak"
 python3 scripts/export-rec-b2.py --manual
+)
 ```
 
 L'instantané passe par l'API backup SQLite en lecture seule et reste chiffré : aucune copie en clair n'est écrite sur disque.

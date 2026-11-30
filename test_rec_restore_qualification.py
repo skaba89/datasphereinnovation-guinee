@@ -411,7 +411,6 @@ class ReleaseTests(Case):
         self.assertEqual(result['status'], 'PASS', result)
         self.assertTrue(core.verify_evidence(result, archive_sha256=result['archive_sha256']))
         self.assertEqual((result['documents_verified'], result['mfa_secrets_verified']), (2, 1))
-        # The table count of the second release proves it runs on the chained copy, not a fabricated one.
         self.assertEqual([r['release'] for r in result['releases']], [i for i, _ in releases])
         self.assertEqual(result['rto_seconds'],
                          sum(result['durations'][k] for k in ('download', 'decrypt', 'verify', 'start')))
