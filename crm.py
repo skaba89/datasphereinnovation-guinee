@@ -248,7 +248,10 @@ def saas_register_invoice(h,db,identifier,data):
             db.execute('INSERT INTO saas_receipts(id,invoice_id,reference,amount,paid_on,actor) VALUES(?,?,?,?,?,?)',(str(uuid.uuid4()),invoice['id'],reference,str(amount),data['paid_on'],h.actor))
     except ValueError:return h.json_response(400,{'error':'Montant invalide pour cette devise.'})
     accounts.event(db,h.actor,'FACTURE_SAAS_RAPPROCHEE' if action=='invoice' else 'REGLEMENT_SAAS_ENREGISTRE',identifier)
-    return h.json_response(201,saas_invoice_details(db,identifier,period,today))
+    result=saas_invoice_details(db,identifier,period,today)
+    # A successful HTTP response must not precede the durable transaction.
+    db.commit()
+    return h.json_response(201,result)
 
 def billing_boundary(anchor,months):
     year,month=divmod(anchor.year*12+anchor.month-1+months,12)
