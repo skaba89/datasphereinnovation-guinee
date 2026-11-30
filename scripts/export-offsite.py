@@ -34,8 +34,9 @@ def export(source, mount, target):
     for path in source.iterdir():
         if NAME.fullmatch(path.name):
             info = path.lstat()
-            if stat.S_ISREG(info.st_mode) and stat.S_IMODE(info.st_mode) == 0o600 and info.st_size:
-                archives.append(path)
+            if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600 or not info.st_size:
+                raise ValueError('Unsafe or empty archive')
+            archives.append(path)
     if not archives:
         raise ValueError('No private archives found')
     for archive in sorted(archives):
