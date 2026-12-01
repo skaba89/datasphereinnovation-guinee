@@ -14,7 +14,7 @@ import re
 import smtplib
 import ssl
 
-from rec_incident_state import parse_report, transition
+from rec_incident_state import CHECKS, parse_report, transition
 
 MAX_PENDING = 1000
 RETRY_SECONDS = 300
@@ -50,10 +50,19 @@ def open_db(directory):
 
 def observe(db, report, now):
     failed = parse_report(report)
+    return observe_failed(db, lambda previous: failed, now)
+
+
+def observe_failed(db, evaluate, now, known=CHECKS):
+    """evaluate(previously failed checks) runs inside the state transaction."""
     db.execute("BEGIN IMMEDIATE")
     try:
         row = db.execute("SELECT payload FROM monitor_state WHERE id=1").fetchone()
-        state, event = transition(json.loads(row[0]) if row else None, failed, now)
+        previous = json.loads(row[0]) if row else None
+        failed = evaluate(previous["failed"] if previous else [])
+        if not set(failed) <= known:
+            raise ValueError("unknown check")
+        state, event = transition(previous, failed, now, known)
         if event != "NONE":
             if db.execute("SELECT count(*) FROM outbox WHERE accepted IS NULL").fetchone()[0] >= MAX_PENDING:
                 raise ValueError("outbox full; operator intervention required")

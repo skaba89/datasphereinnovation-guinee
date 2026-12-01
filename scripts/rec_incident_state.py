@@ -25,14 +25,14 @@ def parse_report(report):
     return failed
 
 
-def transition(previous, failed, now):
+def transition(previous, failed, now, known=CHECKS):
     if type(now) is not int or now < 0:
         raise ValueError("invalid timestamp")
     if previous is not None:
         if not isinstance(previous, dict) or set(previous) != {"failed", "opened", "last_event", "observed"}:
             raise ValueError("invalid incident state")
         old = previous["failed"]
-        if not isinstance(old, list) or old != sorted(set(old)) or not set(old) <= CHECKS:
+        if not isinstance(old, list) or old != sorted(set(old)) or not set(old) <= known:
             raise ValueError("invalid previous checks")
         if any(type(previous[k]) is not int for k in ("opened", "last_event", "observed")):
             raise ValueError("invalid state timestamps")

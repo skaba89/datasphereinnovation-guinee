@@ -1,0 +1,33 @@
+[Unit]
+Description=DSIG REC supervision dead-man check
+After=network-online.target
+OnFailure=dsig-rec-alert@%n.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+WorkingDirectory=/etc/dsig-rec/dynamic-monitor
+ExecStart=/usr/bin/python3 -I -B -c "import sys; sys.path.insert(0, '/etc/dsig-rec/dynamic-monitor'); from rec_monitor_cycle import main; raise SystemExit(main())" --deadman
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+UMask=0077
+TimeoutStartSec=30
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX
+StateDirectory=dsig-rec-supervision
+StateDirectoryMode=0700
+SyslogIdentifier=dsig-rec-supervision-deadman
+StandardOutput=journal
+StandardError=journal
