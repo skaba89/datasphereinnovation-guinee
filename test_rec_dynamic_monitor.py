@@ -29,9 +29,9 @@ class DynamicMonitorTests(unittest.TestCase):
         self.journal=self.root/'transactions'
         self.journal.mkdir(mode=0o700)
 
-    def run_sample(self):
+    def run_sample(self,**options):
         report=sample(registry=self.registry.root,lock=self.lock,canonical_path=self.config,
-                      journal_path=self.journal,owner=os.getuid(),invoke=self.runtime.invoke)
+                      journal_path=self.journal,owner=os.getuid(),invoke=self.runtime.invoke,**options)
         self.assertFalse(report['automatic_remediation'])
         self.assertFalse(report['production_authorized'])
         self.assertFalse(report['activation_executed'])
@@ -74,6 +74,30 @@ class DynamicMonitorTests(unittest.TestCase):
         report=self.run_sample()
         self.assertEqual(report['journal_state'],'PREPARED')
         self.assertEqual(report['status'],'FAIL')
+
+    def test_preparation_only_before_authorization(self):
+        f=self.registry.fixture
+        with Journal(self.journal,owner=os.getuid()) as log:
+            r=log.prepare(f.a,f.b,'e'*64)
+            for state in ('BACKUP_VERIFIED','AUTHORIZED','ACTIVATING'):
+                self.assertEqual(self.run_sample(preparation=True)['status'],
+                                 'FAIL' if state=='ACTIVATING' else 'PASS')
+                self.assertEqual(self.run_sample()['status'],'FAIL')
+                r=log.advance(r['transaction_id'],r['head'],state,'e'*64)
+            self.assertEqual(self.run_sample(preparation=True)['status'],'FAIL')
+
+    def test_preparation_of_another_source(self):
+        f=self.registry.fixture
+        with Journal(self.journal,owner=os.getuid()) as log:
+            log.prepare(f.b,f.a,'e'*64)
+        self.assertEqual(self.run_sample(preparation=True)['status'],'FAIL')
+
+    def test_preparation_keeps_runtime_checks(self):
+        f=self.registry.fixture
+        with Journal(self.journal,owner=os.getuid()) as log:
+            log.prepare(f.a,f.b,'e'*64)
+        self.runtime.rec['HostConfig']['Privileged']=True
+        self.assertEqual(self.run_sample(preparation=True)['status'],'FAIL')
 
     def test_terminal_rehearsal(self):
         f=self.registry.fixture

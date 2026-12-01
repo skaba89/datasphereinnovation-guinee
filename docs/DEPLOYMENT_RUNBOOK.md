@@ -4,12 +4,15 @@ Périmètre : le seul service `dsig` du projet Compose `dsig-rec`. **Aucune comm
 Le remplacement d'un conteneur unique **interrompt** le service (mesuré en labo : quelques secondes d'arrêt plus le temps
 de healthcheck ; l'intervalle réel est de 30 s, prévoir 1 à 3 minutes).
 
-Ne pas commencer si `docs/FINAL_RELEASE_REPORT.md` n'indique pas `GO`.
+Les étapes 1 à 5 ne modifient ni le conteneur, ni le volume, ni le pointeur : elles produisent les preuves du gate. Le GO
+(18/18) est exigé **avant l'étape 5** ; l'étape 6 exige en plus l'accord explicite de l'opérateur.
 
 ## 0. Règles
 
 - Une phase `BLOCKED` s'arrête là. Ne jamais relancer `activate` ou `rollback` : un marqueur durable l'interdit.
 - Ne jamais modifier l'horloge, un registre anti-rejeu, un journal ou `active.json` à la main.
+- Ne plus lancer `/etc/dsig-rec/operations.py` ni `/etc/dsig-rec/release-manager.py` (anciens outils de l'hôte, même verrou) :
+  ils pourraient agir entre deux phases. L'ancienne répétition `/etc/dsig-rec/transactions` est une preuve : ne pas y toucher.
 - Interdits : `docker compose down -v`, `docker system prune`, `docker volume prune`.
 - Signatures valables 10 minutes au plus, archive de transaction de moins de 2 heures : préparer l'opérateur signataire.
 
@@ -59,6 +62,16 @@ tx backup
 tx export-backup /root/dsig-exports     # répertoire root 0700 existant
 ```
 
+L'outil B2 lit le répertoire de `ubuntu` : y déposer une copie de l'archive exportée (hors 02:00–04:30 UTC).
+
+```bash
+A=NOM_AFFICHE_PAR_EXPORT_BACKUP
+test -e /home/ubuntu/dsig-backups/$A && echo 'EXISTE DEJA' || install -o ubuntu -g ubuntu -m 600 /root/dsig-exports/$A /home/ubuntu/dsig-backups/$A
+sudo -u ubuntu HOME=/home/ubuntu python3 -B /home/ubuntu/datasphereinnovation-guinee/scripts/export-rec-b2.py --manual --archive $A
+```
+
+La preuve `supervision` expire en 1 h et l'archive en 2 h : relever la supervision **en dernier**, juste avant de signer.
+
 Puis, sans écriture REC entre l'archive et l'instantané : export B2, retéléchargement indépendant et qualification selon
 `docs/REC_RESTORE_QUALIFICATION.md`, avec **cette** archive exportée. Puis Release Gate : `docs/RELEASE_GATE.md`.
 Déposer les deux preuves :
@@ -107,5 +120,9 @@ Processus interrompu entre le pointeur et la clôture (`status` : `VERIFYING`, r
 `tx finalize $E/business.json` avec une attestation en cours de validité.
 
 ## 8. Observation (cible 72 h)
+
+`/etc/dsig-rec/drift-monitor.py` (hôte seul) attend l'image et le commit `a30df6c5` en dur : il alertera pendant et après
+l'activation. Annoncer ces alertes ; le mettre à jour n'est permis qu'après `COMMITTED`, avec sauvegarde du fichier. Les
+minuteurs `dsig-rec-contact` et `dsig-rec-invitations` échouent pendant l'interruption puis reprennent.
 
 `docs/REC_SUPERVISION.md`. Consigner toute interruption. Aucune production sans procédure et accord séparés.

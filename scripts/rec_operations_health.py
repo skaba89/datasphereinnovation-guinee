@@ -16,7 +16,7 @@ MAX_AGE = 900
 WARN_PENDING = MAX_PENDING * 80 // 100
 
 
-def check_outbox(directory, now, known=CHECKS):
+def check_outbox(directory, now, known=CHECKS, tolerated=frozenset()):
     info = directory.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
         raise ValueError("private directory required")
@@ -42,7 +42,7 @@ def check_outbox(directory, now, known=CHECKS):
     return {
         "sqlite_quick_check": "PASS" if integrity else "FAIL",
         "monitor_freshness": "PASS" if age is not None and 0 <= age <= MAX_AGE else "FAIL",
-        "monitor_checks": "UNKNOWN" if state is None else ("FAIL" if state["failed"] else "PASS"),
+        "monitor_checks": "UNKNOWN" if state is None else ("FAIL" if set(state["failed"]) - tolerated else "PASS"),
         "pending_age": "FAIL" if pending_age is not None and not 0 <= pending_age <= MAX_AGE else "PASS",
         "queue_capacity": "FAIL" if pending >= MAX_PENDING else ("WARN" if pending >= WARN_PENDING else "PASS"),
     }, {"observation_age_seconds": age, "pending": pending, "oldest_pending_age_seconds": pending_age,
@@ -72,9 +72,9 @@ def check_b2(backups, proofs, now):
         return "FAIL", day
 
 
-def inspect(directory, backups, proofs, now):
+def inspect(directory, backups, proofs, now, known=CHECKS, tolerated=frozenset()):
     try:
-        checks, metrics = check_outbox(directory, now)
+        checks, metrics = check_outbox(directory, now, known, tolerated)
     except (OSError, ValueError, TypeError, KeyError, sqlite3.Error):
         checks, metrics = {"outbox_readable": "FAIL"}, {}
     checks["b2_local_scheduled_proof"], day = check_b2(backups, proofs, now)

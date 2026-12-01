@@ -4,7 +4,6 @@ Caller holds global lock. No container or database mutation.
 import re
 from rec_operational_journal_contract import validate
 from rec_registry_reader import sha,decode
-from rec_transaction_journal import canonical
 from rec_private_atomic_replace import replace
 
 def install(storage,registry,original_raw,postcheck,*,expected_head,expected_original_sha256,expected_current_sha256):
@@ -19,7 +18,7 @@ def install(storage,registry,original_raw,postcheck,*,expected_head,expected_ori
             or any(postcheck[k] is not False for k in ('operational_permit','production_authorized','rollback_executed'))):
             return result
         old=decode(original_raw)
-        if (sha(original_raw)!=expected_original_sha256 or original_raw!=canonical(old)
+        if (sha(original_raw)!=expected_original_sha256
             or set(old)!={'schema_version','environment','active_release','previous_release','production_authorized'}
             or type(old['schema_version']) is not int or old['schema_version']!=1
             or old['environment']!='REC' or old['production_authorized'] is not False

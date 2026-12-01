@@ -14,6 +14,7 @@ from rec_registry_reader import Registry, checked_dir, read_private
 from rec_live_preflight import preflight, command, CANONICAL
 from rec_transaction_journal import Journal, validate, TERMINAL
 
+PREPARATION = frozenset(('PREPARED','BACKUP_VERIFIED'))
 FLAGS = dict(automatic_remediation=False, activation_executed=False,
              startup_authorized=False, production_authorized=False)
 
@@ -50,7 +51,9 @@ def observed_lock(path, owner=0):
 
 
 def sample(*, registry=REGISTRY, lock=LOCK, canonical_path=Path(CANONICAL),
-           journal_path=None, owner=0, invoke=command, guard=None):
+           journal_path=None, owner=0, invoke=command, guard=None, preparation=False):
+    # preparation: the release gate is evaluated once a transaction is prepared and backed up, states in
+    # which nothing has been changed yet. Alerting never sets it.
     checks = {'registry':False,'canonical_file':False,'runtime':False,
               'registry_stable':False,'journal':False}
     result = dict(status='FAIL',scope='dynamic_rec_monitor',checks=checks,
@@ -86,7 +89,7 @@ def sample(*, registry=REGISTRY, lock=LOCK, canonical_path=Path(CANONICAL),
                     else:
                         state=validate(record)
                         result['journal_state']=state
-                        checks['journal']=(state in TERMINAL and
+                        checks['journal']=((state in TERMINAL or (preparation and state in PREPARATION)) and
                             record['target' if state=='COMMITTED' else 'source']==revision)
             result['status']='PASS' if all(checks.values()) else 'FAIL'
     except BlockingIOError:

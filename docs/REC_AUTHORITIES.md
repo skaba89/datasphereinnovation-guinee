@@ -24,7 +24,7 @@ Windows PowerShell :
 ```powershell
 cd C:\dsig\datasphereinnovation-guinee
 git rev-parse HEAD
-py -3 -m pip install -r requirements.txt
+python -m pip install -r requirements.txt
 w32tm /query /status
 New-Item -ItemType Directory C:\dsig-rec-prive, C:\dsig-rec-public, C:\dsig-rec-requetes
 icacls C:\dsig-rec-prive /inheritance:r /grant:r "$($env:USERNAME):(OI)(CI)F"
@@ -53,7 +53,7 @@ Windows PowerShell :
 
 ```powershell
 foreach ($role in 'rehearsal','operational','business') {
-  py -3 rec_authority_offline.py keygen --role $role --key "C:\dsig-rec-prive\$role.pem" --public-dir C:\dsig-rec-public
+  python rec_authority_offline.py keygen --role $role --key "C:\dsig-rec-prive\$role.pem" --public-dir C:\dsig-rec-public
   if ($LASTEXITCODE -ne 0) { break }
 }
 ```
@@ -74,7 +74,7 @@ L'opérateur dicte les trois empreintes affichées par `keygen` de vive voix (ou
 
 ```powershell
 Get-FileHash -Algorithm SHA256 C:\dsig-rec-public\*.raw | Format-List Path,Hash
-py -3 rec_authority_offline.py fingerprint --public C:\dsig-rec-public\rec-operational-public.raw --expect EMPREINTE_DICTEE
+python rec_authority_offline.py fingerprint --public C:\dsig-rec-public\rec-operational-public.raw --expect EMPREINTE_DICTEE
 ```
 
 ```bash
@@ -153,7 +153,7 @@ Le nonce est une **liaison attendue** : si l'exécuteur en a émis un, le placer
 Copier dans le répertoire public la liste de révocation lue sur le VPS (`rec-authority-revocations.jsonl`) permet à l'outil de refuser un pin révoqué ; la retirer avant tout transfert de provisionnement.
 
 ```powershell
-py -3 rec_authority_offline.py sign --type operational --request C:\dsig-rec-requetes\requete.json --key C:\dsig-rec-prive\operational.pem --public-dir C:\dsig-rec-public --output C:\dsig-rec-requetes\enveloppe.json --minutes 10
+python rec_authority_offline.py sign --type operational --request C:\dsig-rec-requetes\requete.json --key C:\dsig-rec-prive\operational.pem --public-dir C:\dsig-rec-public --output C:\dsig-rec-requetes\enveloppe.json --minutes 10
 ```
 
 ```bash
@@ -184,7 +184,7 @@ Intégration de l'exécuteur : appeler `rec_authority_revocation.review(director
 New-Item -ItemType Directory C:\dsig-rec-prive-2, C:\dsig-rec-public-2
 icacls C:\dsig-rec-prive-2 /inheritance:r /grant:r "$($env:USERNAME):(OI)(CI)F"
 Copy-Item C:\dsig-rec-public\rec-authority-*, C:\dsig-rec-public\rec-business-* C:\dsig-rec-public-2
-py -3 rec_authority_offline.py keygen --role operational --key C:\dsig-rec-prive-2\operational.pem --public-dir C:\dsig-rec-public-2
+python rec_authority_offline.py keygen --role operational --key C:\dsig-rec-prive-2\operational.pem --public-dir C:\dsig-rec-public-2
 ```
 
 Ubuntu :

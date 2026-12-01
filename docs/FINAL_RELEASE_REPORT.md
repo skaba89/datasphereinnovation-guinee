@@ -4,9 +4,9 @@
 
 Aucun score global n'est annoncé. La seule mesure recevable est celle du Release Gate sur le commit candidat
 (`docs/RELEASE_GATE.md`) : nombre de contrôles PASS sur 18. Dernière exécution réelle
-le 1er décembre 2026 : **11/18 PASS, 0 FAIL, 7 MISSING** (code 2), avant ce travail 5/18 sur `ec4f77e5`.
+le 1er décembre 2026 sur `9e60f065`, image `sha256:9432ad94…` : **11/18 PASS, 0 FAIL, 7 MISSING** (code 2), avant ce travail 5/18 sur `ec4f77e5`.
 
-- Commit : `e349f5a466fd87249cb96e2456ca523771c09344` (10/10 jobs verts sur `main`)
+- Exécution précédente, même résultat : `e349f5a466fd87249cb96e2456ca523771c09344` (10/10 jobs verts sur `main`)
 - Image CI : `sha256:6ddf26608efc1a87b2a46f4879d18de8ce02f2b6a589b236ee4cc87ae238170e` (artefact de l'exécution 46588382276, rechargé et vérifié localement)
 - PASS : commit, image, CI requise, tests unitaires, intégration, navigateur, sécurité, dépendances, transaction
   (21 scénarios), rollback, documentation
@@ -31,7 +31,7 @@ Ce candidat ne peut pas obtenir GO tel quel : les empreintes publiques sont lues
 
 ## Ce qui n'est pas prouvé
 
-- Rien n'a été exécuté sur le VPS, avec les données, les clés, les images ou le B2 réels.
+- Sur le VPS, seules des lectures ont eu lieu (`docs/FINAL_RELEASE_TRACKER.md`) : aucune restauration, aucune clé, aucune admission.
 - Le labo transactionnel utilise des attestations synthétiques : il prouve qu'elles sont exigées, pas qu'elles sont vraies.
 - L'antivirus est émulé dans la qualification isolée du candidat.
 - Un GO n'a été obtenu que dans des tests unitaires.
@@ -46,7 +46,8 @@ Ce candidat ne peut pas obtenir GO tel quel : les empreintes publiques sont lues
 | Échec de rollback : REC arrêtée, données intactes | procédure manuelle, `docs/ROLLBACK_RUNBOOK.md` |
 | Compromission root du VPS | hors périmètre de confiance ; clés privées hors VPS |
 | `main` non protégée | règle GitHub à activer |
-| Contact non sauvegardé, rétention manuelle | actions opérateur |
+| Rétention manuelle | action opérateur |
+| Ancien moniteur de dérive lié à `a30df6c5` | alertes attendues, `docs/DEPLOYMENT_RUNBOOK.md` §8 |
 | Données synthétiques visibles dans les totaux financiers REC | préfixe `SYNTHETIC ACCEPTANCE` |
 
 ## Chemin vers l'activation REC

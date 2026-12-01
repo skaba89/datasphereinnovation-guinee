@@ -65,7 +65,13 @@ Chaque fichier ci-dessous provient d'une exécution réelle. Ne jamais saisir un
 - `independent_restore.json` : rapport de `qualify-rec-restore.py run`, avec `--image` de la version source puis `--image "$IMAGE"`.
 - `business_validation.json` : `scope` = `rec_business_acceptance_isolated`, `status`, `isolated`, `synthetic_data`, `qualification_report_sha256` (champ `controls.immutable_image.facts.report_sha256` d'une première évaluation), `checks` (les huit contrôles de `rec_business_evidence.py`), `production_authorized`. Ne pas l'écrire à la main : `sudo python3 scripts/rec-candidate-business.py SHA sha256:IMAGE --qualification-report report.json --output business_validation.report.json` démarre la candidate sans réseau et mesure chaque contrôle.
 - `authorization_readiness.json` : `scope` = `rec_authorization_readiness`, `revocation_head` (sortie `rec_authority_provision.py status`), `operational_ledger_ready`, `rehearsal_ledger_ready`, `private_keys_offline`, `production_authorized`.
-- `supervision.json` : objet à deux clés, `monitor` (rapport complet `dynamic_rec_monitor`) et `health` (sortie de `scripts/rec_operations_health.py`).
+- `supervision.json` : objet à deux clés, `monitor` et `health`, produit tel quel par `rec_monitor_cycle.py --gate-report` (lecture seule, aucun envoi), la supervision étant installée et active depuis moins de 15 minutes au dernier cycle (`docs/REC_SUPERVISION.md`) :
+
+```bash
+sudo /usr/bin/python3 -I -B -c "import sys; sys.path.insert(0, '/etc/dsig-rec/dynamic-monitor'); from rec_monitor_cycle import main; raise SystemExit(main())" --gate-report > supervision.json
+```
+
+  Une transaction `PREPARED` ou `BACKUP_VERIFIED` issue de la version active est admise : le gate se situe après la préparation. Tout autre incident ouvert, et tout état à partir de `AUTHORIZED`, est refusé.
 
 ## 4. Signer
 
