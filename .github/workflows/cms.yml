@@ -1,0 +1,140 @@
+name: CMS qualification
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  # Never cancel or supersede a push to main: proofs and images are exported there.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+jobs:
+  qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      # One step per command: each runs even if another failed, and any failure fails the job.
+      - name: cms-account-registry
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-account-registry.mjs
+      - name: cms-article-editor-ui (editor)
+        if: ${{ !cancelled() }}
+        run: node --check public-cms-articles/editor.mjs
+      - name: cms-article-editor-ui (article-editor-ui)
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-article-editor-ui.mjs
+      - name: cms-article-index
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-article-index.mjs
+      - name: cms-article-preview
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-article-preview.mjs
+      - name: cms-audit-contract (audit-event)
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-audit-event.mjs
+      - name: cms-audit-contract (audit-checkpoint)
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-audit-checkpoint.mjs
+      - name: cms-audit-contract (audit-store)
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-audit-store.mjs
+      - name: cms-auth-http
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-auth-http.mjs
+      - name: cms-auth-service
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-auth-service.mjs
+      - name: cms-authorized-articles
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-authorized-articles.mjs
+      - name: cms-confirmed-enrollment
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-confirmed-enrollment.mjs
+      - name: cms-csrf
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-csrf.mjs
+      - name: cms-http-security
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-http-security.mjs
+      - name: cms-login-throttle
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-login-throttle.mjs
+      - name: cms-login-ui
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-login-ui.mjs
+      - name: cms-loopback-https
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-loopback-https.mjs
+      - name: cms-mfa-composed
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-mfa-composed.mjs
+      - name: cms-mfa-enrollment
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-mfa-enrollment.mjs
+      - name: cms-mfa-envelope
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-mfa-envelope.mjs
+      - name: cms-mfa-recovery
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-mfa-recovery.mjs
+      - name: cms-mfa-registry
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-mfa-registry.mjs
+      - name: cms-mfa-replay-ledger
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-mfa-replay-ledger.mjs
+      - name: cms-new-article
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-new-article.mjs
+      - name: cms-new-article-export
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-new-article-export.mjs
+      - name: cms-new-article-store
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-new-article-store.mjs
+      - name: cms-official-photo
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-official-photo.mjs
+      - name: cms-password-contract
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-password.mjs
+      - name: cms-photo-integrity
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-photo-integrity.mjs
+      - name: cms-photo-rights-review
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-photo-rights-review.mjs
+      - name: cms-private-auth-runtime
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-private-auth-runtime.mjs
+      - name: cms-real-tls
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-real-tls.mjs
+      - name: cms-recovery-store
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-recovery-store.mjs
+      - name: cms-request-authorization
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-request-authorization.mjs
+      - name: cms-review-audit
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-review-audit.mjs
+      - name: cms-review-store
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-review-store.mjs
+      - name: cms-session-contract
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-session-store.mjs
+      - name: cms-totp
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-totp.mjs
