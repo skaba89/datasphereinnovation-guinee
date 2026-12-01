@@ -29,7 +29,7 @@ ENV = {'PATH': '/usr/bin:/bin', 'HOME': '/root', 'DOCKER_HOST': 'unix:///var/run
 ORIGIN = 'https://rec.dsig-consulting.com'
 # Runs inside the candidate: the acceptance source arrives on stdin, secrets never leave the container.
 DRIVER = r'''
-import json, os, socket, sqlite3, struct, sys, threading, types
+import json, os, socket, sqlite3, struct, sys, threading, time, types
 listener = socket.socket(socket.AF_UNIX)
 listener.bind('/tmp/scan.sock')
 listener.listen(8)
@@ -53,6 +53,7 @@ empty = all(db.execute('SELECT count(*) FROM ' + t).fetchone() == (0,)
 db.close()
 client = module.Client('http://127.0.0.1:8080')
 scenario = module.provision(client, os.environ['DSIG_ADMIN_TOKEN'])
+time.sleep(65)  # the login rate limit and the one-use TOTP step consumed by provisioning must expire
 report, probes = module.candidate(client, scenario, sys.argv[1], write=True)
 print(json.dumps(dict(empty=empty, report=report, probes=probes)))
 '''
