@@ -3,6 +3,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
 jobs:
   public-docker-smoke:
     runs-on: ubuntu-latest
@@ -21,9 +24,15 @@ jobs:
           docker run --rm --entrypoint caddy dsig-public:ci validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Public form build refused while legal data is incomplete
         run: |
-          ! docker build -f Dockerfile.public --build-arg DSIG_PUBLIC_EMAIL=contact@dsig-consulting.com --build-arg DSIG_PUBLIC_FORM=enabled -t dsig-public:form-refused . 2>build.log
+          if docker build -f Dockerfile.public --build-arg DSIG_PUBLIC_EMAIL=contact@dsig-consulting.com --build-arg DSIG_PUBLIC_FORM=enabled -t dsig-public:form-refused . 2>build.log; then
+            echo "::error::incomplete legal data accepted"
+            exit 1
+          fi
           grep -q 'legal information is incomplete' build.log
-          ! docker build -f Dockerfile.public --build-arg DSIG_PUBLIC_EMAIL=contact@dsig-consulting.com --build-arg DSIG_PUBLIC_FORM=yes -t dsig-public:bad-mode . 2>/dev/null
+          if docker build -f Dockerfile.public --build-arg DSIG_PUBLIC_EMAIL=contact@dsig-consulting.com --build-arg DSIG_PUBLIC_FORM=yes -t dsig-public:bad-mode . 2>/dev/null; then
+            echo "::error::invalid form mode accepted"
+            exit 1
+          fi
           test "$(docker inspect -f '{{ index .Config.Labels "com.dsig.public.form" }}' dsig-public:ci)" = disabled
       - name: Validate composition
         env:
@@ -46,14 +55,22 @@ jobs:
           for route in /mentions-legales.html /legal-en.html /confidentialite.html /privacy-en.html; do
             curl -fsS "http://127.0.0.1:8080$route" | grep 'content="noindex,nofollow"'
           done
-          ! curl -fsS http://127.0.0.1:8080/sitemap.xml | grep -E 'mentions-legales|legal-en'
+          curl -fsS http://127.0.0.1:8080/sitemap.xml > "$RUNNER_TEMP/sitemap.xml"
+          if grep -E 'mentions-legales|legal-en' "$RUNNER_TEMP/sitemap.xml"; then
+            echo "::error::legal page indexed"
+            exit 1
+          fi
           for route in /accounts.html /connexion.html /api/admin/requests /.env /server.py; do
             test "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$route")" = 404
           done
       - name: Test isolated PROD contact service image
         run: |
           docker build -f Dockerfile.contact -t dsig-contact:ci .
-          ! docker run --rm dsig-contact:ci ls /app/server.py
+          docker run --rm dsig-contact:ci ls /app/contact_service.py
+          if docker run --rm dsig-contact:ci ls /app/server.py; then
+            echo "::error::REC code in contact image"
+            exit 1
+          fi
           key=$(docker run --rm dsig-contact:ci python -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())")
           docker run -d --name dsig-contact-ci --read-only --cap-drop ALL --security-opt no-new-privileges:true --tmpfs /tmp -v dsig-contact-ci:/data -e DSIG_CONTACT_KEY="$key" -p 127.0.0.1:8090:8090 dsig-contact:ci
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8090/healthz && break; sleep 1; done

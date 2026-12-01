@@ -25,6 +25,7 @@ TRUST = 'deploy/rec-release-trust.json'
 CI = '.github/workflows/ci.yml'
 TRANSACTION = '.github/workflows/rec-transaction.yml'
 AUDIT = '.github/workflows/dependency-audit.yml'
+CMS = '.github/workflows/cms.yml'
 CONTROLS = ('git_commit', 'immutable_image', 'required_ci', 'unit_tests', 'integration_tests',
             'browser_tests', 'security_tests', 'dependency_audit', 'transaction_qualification',
             'rollback_capability', 'local_backup', 'remote_backup', 'independent_restore',
@@ -61,7 +62,7 @@ STEPS = dict(
                                           'Public media editor browser tests')},
     security_tests={'docker-smoke': ('Verify application image content in isolated sandbox',
                                      'Qualify consolidated REC workload in real isolated Docker')})
-SECURITY_WORKFLOWS = tuple('.github/workflows/cms-%s.yml' % n for n in (
+SECURITY_STEPS = tuple('cms-%s' % n for n in (
     'auth-http', 'csrf', 'http-security', 'login-throttle', 'password-contract', 'request-authorization',
     'session-contract', 'totp', 'real-tls'))
 # Interpreter -> requirement files; both reports are mandatory.
@@ -381,10 +382,13 @@ class Gate:
         jobs = {j['name']: j for j in self.ci()[1]}
         for job, names in STEPS[control].items():
             for name in names:
-                found = [s for s in jobs[job]['steps'] if s['name'] == name]
-                have(len(found) == 1 and found[0]['status'] == 'completed', 'step_absent:' + name)
-                hold(found[0]['conclusion'] in ('success', 'skipped'), 'step_failed:' + name)
-                have(found[0]['conclusion'] == 'success', 'step_skipped:' + name)
+                self.step(jobs[job], name)
+
+    def step(self, job, name):
+        found = [s for s in job['steps'] if s['name'] == name]
+        have(len(found) == 1 and found[0]['status'] == 'completed', 'step_absent:' + name)
+        hold(found[0]['conclusion'] in ('success', 'skipped'), 'step_failed:' + name)
+        have(found[0]['conclusion'] == 'success', 'step_skipped:' + name)
 
     def git_commit(self):
         have(self.github.get('commits/' + self.commit + '?per_page=1')['sha'] == self.commit, 'commit_unknown')
@@ -427,7 +431,7 @@ class Gate:
         tree = git(self.repo, 'ls-tree', '-r', '--name-only', self.commit, '--', '.github/workflows').decode()
         required = {p for p in tree.split('\n') if re.search(r'\.ya?ml$', p)
                     and triggers_on_main(blob(self.repo, self.commit, p).decode())}
-        absent = {CI, TRANSACTION, AUDIT} - required
+        absent = {CI, TRANSACTION, AUDIT, CMS} - required
         have(not absent, 'mandatory_workflow_absent:' + ','.join(sorted(absent)))
         absent = required - {r['path'] for r in runs if r['event'] == 'push'}
         have(not absent, 'run_absent:' + ','.join(sorted(absent)))
@@ -446,8 +450,10 @@ class Gate:
 
     def security_tests(self):
         self.steps('security_tests')
-        for path in SECURITY_WORKFLOWS:
-            self.run_of(path)
+        rows = self.jobs(self.run_of(CMS))
+        have(len(rows) == 1 and rows[0]['name'] == 'qualification', 'cms_jobs_not_exact')
+        for name in SECURITY_STEPS:
+            self.step(rows[0], name)
         return dict(report_sha256=self.qualification()['report_sha256'])
 
     def dependency_audit(self):

@@ -60,7 +60,7 @@ class GateCase(unittest.TestCase):
         repo = cls.root / 'repo'
         texts = {p: b'# title\n' + b'x' * 300 for p in g.DOCUMENTS}
         texts.update({p: b'on:\n  push:\n    branches: [main]\n'
-                      for p in (g.CI, g.TRANSACTION, g.AUDIT) + g.SECURITY_WORKFLOWS})
+                      for p in (g.CI, g.TRANSACTION, g.AUDIT, g.CMS)})
         texts.update({p: b'cryptography==50.0.0\n' for p in g.COVERAGE['3.12']})
         texts[g.TRUST] = json.dumps(dict(schema_version=1, environment='REC', **{
             r + '_pin': g.sha(k) for r, k in cls.pub.items()})).encode()
@@ -104,7 +104,7 @@ class GateCase(unittest.TestCase):
 
     def build(self):
         commit = self.commit
-        paths = (g.CI, g.TRANSACTION, g.AUDIT) + g.SECURITY_WORKFLOWS
+        paths = (g.CI, g.TRANSACTION, g.AUDIT, g.CMS)
         repository = dict(full_name=g.REPOSITORY)
         self.runs = [dict(id=i, path=p, event='push', head_branch='main', head_sha=commit, status='completed',
                           conclusion='success', run_attempt=1, updated_at=at(hours=1), repository=repository,
@@ -112,10 +112,12 @@ class GateCase(unittest.TestCase):
         names = {n for part in g.STEPS.values() for steps in part.values() for n in steps}
         names |= {'Preserve consolidated REC qualification evidence',
                   'Export qualified immutable REC candidate image', 'Preserve immutable REC candidate image'}
+        names |= set(g.SECURITY_STEPS)
         steps = [dict(name=n, status='completed', conclusion='success') for n in sorted(names)]
         self.jobs = {i: [dict(id=i * 10 + n, name=name, run_id=i, run_attempt=1, head_sha=commit, status='completed',
                               conclusion='success', steps=copy.deepcopy(steps))
-                         for n, name in enumerate(sorted(JOBS) if i == 1 else ['one'])] for i in (1, 2, 3)}
+                         for n, name in enumerate(sorted(JOBS) if i == 1 else
+                                                   ['qualification'] if i == 4 else ['one'])] for i in (1, 2, 3, 4)}
         raw = json.dumps(dict(revision=commit, image_id=IMAGE, scope='github_hosted_synthetic_docker',
                               existing_inventory_unchanged=True, fixture_journal=True, lifecycle=LIFECYCLE,
                               production_authorized=False, activation_executed=False)).encode()
@@ -383,13 +385,16 @@ class ReleaseGateTests(GateCase):
             self.check('required_ci', 'MISSING')
 
     def test_extra_failed_run_on_second_page(self):
-        self.runs += [dict(copy.deepcopy(self.runs[3]), id=1000 + i, path='.github/workflows/extra.yml')
+        self.runs += [dict(copy.deepcopy(self.runs[-1]), id=1000 + i, path='.github/workflows/extra.yml')
                       for i in range(150)]
         self.assertEqual(self.gate()['decision'], 'GO')
         self.runs[-1]['conclusion'] = 'failure'
         self.check('required_ci', 'FAIL')
 
     def test_truncated_pages(self):
+        self.runs += [dict(copy.deepcopy(self.runs[-1]), id=1000 + i, path='.github/workflows/extra.yml')
+                      for i in range(8)]
+        self.assertEqual(self.gate()['decision'], 'GO')
         self.page = None
         self.check('required_ci', 'MISSING')
 
@@ -418,6 +423,33 @@ class ReleaseGateTests(GateCase):
                     self.assertEqual(self.gate()['controls'][control]['status'], 'MISSING', name)
                     row['steps'].remove(step)
                     self.assertEqual(self.gate()['controls'][control]['status'], 'MISSING', name)
+
+    def test_security_steps(self):
+        self.assertEqual(len(set(g.SECURITY_STEPS)), 9)
+        for name in g.SECURITY_STEPS:
+            for field, value, status in (('conclusion', 'failure', 'FAIL'), ('conclusion', 'cancelled', 'FAIL'),
+                                         ('conclusion', 'skipped', 'MISSING'), ('status', 'in_progress', 'MISSING'),
+                                         ('name', 'renamed', 'MISSING')):
+                with self.subTest(name, field=field, value=value):
+                    self.build()
+                    next(s for s in self.jobs[4][0]['steps'] if s['name'] == name)[field] = value
+                    self.check('security_tests', status)
+            self.build()
+            steps = self.jobs[4][0]['steps']
+            steps.append(dict(next(s for s in steps if s['name'] == name)))
+            self.check('security_tests', 'MISSING')
+        for field, value, status in (('name', 'other', 'MISSING'), ('conclusion', 'failure', 'FAIL'),
+                                     ('run_attempt', 2, 'MISSING'), ('head_sha', 'c' * 40, 'MISSING')):
+            with self.subTest(field=field):
+                self.build()
+                self.jobs[4][0][field] = value
+                self.check('security_tests', status)
+        self.build()
+        self.jobs[4].append(copy.deepcopy(self.jobs[4][0]))
+        self.check('security_tests', 'MISSING')
+        self.build()
+        del self.runs[3]
+        self.check('security_tests', 'MISSING')
 
     def test_commit_and_image(self):
         self.compare['status'] = 'diverged'
