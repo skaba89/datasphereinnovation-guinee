@@ -3,8 +3,20 @@
 **Décision au 1er décembre 2026 : BLOCKED.** Aucun déploiement, aucune activation, aucune action de production.
 
 Aucun score global n'est annoncé. La seule mesure recevable est celle du Release Gate sur le commit candidat
-(`docs/RELEASE_GATE.md`) : nombre de contrôles PASS sur 18. La dernière exécution réelle, sur `ec4f77e5`, donnait 5/18 et
-précède ce travail ; elle doit être refaite sur la tête finale de `main`.
+(`docs/RELEASE_GATE.md`) : nombre de contrôles PASS sur 18. Dernière exécution réelle
+le 1er décembre 2026 : **11/18 PASS, 0 FAIL, 7 MISSING** (code 2), avant ce travail 5/18 sur `ec4f77e5`.
+
+- Commit : `e349f5a466fd87249cb96e2456ca523771c09344` (10/10 jobs verts sur `main`)
+- Image CI : `sha256:6ddf26608efc1a87b2a46f4879d18de8ce02f2b6a589b236ee4cc87ae238170e` (artefact de l'exécution 46588382276, rechargé et vérifié localement)
+- PASS : commit, image, CI requise, tests unitaires, intégration, navigateur, sécurité, dépendances, transaction
+  (21 scénarios), rollback, documentation
+- MISSING : sauvegarde locale, sauvegarde distante, restauration indépendante, compatibilité des données, validation
+  métier signée, autorisations, supervision. Toutes exigent les clés ou l'hôte réels.
+- Recette métier de cette image exacte : 8/8 contrôles PASS, isolée, données synthétiques, antivirus émulé. Non signée,
+  donc non comptée.
+
+Ce candidat ne peut pas obtenir GO tel quel : les empreintes publiques sont lues dans le commit évalué. La PR ajoutant
+`deploy/rec-release-trust.json` produira un nouveau commit et une nouvelle image, sur lesquels tout est à réévaluer.
 
 ## État par niveau
 

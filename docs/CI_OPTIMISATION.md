@@ -48,6 +48,10 @@ pouvaient pas échouer. Ils sont désormais bloquants.
 
 ## Mesures après
 
+Push `e349f5a4` sur `main`, 01/12/2026 (un seul lot mesuré) : 4 exécutions, 10 jobs, tous réussis ; attente en file 2 à
+3 s par job ; job CMS unique 17 s ; durée totale 863 s, toujours fixée par `real-docker-transaction` (860 s). Le gain porte
+sur la file et les jobs, pas sur la durée d'un lot isolé.
+
 Les valeurs réelles sont celles des exécutions de la PR qui introduit ce fichier, reportées dans sa description.
 Pour les relire :
 
