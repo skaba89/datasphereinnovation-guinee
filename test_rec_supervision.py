@@ -501,7 +501,7 @@ class SupervisionTests(unittest.TestCase):
         self.values['memory']='FAIL'
         result=self.run_cycle()
         self.assertEqual((result['delivery'],result['cycle_completed']),('RETRY',True))
-        for _ in range(15):
+        for _ in range(16):
             result=self.run_cycle()
         self.assertEqual(result['outbox']['pending_age'],'FAIL')
         self.assertFalse(result['cycle_completed'])

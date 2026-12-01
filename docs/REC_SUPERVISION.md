@@ -63,7 +63,7 @@ sudo test -d /var/lib/dsig-rec-transaction/operational
 sudo test -d /var/lib/dsig-rec-transaction/rehearsal
 sudo install -d -o root -g root -m 0700 /etc/dsig-rec/dynamic-monitor /etc/dsig-rec/dynamic-monitor/scripts
 git ls-files '*.py' ':!*/*' ':!test_*' | xargs -d '\n' sudo install -o root -g root -m 0600 -t /etc/dsig-rec/dynamic-monitor
-sudo install -o root -g root -m 0600 scripts/{rec_alert_outbox,rec_incident_state,rec_operations_health,rec_b2,monitor-rec}.py /etc/dsig-rec/dynamic-monitor/scripts/
+sudo install -o root -g root -m 0600 scripts/{rec_alert_outbox.py,rec_incident_state.py,rec_operations_health.py,rec_b2.py,monitor-rec.py} /etc/dsig-rec/dynamic-monitor/scripts/
 ```
 
 Répertoire commun avec l'unité dynamic-monitor existante : sauvegarder le précédent contenu s'il existe
@@ -89,7 +89,7 @@ sudo install -o root -g root -m 0644 deploy/systemd/dsig-rec-supervision{,-deadm
 sudo systemd-analyze verify /etc/systemd/system/dsig-rec-supervision{,-deadman}.{service,timer}
 sudo systemctl daemon-reload
 sudo systemctl start dsig-rec-supervision.service
-sudo journalctl -u dsig-rec-supervision.service -n 1 -o cat --no-pager | python3 -m json.tool
+sudo journalctl -t dsig-rec-supervision -n 1 -o cat --no-pager | python3 -m json.tool
 sudo systemctl start dsig-rec-supervision-deadman.service
 sudo systemctl start 'dsig-rec-alert@dsig-rec-supervision-deadman.service'
 ```
@@ -111,8 +111,8 @@ sudo systemctl disable --now dsig-rec-supervision.timer dsig-rec-supervision-dea
 Toujours commencer par lire le dernier rapport et l'historique :
 
 ```bash
-sudo journalctl -u dsig-rec-supervision.service -n 1 -o cat --no-pager | python3 -m json.tool
-sudo journalctl -u dsig-rec-supervision.service --since '-2h' -o cat --no-pager | grep '^{' | jq -c '{observed_utc,status,event,failed}'
+sudo journalctl -t dsig-rec-supervision -n 1 -o cat --no-pager | python3 -m json.tool
+sudo journalctl -t dsig-rec-supervision --since '-2h' -o cat --no-pager | grep '^{' | jq -c '{observed_utc,status,event,failed}'
 ```
 
 **A. Service indisponible ou saturé**
@@ -161,7 +161,7 @@ l'alerte persiste jusqu'au cycle suivant. Le reçu est une preuve locale ; seul 
 **E. Dérive ou observation impossible**
 
 ```bash
-sudo python3 /etc/dsig-rec/dynamic-monitor/rec_registry_cli.py status
+sudo python3 -B /etc/dsig-rec/dynamic-monitor/rec_registry_cli.py status
 docker inspect --format '{{.Id}} {{.Image}} {{.State.StartedAt}}' dsig-rec-dsig-1
 sudo sha256sum /etc/dsig-rec/compose.rec.approved.json /etc/dsig-rec/releases/*/compose.approved.json
 sudo stat /run/dsig-deployment/global.lock
@@ -198,11 +198,11 @@ timedatectl
 Noter l'heure de début (`date -u +%FT%TZ`). À T0, T+24 h, T+48 h et T+72 h :
 
 - [ ] `systemctl list-timers --all 'dsig-rec-supervision*'` : deux timers actifs.
-- [ ] `sudo journalctl -u dsig-rec-supervision.service --since '-24h' -o cat --no-pager | grep -c '"cycle_completed": true'` : environ 1 200 ou plus (un cycle dure moins de 10 s).
-- [ ] `sudo journalctl -u dsig-rec-supervision.service --since '-24h' -o cat --no-pager | grep -c '"cycle_completed": false'` : 0.
-- [ ] `sudo journalctl -u dsig-rec-supervision.service --since '-24h' -o cat --no-pager | grep '^{' | jq -r '.failed[]' | sort | uniq -c` : chaque alerte expliquée.
-- [ ] `sudo journalctl -u dsig-rec-supervision-deadman.service --since '-24h' -o cat --no-pager | grep -c '"status": "FAIL"'` : 0.
-- [ ] `sudo journalctl -u dsig-rec-supervision.service --since '-24h' -o cat --no-pager | grep -ciE 'token|password|@'` : 0.
+- [ ] `sudo journalctl -t dsig-rec-supervision --since '-24h' -o cat --no-pager | grep -c '"cycle_completed": true'` : environ 1 200 ou plus (un cycle dure moins de 10 s).
+- [ ] `sudo journalctl -t dsig-rec-supervision --since '-24h' -o cat --no-pager | grep -c '"cycle_completed": false'` : 0.
+- [ ] `sudo journalctl -t dsig-rec-supervision --since '-24h' -o cat --no-pager | grep '^{' | jq -r '.failed[]' | sort | uniq -c` : chaque alerte expliquée.
+- [ ] `sudo journalctl -t dsig-rec-supervision-deadman --since '-24h' -o cat --no-pager | grep -c '"status": "FAIL"'` : 0.
+- [ ] `sudo journalctl -t dsig-rec-supervision --since '-24h' -o cat --no-pager | grep -ciE 'token|password|@'` : 0.
 - [ ] `docker inspect --format '{{.RestartCount}} {{.State.OOMKilled}} {{.State.StartedAt}}' dsig-rec-dsig-1` : `0 false`, date inchangée hors déploiement.
 - [ ] Après 04:20 UTC, dernier rapport : `backup_local`, `backup_remote_receipt` et `backup_units` à PASS, chaque jour.
 
