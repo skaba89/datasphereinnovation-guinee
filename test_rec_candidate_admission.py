@@ -614,6 +614,19 @@ class SuiteTests(Case):
         tag = next(c for c in self.calls if c[1] == 'build')
         self.assertEqual(self.calls[-1], ['/usr/bin/docker', 'image', 'rm', tag[tag.index('-t') + 1]])
 
+    @unittest.skipUnless(os.path.isfile('/bin/sh'), 'POSIX shell required')
+    def test_suite_command_keeps_python_out_of_pid_1_and_its_verdict(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / 'python'
+            fake.write_text(chr(10).join(('#!/bin/sh', 'echo $PPID', 'exit $CODE', '')))
+            fake.chmod(0o700)
+            for code in ('0', '1'):
+                env = dict(os.environ, PATH=tmp + os.pathsep + os.environ['PATH'], CODE=code)
+                child = subprocess.Popen(['/bin/sh', '-ec', admission.SUITE[admission.SUITE.index('{'):]], env=env,
+                                         stdout=subprocess.PIPE)
+                output = child.communicate(timeout=30)[0]
+                self.assertEqual((child.returncode, int(output)), (int(code), child.pid))
+
     def test_tag_moved_during_build(self):
         with self.assertRaises(admission.Blocked):
             self.run_suite(b'Ran 1 test in 1s\n\nOK\n', moved=True)

@@ -391,8 +391,9 @@ operations.encrypted_backup(db, archive, pathlib.Path.cwd() / "dist")
 print(json.dumps({"facts": facts, "written": written}))
 print(base64.b64encode(archive.read_bytes()).decode("ascii"))
 """
+# Not exec: as PID 1 the tests that bind a socket peer to its process are rightly refused.
 SUITE = ('mkdir /tmp/suite && tar -xf - -C /tmp/suite && cd /tmp/suite && '
-         'exec env DSIG_ENV=REC PYTHONDONTWRITEBYTECODE=1 python -m unittest')
+         '{ env DSIG_ENV=REC PYTHONDONTWRITEBYTECODE=1 python -m unittest || exit 1; }')
 DERIVATIVE = """ARG BASE_IMAGE
 FROM ${BASE_IMAGE}
 USER root
