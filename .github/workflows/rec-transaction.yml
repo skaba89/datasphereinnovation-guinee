@@ -2,13 +2,29 @@ name: REC transaction qualification
 on:
   pull_request:
     branches: [main]
-    paths: ['rec_*.py', 'prod_authorization.py', 'prod_private_replay.py', 'operations.py', 'server.py', 'Dockerfile', 'requirements.txt', 'scripts/rec_transaction_lab.py', 'scripts/rec-transaction-lab/**', '.github/workflows/rec-transaction.yml']
+    paths: ['*.py', 'dist/**', 'scripts/rec*business*.py', 'rec_*.py', 'prod_authorization.py', 'prod_private_replay.py', 'operations.py', 'server.py', 'Dockerfile', 'requirements.txt', 'scripts/rec_transaction_lab.py', 'scripts/rec-transaction-lab/**', '.github/workflows/rec-transaction.yml']
   push:
     branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  candidate-business:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Measure business acceptance inside the isolated candidate
+        run: |
+          set -euo pipefail
+          python -m pip install -q -r requirements.txt
+          docker build -q --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" -t dsig-business:ci .
+          echo '{"scope":"ci-placeholder"}' > "$RUNNER_TEMP/report.json"
+          python scripts/rec-candidate-business.py "$(git rev-parse HEAD)" "$(docker image inspect --format '{{.Id}}' dsig-business:ci)" \
+            --qualification-report "$RUNNER_TEMP/report.json" --output "$RUNNER_TEMP/business.json"
   real-docker-transaction:
     runs-on: ubuntu-24.04
     timeout-minutes: 60

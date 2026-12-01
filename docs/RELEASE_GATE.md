@@ -63,7 +63,7 @@ Chaque fichier ci-dessous provient d'une exécution réelle. Ne jamais saisir un
 - `local_backup.json` : `archive`, `archive_sha256`, `archive_size`, `encrypted`, `created_at`, `production_authorized` (false).
 - `remote_backup.json` : reçu `rec_b2_independent_download` produit par `qualify-rec-restore.py download`.
 - `independent_restore.json` : rapport de `qualify-rec-restore.py run`, avec `--image` de la version source puis `--image "$IMAGE"`.
-- `business_validation.json` : `scope` = `rec_business_acceptance_isolated`, `status`, `isolated`, `synthetic_data`, `qualification_report_sha256` (champ `controls.immutable_image.facts.report_sha256` d'une première évaluation), `checks` (les huit contrôles de `rec_business_evidence.py`), `production_authorized`.
+- `business_validation.json` : `scope` = `rec_business_acceptance_isolated`, `status`, `isolated`, `synthetic_data`, `qualification_report_sha256` (champ `controls.immutable_image.facts.report_sha256` d'une première évaluation), `checks` (les huit contrôles de `rec_business_evidence.py`), `production_authorized`. Ne pas l'écrire à la main : `sudo python3 scripts/rec-candidate-business.py SHA sha256:IMAGE --qualification-report report.json --output business_validation.report.json` démarre la candidate sans réseau et mesure chaque contrôle.
 - `authorization_readiness.json` : `scope` = `rec_authorization_readiness`, `revocation_head` (sortie `rec_authority_provision.py status`), `operational_ledger_ready`, `rehearsal_ledger_ready`, `private_keys_offline`, `production_authorized`.
 - `supervision.json` : objet à deux clés, `monitor` (rapport complet `dynamic_rec_monitor`) et `health` (sortie de `scripts/rec_operations_health.py`).
 

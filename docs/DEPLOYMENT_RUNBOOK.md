@@ -28,7 +28,7 @@ done
 sudo stat -c '%U %a %n' /etc/dsig-rec /etc/dsig-rec/releases /etc/dsig-rec/evidence /run/dsig-deployment
 ```
 
-Les quatre dernières lignes doivent afficher `root 700`. Sinon, s'arrêter et analyser : ne pas corriger à l'aveugle.
+Les quatre lignes de `stat` doivent afficher `root 700`. Sinon, s'arrêter et analyser : ne pas corriger à l'aveugle.
 
 ## 2. Admission du candidat
 
