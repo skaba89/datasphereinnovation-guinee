@@ -440,6 +440,7 @@ def unit_suite(image, ref, revision, checkout, *, invoke=command, timeout=3600, 
         tests = int(count[0]) if len(count) == 1 else 0
         return dict(passed=run.returncode == 0 and tests > 0 and [v[0] for v in verdict] == ['OK'],
                     tests=tests, exit_code=run.returncode, summary=verdict[-1][1] if verdict else None,
+                    failures=sorted(set(re.findall(r'^(?:FAIL|ERROR): ([\w. ()]{1,200})', text, re.M)))[:20],
                     output_sha256=sha(run.stdout))
     finally:
         subprocess.run([DOCKER, 'image', 'rm', tag], capture_output=True, timeout=60, env=env, check=False)
@@ -531,7 +532,8 @@ def qualify(revision, checkout, backup, key, *, paths=Paths(), owner=0, invoke=c
             suite = runners.suite(image, ref, revision, checkout, invoke=invoke)
             raw['unit_suite'] = suite
             checks['local_regression'] = suite['passed'] is True and suite['tests'] > 0
-            need(checks['local_regression'], 'unit_suite_failed')
+            if not checks['local_regression']:
+                return dict(blocked('qualify', Blocked('unit_suite_failed')), unit_suite=suite)
             need(len(checks) == 8 and all(v is True for v in checks.values()), 'incomplete')
             need(set(runners.containers(invoke)) == containers, 'container_inventory_changed')
             need(read_archive(backup, owner) == (payload, stamp) and store.active() == (pointer, snapshot)
