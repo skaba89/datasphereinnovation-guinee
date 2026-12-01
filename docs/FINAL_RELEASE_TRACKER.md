@@ -13,10 +13,10 @@ Statuts : TODO, IN_PROGRESS, TESTING, CI_PENDING, CI_FAILED, BLOCKED, MERGED, QU
 | 6 | P0 | Validation métier | — | #728 | `51bad13` | 41/41 | MERGED |
 | 7 | P0 | Résilience sur vrai Docker | 1, 2, 3 | #724 | `22ef7d6` | 41/41 | MERGED |
 | 8 | P0 | Release Gate, audit des dépendances | 4, 5, 6, 7 | #725 | `1f326f7` | 43/43 | MERGED |
-| 9 | P1 | Optimisation CI | — | — | — | — | TODO |
+| 9 | P1 | Optimisation CI | — | #731 | `3b43563` | 10/10 | MERGED |
 | 10 | P1 | Supervision | 3 | #729 | `5a7967f` | 41/41 | MERGED |
 | 11 | P0 | Admission du candidat (maillon absent découvert) | 5 | #727 | `ca8f646` | 43/43 | MERGED |
-| 12 | P0 | Intégration 6/8, journaux, documentation | 6, 8, 10 | PR portant ce fichier | — | — | CI_PENDING |
+| 12 | P0 | Intégration 6/8, journaux, documentation | 6, 8, 10 | #730 | `fd11696` | 44/44 | MERGED |
 | — | Séc. | Pillow 13 | — | #726 | `1051d51` | 40/40 | MERGED |
 
 ## Preuves, critères et restes
@@ -27,10 +27,10 @@ Statuts : TODO, IN_PROGRESS, TESTING, CI_PENDING, CI_FAILED, BLOCKED, MERGED, QU
 | 4 | tests Linux et Windows, provisionnement réel en conteneur jetable | cérémonie réelle des clés | opérateur |
 | 5 | 3 images réelles, aller-retour de version, perte de lignes refusée | téléchargement B2 réel, clés réelles, RPO/RTO réels | opérateur |
 | 6, 12 | 48 sondes réelles dans le candidat isolé : 8/8 contrôles ; refus observés sans antivirus et sous limitation | même mesure en REC après activation | antivirus émulé en isolation |
-| 8 | exécution réelle en lecture seule sur `ec4f77e5` : BLOCKED, 5/18 ; mauvaise image : NO-GO | GO avec preuves réelles | `deploy/rec-release-trust.json` absent tant que les clés n'existent pas |
+| 8 | exécution réelle en lecture seule sur `e349f5a4` et son image CI : BLOCKED, 11/18, 0 FAIL, 7 MISSING ; mauvaise image (`ec4f77e5`) : NO-GO | GO avec preuves réelles | `deploy/rec-release-trust.json` absent tant que les clés n'existent pas |
 | 10 | vrais serveurs TLS/HTTP locaux, `systemd-analyze verify` | systemd réel, envois réels, 72 h | dead-man sur le même hôte |
 | 11 | load, verify, qualify, register sur vrai Docker ; 1899 tests dans l'image chargée | artefact et preuve GitHub réels | sémantique d'ID d'image si CI et VPS diffèrent |
-| 9 | — | mesures avant/après | environ 40 workflows par push saturent la file |
+| 9 | `main` `e349f5a4` : 4 exécutions, 10 jobs ; attente en file 2 à 3 s | — | chemin critique inchangé (`real-docker-transaction`, 860 s) |
 
 ## Défauts réels trouvés et corrigés
 
