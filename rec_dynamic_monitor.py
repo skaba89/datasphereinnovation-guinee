@@ -2,8 +2,10 @@
 
 This is an additive monitor, not a replacement for the deployed 25-check monitor.
 """
+import contextlib
 import json
 import os
+import stat
 import subprocess
 from pathlib import Path
 
@@ -16,14 +18,45 @@ FLAGS = dict(automatic_remediation=False, activation_executed=False,
              startup_authorized=False, production_authorized=False)
 
 
+def flock_held(info, table='/proc/locks'):
+    wanted='%02x:%02x:%d' % (os.major(info.st_dev),os.minor(info.st_dev),info.st_ino)
+    for line in Path(table).read_text().splitlines():
+        fields=line.split()
+        if len(fields)>5 and fields[1]=='FLOCK' and fields[5]==wanted:
+            return True
+    return False
+
+
+@contextlib.contextmanager
+def observed_lock(path, owner=0):
+    """Detect a deployment before and after, without ever taking its lock."""
+    def check():
+        fd=os.open(path.parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+        try:
+            checked_dir(fd,owner)
+            info=os.stat(path.name,dir_fd=fd,follow_symlinks=False)
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid!=owner
+                    or stat.S_IMODE(info.st_mode)!=0o600 or info.st_nlink!=1):
+                raise ValueError('unsafe lock')
+            if flock_held(info):
+                raise BlockingIOError('deployment lock held')
+        finally:
+            os.close(fd)
+    check()
+    try:
+        yield
+    finally:
+        check()
+
+
 def sample(*, registry=REGISTRY, lock=LOCK, canonical_path=Path(CANONICAL),
-           journal_path=None, owner=0, invoke=command):
+           journal_path=None, owner=0, invoke=command, guard=None):
     checks = {'registry':False,'canonical_file':False,'runtime':False,
               'registry_stable':False,'journal':False}
     result = dict(status='FAIL',scope='dynamic_rec_monitor',checks=checks,
                   runtime_checks={},active_release=None,journal_state=None,**FLAGS)
     try:
-        with exclusive_lock(lock,owner), Registry(registry,owner=owner) as store:
+        with (guard or exclusive_lock)(lock,owner), Registry(registry,owner=owner) as store:
             store.inventory()
             pointer,snapshot=store.active()
             revision=pointer['active_release']
@@ -68,7 +101,7 @@ def main():
     if os.geteuid()!=0:
         report=dict(status='FAIL',reason='root_required',**FLAGS)
     else:
-        report=sample(journal_path=Path('/etc/dsig-rec/transactions'))
+        report=sample(journal_path=Path('/etc/dsig-rec/transactions'),guard=observed_lock)
     print(json.dumps(report,sort_keys=True))
     return 0 if report['status']=='PASS' else 75 if report['status']=='DEFERRED' else 1
 

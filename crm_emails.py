@@ -44,8 +44,11 @@ def schema(db):
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
     db.execute('CREATE INDEX IF NOT EXISTS crm_email_log_opportunity ON crm_email_log(opportunity_id,created_at)')
     if not db.execute('SELECT 1 FROM email_templates LIMIT 1').fetchone():
-        db.executemany('INSERT INTO email_templates(id,code,language,name,subject,body) VALUES (?,?,?,?,?,?)',
-                       [(str(uuid.uuid4()), *t) for t in DEFAULTS])
+        # One statement checks and seeds under the write lock, so racing connections cannot seed twice.
+        rows = [(str(uuid.uuid4()), *t) for t in DEFAULTS]
+        db.execute('INSERT INTO email_templates(id,code,language,name,subject,body) SELECT * FROM (VALUES '
+                   + ','.join(['(?,?,?,?,?,?)'] * len(rows))
+                   + ') WHERE NOT EXISTS (SELECT 1 FROM email_templates)', [v for row in rows for v in row])
 
 
 def _text(value, limit, multiline=False):

@@ -11,6 +11,8 @@ UNITS = {
     'dsig-rec-backup-audit.service',
     'dsig-rec-backup.service',
     'dsig-rec-monitor.service',
+    'dsig-rec-supervision.service',
+    'dsig-rec-supervision-deadman.service',
     'test',
 }
 ADDRESS = re.compile(r'[A-Za-z0-9.!#$%&\'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}')
