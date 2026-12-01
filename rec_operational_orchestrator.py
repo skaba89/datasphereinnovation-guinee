@@ -91,7 +91,8 @@ class Paths:
     operational: Path = Path('/var/lib/dsig-rec-transaction/operational')
     archive: Path = Path('/var/lib/dsig-rec-transaction/archive')
     backups: Path = Path('/var/lib/dsig-rec-transaction/backups')
-    rehearsal_ledger: Path = Path('/etc/dsig-rec/ledgers/rec-rehearsal-ledger.sqlite3')
+    # The ledger already in service on REC: its consumed approvals must stay consumed.
+    rehearsal_ledger: Path = Path('/etc/dsig-rec/authority/rec-rehearsal-ledger.sqlite3')
     operational_ledger: Path = Path('/etc/dsig-rec/ledgers/rec-operational-ledger.sqlite3')
     revocations: Path = Path('/etc/dsig-rec/revocations')
 

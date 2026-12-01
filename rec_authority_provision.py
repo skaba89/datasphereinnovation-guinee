@@ -21,6 +21,8 @@ from rec_registry_reader import checked_dir,read_private
 
 LEDGERS=dict(rehearsal=rec_approval_replay,operational=rec_operational_ledger)
 NAMES={name for pair in FILES.values() for name in pair}
+# The executor keeps using the rehearsal ledger already in service here; a second one would forget consumed approvals.
+REHEARSAL_LEDGER=Path('/etc/dsig-rec/authority')/rec_approval_replay.FILENAME
 PRIVATE_SUFFIXES=('.pem','.key','.p8','.pk8','.nonces')
 
 
@@ -181,7 +183,7 @@ def init_ledger(kind,directory,revocations,*,owner=0):
     module=LEDGERS[kind]
     path=Path(directory)/module.FILENAME
     os.close(opened(directory,owner))
-    if os.path.lexists(path):
+    if os.path.lexists(path) or kind=='rehearsal' and os.path.lexists(REHEARSAL_LEDGER):
         raise FileExistsError('ledger already exists')
     fd=opened(revocations,owner)
     try:

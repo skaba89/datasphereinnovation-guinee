@@ -290,6 +290,20 @@ class LedgerTests(Base):
         self.assertEqual(path.read_bytes(),before)
         self.assertFalse((self.revocations/'ledger-operational.initialized').exists())
 
+    def test_rehearsal_ledger_in_service_elsewhere_is_never_replaced(self):
+        from unittest.mock import patch
+        import rec_operational_orchestrator as orchestrator
+        self.assertEqual(orchestrator.Paths().rehearsal_ledger,provision.REHEARSAL_LEDGER)
+        live=self.root/'in-service.sqlite3'
+        live.write_bytes(b'kept')
+        with patch.object(provision,'REHEARSAL_LEDGER',live):
+            with self.assertRaises(FileExistsError):
+                self.init('rehearsal')
+            self.init('operational')
+        self.assertEqual(live.read_bytes(),b'kept')
+        self.assertEqual([p.name for p in self.ledgers.iterdir()],[rec_operational_ledger.FILENAME])
+        self.assertFalse((self.revocations/'ledger-rehearsal.initialized').exists())
+
     def test_requires_revocation_list(self):
         (self.revocations/revocation.NAME).unlink()
         with self.assertRaises(OSError):

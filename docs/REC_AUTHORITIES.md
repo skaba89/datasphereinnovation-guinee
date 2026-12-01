@@ -120,12 +120,21 @@ $P init-revocations --directory /etc/dsig-rec/revocations
 $P install --source /tmp/dsig-autorites --destination /etc/dsig-rec/authorities/gen-0001 \
   --revocations /etc/dsig-rec/revocations \
   --rehearsal-pin PIN_REHEARSAL --operational-pin PIN_OPERATIONAL --business-pin PIN_BUSINESS
-$P init-ledger --kind rehearsal --directory /etc/dsig-rec/ledgers --revocations /etc/dsig-rec/revocations
 $P init-ledger --kind operational --directory /etc/dsig-rec/ledgers --revocations /etc/dsig-rec/revocations
 sudo chattr +a /etc/dsig-rec/revocations/rec-authority-revocations.jsonl
-sudo chattr +i /etc/dsig-rec/revocations/ledger-rehearsal.initialized /etc/dsig-rec/revocations/ledger-operational.initialized
+sudo chattr +i /etc/dsig-rec/revocations/ledger-operational.initialized
 $P status --directory /etc/dsig-rec/authorities/gen-0001 --revocations /etc/dsig-rec/revocations \
   --rehearsal-pin PIN_REHEARSAL --operational-pin PIN_OPERATIONAL --business-pin PIN_BUSINESS
+```
+
+Le registre anti-rejeu de répétition existe déjà sur la REC (`/etc/dsig-rec/authority/rec-rehearsal-ledger.sqlite3`) :
+l'exécuteur continue à l'utiliser et `init-ledger --kind rehearsal` refuse d'en créer un second. Il n'est ni déplacé, ni
+copié, ni vidé. La clé publique de répétition historique du même répertoire est révoquée **avant** `install`, qui doit
+recevoir une nouvelle clé :
+
+```bash
+OLD=$(sudo sha256sum /etc/dsig-rec/authority/rec-authority-public.raw | cut -c1-64)
+$P revoke --directory /etc/dsig-rec/revocations --role rehearsal --pin "$OLD" --reason rotation
 ```
 
 Saisir les pins notés à l'étape 3, jamais ceux lus dans `/tmp/dsig-autorites`. Toute sortie autre que `"status": "PASS"` impose l'arrêt. Si un registre existe déjà, ne pas exécuter `init-ledger` pour ce type : conserver le registre. Noter `revocation_head` **hors du VPS**. Le marqueur `ledger-*.initialized` interdit une seconde initialisation même si le registre a disparu : c'est un incident, pas une raison de recréer le registre.
