@@ -80,7 +80,11 @@ def connect(path=None):
         status TEXT NOT NULL DEFAULT 'NOUVELLE')""")
     # V174: optional phone / WhatsApp (additive column; older images ignore it).
     if 'telephone' not in {row[1] for row in db.execute('PRAGMA table_info(requests)')}:
-        db.execute("ALTER TABLE requests ADD COLUMN telephone TEXT NOT NULL DEFAULT ''")
+        with db:
+            # Another connection may have migrated since the check: look again under the write lock.
+            db.execute('BEGIN IMMEDIATE')
+            if 'telephone' not in {row[1] for row in db.execute('PRAGMA table_info(requests)')}:
+                db.execute("ALTER TABLE requests ADD COLUMN telephone TEXT NOT NULL DEFAULT ''")
     db.execute("""CREATE TABLE IF NOT EXISTS request_events (
         id INTEGER PRIMARY KEY, request_id TEXT NOT NULL REFERENCES requests(id),
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
