@@ -1,0 +1,40 @@
+name: REC transaction qualification
+on:
+  pull_request:
+    branches: [main]
+    paths: ['rec_*.py', 'prod_authorization.py', 'prod_private_replay.py', 'operations.py', 'server.py', 'Dockerfile', 'requirements.txt', 'scripts/rec_transaction_lab.py', 'scripts/rec-transaction-lab/**', '.github/workflows/rec-transaction.yml']
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-docker-transaction:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build application and private daemon images
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/in"
+          docker build -q -t dsig-lab:base .
+          docker save -o "$RUNNER_TEMP/in/image.tar" dsig-lab:base
+          docker build -q -t dsig-lab-engine:1 scripts/rec-transaction-lab
+      - name: Run every transaction scenario on a private Docker daemon
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          git archive HEAD | docker run -i --rm --privileged --tmpfs /run -v "$RUNNER_TEMP/in:/in:ro" dsig-lab-engine:1 \
+            sh -c 'mkdir /work; tar xf - -C /work; exec sh /work/scripts/rec-transaction-lab/entry.sh "$@"' sh "${{ github.sha }}" \
+            > "$RUNNER_TEMP/out/rec-transaction-qualification.json"
+      - name: Show report
+        if: always()
+        run: cat "$RUNNER_TEMP/out/rec-transaction-qualification.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rec-transaction-qualification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/out/rec-transaction-qualification.json
+          if-no-files-found: error
+          retention-days: 30

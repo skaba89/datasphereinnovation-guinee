@@ -108,7 +108,7 @@ scp ~/dsig-rec-public/rec-*.raw ~/dsig-rec-public/rec-*.sha256 UTILISATEUR@HOTE:
 sudo /usr/bin/python3 -c 'import cryptography; print(cryptography.__version__)'
 sudo install -d -m 700 /root/dsig-code-REVISION
 git -C /home/ubuntu/datasphereinnovation-guinee archive REVISION | sudo tar -x --no-same-owner -C /root/dsig-code-REVISION
-sudo install -d -m 755 /etc/dsig-rec
+sudo test -d /etc/dsig-rec || sudo install -d -m 700 /etc/dsig-rec
 for d in /etc/dsig-rec/authorities /etc/dsig-rec/revocations /etc/dsig-rec/ledgers; do sudo test -e "$d" && echo "EXISTE DEJA : $d" || sudo install -d -m 700 "$d"; done
 ```
 
