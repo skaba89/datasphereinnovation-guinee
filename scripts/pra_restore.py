@@ -46,7 +46,7 @@ def require_empty_host():
         raise ValueError("custom Docker networks present")
 
 
-def isolation_args(name, image):
+def isolation_args(name, image, worker=None):
     if not re.fullmatch(r"dsig-pra-[0-9a-f]{32}", name):
         raise ValueError("invalid rehearsal name")
     if not re.fullmatch(r"sha256:[0-9a-f]{64}", image):
@@ -56,7 +56,7 @@ def isolation_args(name, image):
             "--tmpfs", "/tmp:rw,nosuid,nodev,size=512m,mode=1777",
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
             "--user", "10001:10001", "--memory", "768m", "--pids-limit", "128",
-            "--log-driver", "none", "--entrypoint", "python", image, "-c", WORKER]
+            "--log-driver", "none", "--entrypoint", "python", image, "-c", worker or WORKER]
 
 
 # Only the backup key is necessary for a structural restore. Fresh admin token
@@ -189,10 +189,10 @@ def run_native(app_root, key, payload, temporary):
                     pass
 
 
-def run_image(image, key, payload):
+def run_image(image, key, payload, *, worker=None):
     """Same rehearsal inside an immutable local image: no network, mount, volume or published port."""
     name = "dsig-pra-" + uuid.uuid4().hex
-    command = isolation_args(name, image)
+    command = isolation_args(name, image, worker)
     actual = docker("image", "inspect", "--format", "{{.Id}}", image,
                     stdout=subprocess.PIPE).stdout.decode().strip()
     if actual != image:

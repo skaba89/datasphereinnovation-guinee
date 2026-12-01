@@ -70,7 +70,9 @@ def retrieve(token,*,commit,run_id,attempt,connection_factory=http.client.HTTPSC
         result.update(status='PASS',metadata_authenticated=connection_factory is http.client.HTTPSConnection,
                       artifact_id=artifact['id'],artifact_digest=artifact['digest'],
                       artifact_size=artifact['size_in_bytes'],git_commit=commit,
-                      run_id=run_id,run_attempt=attempt)
+                      run_id=run_id,run_attempt=attempt,
+                      jobs=[dict(id=j['id'],name=j['name'],conclusion=j['conclusion'])
+                            for j in jobs['jobs']])
     except Exception:
         pass
     return result
