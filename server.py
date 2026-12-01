@@ -134,6 +134,14 @@ def guarded(method):
     return run
 
 
+METHODS = ('GET', 'HEAD', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS')
+
+
+def log_event(event, **values):
+    """One JSON line per event; callers pass no client-supplied text and no address."""
+    sys.stderr.write(json.dumps(dict(event=event, time=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), **values)) + '\n')
+
+
 class Handler(SimpleHTTPRequestHandler):
     timeout = 10
     response_started = False
@@ -168,7 +176,11 @@ class Handler(SimpleHTTPRequestHandler):
 
     def log_request(self, code='-', size='-'):
         # Never log query strings or submitted credentials.
-        self.log_message('%s %s %s',self.command,str(code),str(size))
+        log_event('request', method=self.command if self.command in METHODS else 'OTHER', status=str(int(code)) if isinstance(code, int) else 'unknown')
+
+    def log_error(self, *args):
+        # Parser messages quote the request line, hence possibly a token: the status line above is enough.
+        pass
 
     def send_head(self):
         # The site is a flat bundle; refuse unpublished files and symlink escape.
@@ -544,6 +556,9 @@ def backup_database(destination):
 class BoundedHTTPServer(ThreadingHTTPServer):
     """Cap simultaneous handlers; the reverse proxy must provide additional limits."""
     slots=BoundedSemaphore(32)
+    def handle_error(self,request,client_address):
+        # The default traceback carries the peer address and possibly request data.
+        log_event('error', error=type(sys.exc_info()[1]).__name__)
     def process_request(self,request,client_address):
         if not self.slots.acquire(blocking=False):self.shutdown_request(request);return
         try:super().process_request(request,client_address)

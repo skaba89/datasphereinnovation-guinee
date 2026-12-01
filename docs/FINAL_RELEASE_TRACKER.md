@@ -1,0 +1,56 @@
+# Suivi de finalisation DSIG
+
+Au 1er décembre 2026. « Testé » signifie exécuté en isolation ; rien n'a été exécuté sur le VPS ni en production.
+Statuts : TODO, IN_PROGRESS, TESTING, CI_PENDING, CI_FAILED, BLOCKED, MERGED, QUALIFIED, DEPLOYED, VERIFIED.
+
+| Lot | Prio. | Objet | Dépend de | PR | Tête fusionnée | CI | Statut |
+|---|---|---|---|---|---|---|---|
+| 1 | P0 | Exécuteur Docker REC | 4, 5 | #724 | `22ef7d6` | 41/41 | MERGED |
+| 2 | P0 | Rollback signé | 1, 4 | #724 | `22ef7d6` | 41/41 | MERGED |
+| 3 | P0 | Orchestrateur transactionnel | 1, 2, 4, 5 | #724 | `22ef7d6` | 41/41 | MERGED |
+| 4 | P0 | Autorités Ed25519, révocation | — | #722 | `8235e21` | 40/40 | MERGED |
+| 5 | P0 | Restauration indépendante | — | #723 | `fa15682` | 40/40 | MERGED |
+| 6 | P0 | Validation métier | — | #728 | `51bad13` | 41/41 | MERGED |
+| 7 | P0 | Résilience sur vrai Docker | 1, 2, 3 | #724 | `22ef7d6` | 41/41 | MERGED |
+| 8 | P0 | Release Gate, audit des dépendances | 4, 5, 6, 7 | #725 | `1f326f7` | 43/43 | MERGED |
+| 9 | P1 | Optimisation CI | — | — | — | — | TODO |
+| 10 | P1 | Supervision | 3 | #729 | `5a7967f` | 41/41 | MERGED |
+| 11 | P0 | Admission du candidat (maillon absent découvert) | 5 | #727 | `ca8f646` | 43/43 | MERGED |
+| 12 | P0 | Intégration 6/8, journaux, documentation | 6, 8, 10 | PR portant ce fichier | — | — | CI_PENDING |
+| — | Séc. | Pillow 13 | — | #726 | `1051d51` | 40/40 | MERGED |
+
+## Preuves, critères et restes
+
+| Lot | Preuves exécutées | Critère d'acceptation restant | Risque ou blocage |
+|---|---|---|---|
+| 1, 2, 3, 7 | 21 scénarios sur Docker 29.10.1 en CI : crash, timeout, rejeu, expiration, révocation, rollback réussi et bloqué ; voisins et volume inchangés | exécution sur la REC | attestations métier, restauration et gate synthétiques dans le labo |
+| 4 | tests Linux et Windows, provisionnement réel en conteneur jetable | cérémonie réelle des clés | opérateur |
+| 5 | 3 images réelles, aller-retour de version, perte de lignes refusée | téléchargement B2 réel, clés réelles, RPO/RTO réels | opérateur |
+| 6, 12 | 48 sondes réelles dans le candidat isolé : 8/8 contrôles ; refus observés sans antivirus et sous limitation | même mesure en REC après activation | antivirus émulé en isolation |
+| 8 | exécution réelle en lecture seule sur `ec4f77e5` : BLOCKED, 5/18 ; mauvaise image : NO-GO | GO avec preuves réelles | `deploy/rec-release-trust.json` absent tant que les clés n'existent pas |
+| 10 | vrais serveurs TLS/HTTP locaux, `systemd-analyze verify` | systemd réel, envois réels, 72 h | dead-man sur le même hôte |
+| 11 | load, verify, qualify, register sur vrai Docker ; 1899 tests dans l'image chargée | artefact et preuve GitHub réels | sémantique d'ID d'image si CI et VPS diffèrent |
+| 9 | — | mesures avant/après | environ 40 workflows par push saturent la file |
+
+## Défauts réels trouvés et corrigés
+
+| Défaut | Correction |
+|---|---|
+| Aucun exécuteur : 50 modules `rec_*` sur 132 sans appelant | #724 |
+| Aucun producteur des preuves ni de l'entrée de registre | #727 |
+| Demande de prospect perdue (503) lors de premières connexions simultanées | #728, reproduit 5/40 avant, 0/60 après |
+| Tables `sqliteX…` invisibles à la comparaison de restauration | #723 |
+| `export-offsite.py` affichait PASS en ignorant des archives | #723 |
+| Supervision tenant le verrou de déploiement | #729 |
+| Pillow 12.3.0 vulnérable | #726 |
+| Journaux recopiant du texte fourni par le client | lot 12 |
+| Formats métier et gate incompatibles | lot 12 |
+
+## Actions opérateur
+
+1. `docker info --format '{{.ServerVersion}} {{.Driver}} {{json .DriverStatus}}'` sur le VPS (lecture seule).
+2. Protéger `main` sur GitHub : aucune règle n'existe aujourd'hui.
+3. Cérémonie des clés, puis PR relue ajoutant `deploy/rec-release-trust.json`.
+4. Sauvegarde, export B2, retéléchargement et restauration avec les vraies clés.
+5. Sauvegarder `dsig-contact-data`, non couvert, et décider d'une rétention (aucune n'est automatisée).
+6. Accord explicite d'activation REC.

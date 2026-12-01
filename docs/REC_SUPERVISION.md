@@ -61,13 +61,15 @@ sudo /usr/bin/python3 -I -c 'import cryptography'
 sudo test -f /run/dsig-deployment/global.lock
 sudo test -d /var/lib/dsig-rec-transaction/operational
 sudo test -d /var/lib/dsig-rec-transaction/rehearsal
+# Répertoire commun avec l'unité dynamic-monitor existante : sauvegarder AVANT toute écriture, une seule fois.
+if sudo test -d /etc/dsig-rec/dynamic-monitor; then
+  sudo test ! -e /root/dynamic-monitor.avant
+  sudo cp -a /etc/dsig-rec/dynamic-monitor /root/dynamic-monitor.avant
+fi
 sudo install -d -o root -g root -m 0700 /etc/dsig-rec/dynamic-monitor /etc/dsig-rec/dynamic-monitor/scripts
 git ls-files '*.py' ':!*/*' ':!test_*' | xargs -d '\n' sudo install -o root -g root -m 0600 -t /etc/dsig-rec/dynamic-monitor
 sudo install -o root -g root -m 0600 scripts/{rec_alert_outbox.py,rec_incident_state.py,rec_operations_health.py,rec_b2.py,monitor-rec.py} /etc/dsig-rec/dynamic-monitor/scripts/
 ```
-
-Répertoire commun avec l'unité dynamic-monitor existante : sauvegarder le précédent contenu s'il existe
-(`sudo cp -a /etc/dsig-rec/dynamic-monitor /root/dynamic-monitor.avant`).
 
 Identifiants Telegram, saisis dans l'éditeur, jamais en argument (`{"token":"…","chat_id":"…"}`) :
 
