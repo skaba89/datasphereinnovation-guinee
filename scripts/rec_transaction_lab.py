@@ -160,10 +160,12 @@ class World:
         self.keys = Keys()
         for cid in rec_ids():
             docker('rm', '-f', cid)
-        for path in (P.registry, P.evidence, P.qualification, P.rehearsal_ledger.parent, P.revocations, STATE):
+        for path in (P.registry, P.evidence, P.qualification, P.rehearsal_ledger.parent, P.operational_ledger.parent,
+                     P.revocations, STATE):
             shutil.rmtree(path, ignore_errors=True)
         for path in (P.compose, P.registry, P.evidence, P.qualification, STATE, P.journal, P.operational,
-                     P.archive, P.backups, P.rehearsal_ledger.parent, P.revocations, P.lock.parent):
+                     P.archive, P.backups, P.rehearsal_ledger.parent, P.operational_ledger.parent, P.revocations,
+                     P.lock.parent):
             private(path)
         write(P.lock, b'')
         rec_approval_replay.initialize(P.rehearsal_ledger)

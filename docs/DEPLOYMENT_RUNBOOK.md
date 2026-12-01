@@ -25,10 +25,10 @@ for d in /etc/dsig-rec/qualification /etc/dsig-rec/envelopes /var/lib/dsig-rec-t
          /var/lib/dsig-rec-transaction/archive /var/lib/dsig-rec-transaction/backups; do
   sudo test -e "$d" && echo "EXISTE DEJA : $d" || sudo install -d -m 700 "$d"
 done
-sudo stat -c '%U %a %n' /etc/dsig-rec /etc/dsig-rec/releases /etc/dsig-rec/evidence /run/dsig-deployment
+sudo stat -c '%U %a %n' /etc/dsig-rec /etc/dsig-rec/authority /etc/dsig-rec/releases /etc/dsig-rec/evidence /run/dsig-deployment
 ```
 
-Les quatre lignes de `stat` doivent afficher `root 700`. Sinon, s'arrêter et analyser : ne pas corriger à l'aveugle.
+Les cinq lignes de `stat` doivent afficher `root 700`. Sinon, s'arrêter et analyser : ne pas corriger à l'aveugle.
 
 ## 2. Admission du candidat
 
@@ -41,7 +41,7 @@ sudo -i
 set -u
 cd /opt/dsig-release/SHA_CIBLE
 TARGET=SHA_CIBLE
-tx() { python3 -B rec_operational_cli.py --authorities /etc/dsig-rec/authorities/gen-0001 \
+tx() { /root/dsig-admission-venv/bin/python -B rec_operational_cli.py --authorities /etc/dsig-rec/authorities/gen-0001 \
   --rehearsal-pin PIN_REPETITION --operational-pin PIN_OPERATIONNEL --business-pin PIN_METIER \
   --revocation-head TETE_REVOCATION "$@"; }
 E=/etc/dsig-rec/envelopes
