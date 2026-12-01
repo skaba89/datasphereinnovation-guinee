@@ -286,9 +286,7 @@ class Orchestrator:
         def body(result):
             with self.session() as s:
                 need(not os.listdir(s.log.fd) and not os.listdir(s.storage.fd), 'previous_transaction_not_archived')
-                pointer, raw = s.store.active()
-                # The rollback pointer restoration is byte-exact on the canonical form.
-                need(raw == canonical(pointer), 'pointer_not_canonical')
+                pointer, _ = s.store.active()
                 proofs = evidence(self.p.evidence, target, self.owner)
                 bound = passed(capture(s.store, target, *proofs), 'promotion_evidence_rejected')
                 source, config = s.store.release(pointer['active_release'])
@@ -440,7 +438,7 @@ class Orchestrator:
             persist(s.storage.fd, ATTEMPT, canonical(dict(
                 schema_version=1, transaction_id=record['transaction_id'], journal_head=head,
                 envelope_sha256=hashlib.sha256(sign_bytes(envelope)).hexdigest(),
-                pointer=pointer, pointer_sha256=sha(pointer_raw), data=before,
+                pointer_raw=pointer_raw.decode('utf-8'), pointer_sha256=sha(pointer_raw), data=before,
                 command_sha256=plan['command_plan_sha256'], production_authorized=False)))
             passed(install_config(s.storage, s.store, s.fd, expected_head=head, expected_source_sha256=sha(source_raw),
                                   expected_target_sha256=sha(target_raw), owner=self.owner), 'configuration_rejected')
@@ -644,9 +642,10 @@ class Orchestrator:
                                                expected_baseline_sha256=record['events'][2]['evidence_sha256'],
                                                invoke=self.invoke), 'rollback_postcheck_rejected')
             pointer, pointer_raw = s.store.active()
-            original = attempt['pointer'] if attempt else pointer
-            passed(restore_pointer(s.storage, s.store, canonical(original), report, expected_head=head,
-                                   expected_original_sha256=sha(canonical(original)),
+            # The exact bytes found before activation, whatever their layout.
+            original = attempt['pointer_raw'].encode('utf-8') if attempt else pointer_raw
+            passed(restore_pointer(s.storage, s.store, original, report, expected_head=head,
+                                   expected_original_sha256=attempt['pointer_sha256'] if attempt else sha(original),
                                    expected_current_sha256=sha(pointer_raw)), 'pointer_ambiguous')
             after = live(observed[0], invoke=self.invoke)
             need(attempt is None or compare(attempt['data'], after), 'data_integrity')

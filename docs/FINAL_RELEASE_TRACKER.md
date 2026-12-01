@@ -1,6 +1,6 @@
 # Suivi de finalisation DSIG
 
-Au 1er décembre 2026. « Testé » signifie exécuté en isolation ; rien n'a été exécuté sur le VPS ni en production.
+Au 1er décembre 2026. « Testé » signifie exécuté en isolation. Sur le VPS : lectures seules uniquement (section « Constats VPS »).
 Statuts : TODO, IN_PROGRESS, TESTING, CI_PENDING, CI_FAILED, BLOCKED, MERGED, QUALIFIED, DEPLOYED, VERIFIED.
 
 | Lot | Prio. | Objet | Dépend de | PR | Tête fusionnée | CI | Statut |
@@ -18,6 +18,22 @@ Statuts : TODO, IN_PROGRESS, TESTING, CI_PENDING, CI_FAILED, BLOCKED, MERGED, QU
 | 11 | P0 | Admission du candidat (maillon absent découvert) | 5 | #727 | `ca8f646` | 43/43 | MERGED |
 | 12 | P0 | Intégration 6/8, journaux, documentation | 6, 8, 10 | #730 | `fd11696` | 44/44 | MERGED |
 | — | Séc. | Pillow 13 | — | #726 | `1051d51` | 40/40 | MERGED |
+
+| 13 | P0 | Registre de répétition en service, versions de l'hôte dans le labo | 1, 4 | #733 | `ca3f52e` | 10/10 | MERGED |
+| 14 | P0 | Blocages constatés sur l'hôte réel | 1, 8, 10 | PR portant cette ligne | — | — | CI_PENDING |
+
+## Constats VPS (lecture seule, 1er décembre 2026, code `9e60f065`)
+
+| Constat | Résultat |
+|---|---|
+| Préflight réel de la REC | 14/14 PASS |
+| Registre, image active, volume non partagé, configuration candidate, HTTP | conformes |
+| Inventaire des images et sémantique d'ID | PASS, `descriptor` : identique à la CI, pas de `image_store_semantics_mismatch` |
+| Voisins | 32 conteneurs identiques à 130 s d'intervalle |
+| Sauvegarde B2 du jour retéléchargée indépendamment | SHA-256 identique à l'archive locale, 1,8 s ; **non restaurée** (clés requises) |
+| Supervision à blanc | hôte, sauvegardes, TLS et service PASS ; transaction UNKNOWN (répertoires non créés) ; unités non installées |
+| Persistance | `requests.sqlite3` seule (documents compris) ; vitrine sans montage ; `dsig-contact-data` inexistant |
+| Ancienne répétition | journal authentique, `AUTHORIZED`, jamais exécutée ; conservée |
 
 ## Preuves, critères et restes
 
@@ -45,12 +61,16 @@ Statuts : TODO, IN_PROGRESS, TESTING, CI_PENDING, CI_FAILED, BLOCKED, MERGED, QU
 | Pillow 12.3.0 vulnérable | #726 |
 | Journaux recopiant du texte fourni par le client | lot 12 |
 | Formats métier et gate incompatibles | lot 12 |
+| Second registre de répétition vide qui aurait oublié une autorisation consommée | #733 |
+| `prepare` refusait le pointeur indenté installé sur la REC ; le rollback ne savait restaurer que la forme canonique | lot 14 |
+| Gate 18/18 impossible : la supervision refusait la transaction préparée qu'il exige, et lisait l'ancienne répétition | lot 14 |
+| Runbook circulaire : GO exigé avant de pouvoir le produire | lot 14 |
 
 ## Actions opérateur
 
-1. `docker info --format '{{.ServerVersion}} {{.Driver}} {{json .DriverStatus}}'` sur le VPS (lecture seule).
+1. Installer la supervision (`docs/REC_SUPERVISION.md`) : identifiants Telegram, envoi réel constaté.
 2. Protéger `main` sur GitHub : aucune règle n'existe aujourd'hui.
 3. Cérémonie des clés, puis PR relue ajoutant `deploy/rec-release-trust.json`.
 4. Sauvegarde, export B2, retéléchargement et restauration avec les vraies clés.
-5. Sauvegarder `dsig-contact-data`, non couvert, et décider d'une rétention (aucune n'est automatisée).
+5. Décider d'une rétention (aucune n'est automatisée ; 47 archives locales).
 6. Accord explicite d'activation REC.

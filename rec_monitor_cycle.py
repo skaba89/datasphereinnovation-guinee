@@ -171,6 +171,22 @@ def supervise(*,notify=False,state=SUPERVISION,credential_path=CREDENTIALS,owner
     return result
 
 
+def gate_report(*,state=SUPERVISION,owner=0,observe=None,clock=time.time,backups=None,proofs=None):
+    """Read-only supervision report consumed by the release gate. Nothing is sent or written."""
+    from rec_dynamic_monitor import PREPARATION
+    from rec_operations_health import inspect
+    if observe is None:
+        from rec_operational_orchestrator import Paths
+        observe=partial(sample,journal_path=Paths().journal,owner=owner,guard=observed_lock,preparation=True)
+    monitor=observe()
+    # The transaction being prepared is the only incident the gate may see open.
+    preparing=monitor.get('status')=='PASS' and monitor.get('journal_state') in PREPARATION
+    health=inspect(Path(state),Path(backups or supervision.BACKUPS),Path(proofs or supervision.PROOFS),
+                   datetime.fromtimestamp(int(clock()),timezone.utc),supervision.KNOWN,
+                   frozenset(('transaction:warn',)) if preparing else frozenset())
+    return dict(monitor=monitor,health=health)
+
+
 def deadman(*,state=SUPERVISION,owner=0,clock=time.time):
     """Independent liveness check of the supervision; its unit alerts through OnFailure."""
     beat,_=read_heartbeat(state,owner)
@@ -185,11 +201,18 @@ def main(argv=None):
     parser.add_argument('--notify',action='store_true',help='explicitly enable Telegram delivery')
     parser.add_argument('--supervise',action='store_true',help='integrated supervision cycle')
     parser.add_argument('--deadman',action='store_true',help='check the supervision heartbeat only')
+    parser.add_argument('--gate-report',action='store_true',help='print the release gate supervision report')
     args=parser.parse_args(argv)
+    if args.gate_report and (args.notify or args.supervise or args.deadman):
+        parser.error('--gate-report is exclusive')
     if args.deadman and (args.notify or args.supervise):
         parser.error('--deadman is exclusive')
     if os.geteuid()!=0:
         result=dict(status='FAIL',reason='root_required',**FLAGS)
+    elif args.gate_report:
+        result=gate_report()
+        print(json.dumps(result,sort_keys=True))
+        return 0 if result['monitor']['status']==result['health']['status']=='PASS' else 1
     elif args.deadman:
         result=deadman()
     elif args.supervise:

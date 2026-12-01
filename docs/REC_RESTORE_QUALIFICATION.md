@@ -124,8 +124,8 @@ Le swap de l'hôte peut contenir des pages de `/dev/shm` : le désactiver ou le 
 ## Limites
 
 - Plafonds hérités : base 64 Mio, 250 000 lignes ; au-delà `BLOCKED`. Tables virtuelles refusées.
-- Seule `requests.sqlite3` est sauvegardée. **Non couverts** : base du service de contact (`dsig-contact-data`,
-  `/data/contact.sqlite3`, clé `DSIG_CONTACT_KEY`), secrets d'environnement, médias et stockages CMS publics, configuration
+- Seule `requests.sqlite3` est sauvegardée. **Non couverts** : base du service de contact (`compose.contact.yaml` : **non déployé**,
+  volume `dsig-contact-data` absent du VPS, vitrine sans montage, constat du 1er décembre 2026 ; à couvrir s'il est déployé), secrets d'environnement, médias et stockages CMS publics, configuration
   Caddy/systemd (kits PRA V180–V183).
 - Le reçu de téléchargement n'est pas signé : un opérateur malveillant peut le fabriquer.
 - Archive et instantané utilisent le même code de sauvegarde SQLite.

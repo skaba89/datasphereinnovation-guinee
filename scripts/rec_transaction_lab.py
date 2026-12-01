@@ -39,7 +39,7 @@ from rec_rollback_approval import PURPOSE as ROLLBACK
 from rec_signed_approval import PURPOSE as REHEARSAL
 from scripts.rec_b2 import ARCHIVE
 from rec_restore_qualification import CHECKS as RESTORE_CHECKS, SCOPE as RESTORE_SCOPE
-from rec_transaction_journal import canonical, digest
+from rec_transaction_journal import digest
 
 SOURCE, TARGET = 'a' * 40, 'b' * 40
 BASE = 'dsig-lab:base'
@@ -175,8 +175,10 @@ class World:
         self.config = {r: raw(config(r, key)) for r in self.images}
         self.release(SOURCE, {})
         self.evidence()
-        self.pointer = canonical(dict(schema_version=1, active_release=SOURCE, previous_release=None,
-                                      environment='REC', production_authorized=False))
+        # Same indented layout as the pointer installed on REC: rollback must restore these exact bytes.
+        self.pointer = (json.dumps(dict(schema_version=1, active_release=SOURCE, previous_release=None,
+                                        environment='REC', production_authorized=False),
+                                   indent=2, sort_keys=True) + '\n').encode()
         write(P.registry / 'active.json', self.pointer)
         write(P.compose / orch.COMPOSE, self.config[SOURCE])
         done = subprocess.run(list(executor.COMMAND), capture_output=True, text=True, timeout=120)
@@ -270,6 +272,8 @@ class World:
     def rolled_back(self):
         done = self.ok(self.o.rollback(self.rollback_envelope()))
         self.ok(self.o.close_rollback(self.keys.business(done)))
+        if (P.registry / 'active.json').read_bytes() != self.pointer:
+            raise AssertionError('pointer bytes not restored')
 
     def crash(self, name, replacement, call):
         """Really die at a chosen point, in a child process."""

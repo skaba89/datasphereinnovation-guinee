@@ -392,6 +392,28 @@ class SupervisionTests(unittest.TestCase):
         self.transport=Mock(return_value=True)
         self.now=NOW
 
+    def gate(self,state):
+        report=dict(self.report,journal_state=state)
+        with patch('rec_operations_health.check_b2',return_value=('PASS','20261201')):
+            return cycle.gate_report(state=self.state,owner=os.getuid(),observe=lambda:report,clock=lambda:self.now)
+
+    def test_gate_report_allows_only_the_prepared_transaction(self):
+        self.values['transaction']='WARN'
+        self.run_cycle()
+        before={p.name:p.read_bytes() for p in self.state.iterdir()}
+        self.assertEqual(self.gate('BACKUP_VERIFIED')['health']['status'],'PASS')
+        self.assertEqual(self.gate('NONE')['health']['status'],'FAIL')
+        self.assertEqual(self.gate('AUTHORIZED')['health']['status'],'FAIL')
+        self.report['status']='FAIL'
+        self.assertEqual(self.gate('BACKUP_VERIFIED')['health']['status'],'FAIL')
+        self.assertEqual(before,{p.name:p.read_bytes() for p in self.state.iterdir()})
+
+    def test_gate_report_keeps_every_other_incident(self):
+        for values in (dict(transaction='FAIL'),dict(transaction='WARN',memory='FAIL')):
+            self.values.update(dict.fromkeys(PROBED,'PASS'),**values)
+            self.run_cycle()
+            self.assertEqual(self.gate('PREPARED')['health']['checks']['monitor_checks'],'FAIL')
+
     def run_cycle(self,notify=True,step=60):
         result=cycle.supervise(notify=notify,state=self.state,credential_path=self.secret,owner=os.getuid(),
             observe=lambda:self.report,transport=self.transport,clock=lambda:self.now,
