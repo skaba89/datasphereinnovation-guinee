@@ -1,0 +1,113 @@
+# Matrice de couverture métier
+
+Périmètre : ce que `server.py` route réellement et les pages de `dist/`. Une cellule cite le test qui la couvre ;
+« — » signifie **non couvert**. Les tests pilotent le vrai serveur HTTP sur une base SQLite temporaire, sauf mention contraire.
+
+## Légende des preuves
+
+| Code | Test |
+|---|---|
+| M | `test_business_routes.RouteMatrixTests.test_rbac_matrix_over_http` (toutes les routes x 10 rôles, 6 rôles sans MFA, anonyme, jeton forgé ; base inchangée) |
+| D | `RouteMatrixTests.test_every_route_is_declared` / `test_undeclared_route_is_detected` (routes lues dans le code : une route non déclarée échoue) |
+| O | `RouteMatrixTests.test_csrf_on_every_mutating_route` |
+| V | `RouteMatrixTests.test_body_controls_on_every_mutating_route` |
+| T | `test_business_routes.TenantIsolationTests` |
+| K | `test_business_integrity.ConcurrencyTests`, R : `RequestConcurrencyTests` |
+| S | `test_business_integrity.SessionTests` |
+| P | `test_business_integrity.PersistenceTests.test_state_survives_process_restart` (arrêt brutal du processus) |
+| X | `test_business_integrity.RobustnessTests`, F : `PublicFormTests` |
+| SRV | `test_server.IntakeTests.<test>` ; UI : `browser_e2e.<test>` (Playwright, exécuté en CI) |
+| B | `test_rec_business_acceptance.AcceptanceTests` (serveur réel intact et serveurs volontairement cassés) |
+
+L'autorisation (M, D, O) et la validation du corps (V) couvrent **toutes** les routes authentifiées ; elles ne sont pas répétées.
+L'application est mono-entreprise : le personnel partage les données ; seuls le portail client, l'activité consultant,
+les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource interne sans cloisonnement par organisation
+(un client ou un consultant y reçoit 403, preuve T avec identifiants réels).
+
+## Fonctions présentes
+
+| Fonction | Routes `/api/admin/` | Pages | Nominal | Erreur / validation | Persistance | Concurrence | Isolation | UI | Non-régression |
+|---|---|---|---|---|---|---|---|---|---|
+| Formulaire public | `POST /api/requests` | index, en, expertise | SRV valid_request_persists | F, X, SRV invalid_requests | P | F, R | F (aucune lecture publique) | public_intake_and_catalogue | test_form_fields |
+| Demandes | `requests*` | admin | SRV admin_filter_workflow_and_audit | SRV request_workflow_assignment | P | R | n/a | crm_prospect_conversion | test_lead_automation, test_retention |
+| Authentification, MFA, sessions | `/api/auth/*` | connexion | SRV mfa_and_shared_session | S | SRV login_session_committed | S | S | admin_mfa_all_modules | test_rec_named_auth / session_lifecycle |
+| Comptes et rôles | `accounts` | accounts | SRV named_accounts | SRV account_deletion_and_archive | — | S (activation) | n/a | account_lifecycle | test_rec_rbac_matrix |
+| Audit | `audit` | audit | B audit_read | SRV (filtres) | — | — | n/a | admin_mfa_all_modules | B |
+| CRM, opportunités | `crm`, `crm/ID` | crm | SRV crm_lifecycle | SRV crm_qualification | P | K | n/a | crm_kanban_pipeline | test_global_search |
+| Organisations, vue 360 | `crm/organizations*` | crm, client | SRV organization_directory | SRV prospect_client_conversion | P | K, R | n/a | client_360_sheet | B crm_read |
+| Tâches | `crm/tasks` | taches | test_crm_tasks | X, test_crm_tasks | — | — | T | commercial_tasks | test_crm_tasks |
+| Rendez-vous | `crm/appointments` | appointments | test_appointments | X | — | — | n/a | tender_pipeline_and_appointment | test_appointments |
+| Modèles et e-mails préparés (pas d'envoi) | `crm/email*` | modeles-email | test_crm_emails | X, test_crm_emails | — | — | n/a | client_email_templates | test_crm_emails |
+| Devis, PDF | `quotes*` | quotes | SRV quote_lifecycle | SRV quote_transmission | P | K | T (PDF refusé) | quote_templates | test_quote_pdf |
+| Contrats, renouvellements | `quotes/ID/contract`, `missions/ID/renewals` | missions | SRV end_to_end_prospect_to_paid | T (renouvellement croisé, auto-validation) | P | K | T | contract_renewal | test_rec_contract_mission |
+| Missions, équipes, CRA | `missions*` | missions | SRV mission_lifecycle | SRV mission_lifecycle | P | K | T | browser_prospect_to_paid | test_rec_contract_mission |
+| Activité consultant | `my-activity` | my-activity | T | T | — | — | T | consultant_scope | test_rec_object_isolation |
+| Créances, jalons, échéancier | `billing/*` | billing | SRV end_to_end_prospect_to_paid | SRV mission_lifecycle | P | K | T | fixed_price_milestones | test_rec_billing_payment |
+| Paiements | `billing/payments` | billing | id. | X (référence) | P | K (double, partiel, référence) | T | browser_prospect_to_paid | B finance |
+| Relances | `billing/reminders` | billing | SRV | test_billing_automation | — | — | n/a | — | test_quote_followups |
+| Décaissements, trésorerie | `billing/expenses`, `planned-expenses` | billing | SRV finance_page_sizes | SRV mission_lifecycle | — | — | n/a | fixed_price_milestones | B finance |
+| Rapprochement | `billing/reconciliation` | billing, direction | test_rec_reconciliation (handler) | id. (quatre yeux) | — | — | n/a | — | B finance |
+| SaaS : offres, abonnements, factures | `crm/saas-*`, `billing/saas-*` | crm, billing | SRV saas_offer_lifecycle | SRV saas_billing_boundaries | — | — | test_rec_saas_isolation | saas_offer_draft | SRV |
+| Partenaires, commissions | `crm/partners`, `billing/partner-*` | crm, billing | SRV partner_referrals | SRV partner_referrals | — | — | n/a | — | SRV |
+| Support, croissance client | `crm/customer-*` | crm | SRV customer_success, customer_growth | id. | P (tickets) | — | T | — | SRV |
+| Portail client | `client-portal` | client-portal | T, B | T | — | — | T, B | client_portal_session | test_rec_object / saas_isolation |
+| RH : consultants | `consultants` | consultants | SRV consultant_lifecycle | V, X | P | K | n/a | consultant_live_search | SRV |
+| RH : recrutement | `recruitment` | recruitment | SRV recruitment_route | test_recruitment | — | — | n/a | recruitment_lifecycle | test_recruitment |
+| Appels d'offres | `tenders` | tenders | SRV tender_lifecycle | X | — | — | n/a | tender_pipeline | SRV |
+| Documents chiffrés | `documents` | documents | SRV private_documents | T (liens croisés), X | P | K | T, B | private_document_lifecycle | SRV document_rotation |
+| Alertes, notifications | `alerts`, `notifications` | alerts, notifications | SRV business_alerts | SRV scheduled_notifications | — | — | n/a | contract_renewal_alerts | test_notification_automation |
+| Direction, reporting | `direction*` | direction, rapport | SRV direction_and_backup | test_weekly_report | — | — | n/a | weekly_report_page | test_weekly_report |
+| Contenu public servi | fichiers `dist/` | 8 pages publiques | B cms_read (octets et en-têtes) | SRV font_assets_allowlisted | n/a | n/a | B (fichiers non publiés) | public_pages_responsive | SRV |
+
+## Fonctions absentes ou partielles
+
+| Fonction | État réel |
+|---|---|
+| CMS d'édition | Absent de l'application REC. Le CMS public existe en modules Node privés (`scripts/public-cms-*.mjs`), hors du conteneur REC. `cms_read` mesure le **contenu servi**, pas une édition. |
+| Paramètres | Aucun écran ni route : configuration par variables d'environnement. |
+| Paiement en ligne, banque | Absents : encaissements saisis manuellement, sans connecteur. |
+| Facture légale | Absente : registre interne de créances ; aucun PDF de facture. |
+| Avoir, remboursement, suppression de facture ou de paiement | Absents. |
+| Signature électronique | Absente : enregistrement d'une preuve de signature. |
+| Envoi d'e-mails commerciaux | Absent : message préparé puis ouvert dans la messagerie du commercial. |
+| RH : congés, paie | Absents. |
+| Méthodes DELETE / PUT | Non implémentées (501), preuve `test_unknown_methods_and_paths`. |
+| Client : dépôt ou téléchargement de document | Absent du portail. |
+
+## Écarts connus, non corrigés
+
+- `quotes` accepte le statut `ACCEPTE` saisi directement (parcours historique) : la mission ne requiert alors pas de contrat signé.
+- Les limites de débit (connexion, formulaire) portent sur l'adresse du pair TCP : derrière un proxy, elles sont globales.
+- Pas de verrouillage par compte : seules la limite par adresse (10/min) et la limite globale (120/min) freinent les essais.
+- L'interface n'a pas été réexécutée localement pour ce lot ; la preuve UI est le job CI `browser-acceptance`.
+
+## Preuve métier sur une instance (`scripts/rec_business_acceptance.py`)
+
+Boucle locale uniquement (`127.0.0.1`, aucune redirection). Secrets par fichier 0600 du propriétaire ou stdin (`-`), jamais en argument,
+jamais affichés. Le document n'est **pas signé** et n'autorise rien. Une sonde en échec ou non exécutée donne `false`.
+Sans `--write-probes`, `tenant_isolation` et `rbac_negative` restent donc `false`. Avec, la seule donnée métier ajoutée
+est un ticket portail dans l'organisation synthétique A (plus sessions et journal d'audit).
+
+1. Création unique des organisations synthétiques (`{"admin_token":"..."}` dans un fichier 0600 ; environ 3 minutes à cause
+   de la limite de connexion ; antivirus disponible requis). Les écritures synthétiques figurent ensuite dans les totaux REC.
+   En cas d'échec partiel, les éléments `SYNTHETIC ACCEPTANCE ...` déjà créés restent : relancer en crée de nouveaux.
+
+```sh
+python3 scripts/rec_business_acceptance.py provision --write-probes --private-input /root/dsig-acceptance/token.json --output /root/dsig-acceptance/scenario.json
+```
+
+2. Qualification d'une candidate isolée, avant la porte de mise en production (format distinct, inutilisable comme preuve active).
+   L'instance doit avoir été provisionnée de la même façon ; `--origin` vaut l'origine de l'instance.
+
+```sh
+python3 scripts/rec_business_acceptance.py run --candidate --write-probes --base-url http://127.0.0.1:PORT --origin http://127.0.0.1:PORT --release-id RELEASE --dist RELEASE_CHECKOUT/dist --private-input scenario.json --output candidate.json
+```
+
+3. Preuve liée à la génération active, après activation (`release_id` = cible) ou après retour arrière (`release_id` = source).
+   La génération Docker est mesurée avant et après les sondes ; le manifeste doit désigner `release_id`. `--dist` doit être celui de cette release.
+
+```sh
+python3 scripts/rec_business_acceptance.py run --write-probes --manifest MANIFEST --transaction-id TX --release-id RELEASE --journal-head HEAD --generation-sha256 GENERATION --dist RELEASE_CHECKOUT/dist --private-input /root/dsig-acceptance/scenario.json --output /root/dsig-acceptance/evidence.json
+```
+
+Une exécution consomme 9 des 10 tentatives de connexion autorisées par minute et par adresse : attendre 60 secondes entre deux exécutions.

@@ -80,7 +80,11 @@ def connect(path=None):
         status TEXT NOT NULL DEFAULT 'NOUVELLE')""")
     # V174: optional phone / WhatsApp (additive column; older images ignore it).
     if 'telephone' not in {row[1] for row in db.execute('PRAGMA table_info(requests)')}:
-        db.execute("ALTER TABLE requests ADD COLUMN telephone TEXT NOT NULL DEFAULT ''")
+        with db:
+            # Another connection may have migrated since the check: look again under the write lock.
+            db.execute('BEGIN IMMEDIATE')
+            if 'telephone' not in {row[1] for row in db.execute('PRAGMA table_info(requests)')}:
+                db.execute("ALTER TABLE requests ADD COLUMN telephone TEXT NOT NULL DEFAULT ''")
     db.execute("""CREATE TABLE IF NOT EXISTS request_events (
         id INTEGER PRIMARY KEY, request_id TEXT NOT NULL REFERENCES requests(id),
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -115,8 +119,28 @@ def connect(path=None):
     return db
 
 
+def guarded(method):
+    """Unstorable input or an unavailable database gets an explicit refusal, not a dropped connection."""
+    def run(self):
+        try:
+            return method(self)
+        except (UnicodeError, OverflowError, RecursionError):
+            status, message = 400, 'Champs invalides.'
+        except sqlite3.OperationalError:
+            status, message = 503, 'Service momentanément indisponible.'
+        self.close_connection = True
+        if not self.response_started:
+            self.json_response(status, {'error': message})
+    return run
+
+
 class Handler(SimpleHTTPRequestHandler):
     timeout = 10
+    response_started = False
+
+    def send_response(self, code, message=None):
+        self.response_started = True
+        super().send_response(code, message)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT / "dist"), **kwargs)
@@ -194,6 +218,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    @guarded
     def do_GET(self):
         if urlsplit(self.path).path=='/api/admin/crm/appointments':return appointments.handle(self,connect,'GET')
         if urlsplit(self.path).path=='/api/admin/crm/tasks':return crm_tasks.handle(self,connect,'GET')
@@ -342,6 +367,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.json_response(403,{'error':'Origine non autorisée.'});return False
         return accounts.authorize(self,connect,ADMIN_TOKEN)
 
+    @guarded
     def do_PATCH(self):
         workflow_match = re.fullmatch(r"/api/admin/requests/([0-9a-f-]{36})/workflow", self.path)
         if workflow_match:
@@ -394,6 +420,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if os.environ.get("DSIG_ENV","REC")=="REC":contact_mail.enqueue_status(db,request_id,event.lastrowid,payload["status"])
         self.json_response(200, {"status": payload["status"]})
 
+    @guarded
     def do_POST(self):
         signature = re.fullmatch(r'/api/admin/quotes/([0-9a-f-]{36})/contract', self.path)
         if signature:return quotes.register_contract(self,connect,signature.group(1))
