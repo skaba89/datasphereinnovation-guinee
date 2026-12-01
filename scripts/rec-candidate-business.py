@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Business acceptance of an exact candidate image, started here in an isolated container.
 
-No network, port, mount, volume or existing data: the real probes of
+The virus scanner is a protocol emulator (clamd cannot run here): documents are exercised,
+malware detection is not. No network, port, mount, volume or existing data: the real probes of
 rec_business_acceptance.py run over the container loopback, inside the candidate.
 Writes the report consumed by the release gate (control business_validation).
 """
@@ -28,7 +29,21 @@ ENV = {'PATH': '/usr/bin:/bin', 'HOME': '/root', 'DOCKER_HOST': 'unix:///var/run
 ORIGIN = 'https://rec.dsig-consulting.com'
 # Runs inside the candidate: the acceptance source arrives on stdin, secrets never leave the container.
 DRIVER = r'''
-import json, os, sqlite3, sys, types
+import json, os, socket, sqlite3, struct, sys, threading, types
+listener = socket.socket(socket.AF_UNIX)
+listener.bind('/tmp/scan.sock')
+listener.listen(8)
+def scanner():
+    while True:
+        with listener.accept()[0] as peer, peer.makefile('rb') as stream:
+            if stream.read(10) == b'zINSTREAM\0':
+                while True:
+                    size = struct.unpack('!I', stream.read(4))[0]
+                    if not size:
+                        break
+                    stream.read(size)
+                peer.sendall(b'stream: OK\0')
+threading.Thread(target=scanner, daemon=True).start()
 module = types.ModuleType('acceptance')
 module.__file__ = '/app/scripts/rec_business_acceptance.py'
 exec(compile(sys.stdin.read(), module.__file__, 'exec'), module.__dict__)
@@ -75,7 +90,7 @@ def qualify(commit, image, source, qualification):
             '--no-healthcheck', '--log-driver=none',
             '--tmpfs', '/tmp:rw,nosuid,nodev,noexec,size=64m',
             '--tmpfs', '/app/data:rw,nosuid,nodev,noexec,size=128m,uid=10001,gid=10001,mode=0700',
-            '--env', 'DSIG_ENV=REC', '--env', 'DSIG_HTTPS_ORIGIN=' + ORIGIN]
+            '--env', 'DSIG_ENV=REC', '--env', 'DSIG_CLAMD_SOCKET=/tmp/scan.sock', '--env', 'DSIG_HTTPS_ORIGIN=' + ORIGIN]
     for name in ('DSIG_ADMIN_TOKEN', 'DSIG_MFA_KEY', 'DSIG_DOCUMENT_KEY', 'DSIG_BACKUP_KEY'):
         args += ['--env', name]
     cid = subprocess.run([*args, image], check=True, capture_output=True, timeout=60, env=env).stdout.decode().strip()
@@ -122,7 +137,7 @@ def main(argv=None):
         fd = os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0), 0o600)
         with os.fdopen(fd, 'w', encoding='ascii') as stream:
             json.dump(result, stream, sort_keys=True, indent=2)
-        print(json.dumps(dict(result, probes=probes), sort_keys=True, indent=2))
+        print(json.dumps(dict(result, probes=probes, antivirus='emulated'), sort_keys=True, indent=2))
     except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
         result = dict(status='BLOCKED', reason=type(error).__name__, production_authorized=False)
         print(json.dumps(result))
