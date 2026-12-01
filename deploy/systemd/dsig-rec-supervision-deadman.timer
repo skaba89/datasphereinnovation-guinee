@@ -1,0 +1,11 @@
+[Unit]
+Description=DSIG REC supervision dead-man schedule
+
+[Timer]
+OnBootSec=15min
+OnUnitInactiveSec=5min
+AccuracySec=15s
+Unit=dsig-rec-supervision-deadman.service
+
+[Install]
+WantedBy=timers.target

@@ -9,14 +9,14 @@ import sqlite3
 import stat
 
 import rec_b2
-from rec_incident_state import transition
+from rec_incident_state import CHECKS, transition
 from rec_alert_outbox import MAX_PENDING
 
 MAX_AGE = 900
 WARN_PENDING = MAX_PENDING * 80 // 100
 
 
-def check_outbox(directory, now):
+def check_outbox(directory, now, known=CHECKS):
     info = directory.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
         raise ValueError("private directory required")
@@ -32,7 +32,7 @@ def check_outbox(directory, now):
         timestamp = int(now.timestamp())
         state = json.loads(row[0]) if row else None
         if state is not None:
-            transition(state, state["failed"], timestamp)
+            transition(state, state["failed"], timestamp, known)
         age = timestamp - state["observed"] if state else None
         pending, oldest = db.execute("SELECT count(*), min(observed) FROM outbox WHERE accepted IS NULL").fetchone()
         pending_age = timestamp - oldest if oldest is not None else None
