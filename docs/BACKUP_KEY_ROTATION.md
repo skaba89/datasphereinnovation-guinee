@@ -1,6 +1,8 @@
 # Rotation de `DSIG_BACKUP_KEY`
 
-Statut : **protocole préparé, rotation non exécutée.** Toute exécution réelle exige l'accord explicite
+Statut : **protocole préparé, rotation non exécutée.** Les étapes 1 à 5 (rechiffrement des archives)
+sont outillées ; l'étape 6 (configuration REC) est **bloquée** par l'absence de transition de
+configuration dans le registre (§5, étape 6). Toute exécution réelle exige l'accord explicite
 du responsable des clés. Aucune clé n'apparaît dans ce dépôt, une issue, une PR, un journal ou un argument
 de commande.
 
@@ -84,11 +86,14 @@ supervision active.
 5. **Vérifier** : `verify /home/ubuntu/dsig-backups-k2`, puis une restauration isolée complète d'une
    archive récente par `scripts/qualify-rec-restore.py` avec la nouvelle clé (lignes, intégrité,
    clés étrangères, documents, MFA).
-6. **Configuration** : produire un nouveau `compose.approved.json` portant la nouvelle clé pour la
-   release qui sera active, et l'enregistrer par le chemin officiel du registre (nouvelle empreinte,
-   nouveau manifeste). Ne jamais éditer à la main un fichier scellé. Pour le candidat `99c61834`
-   (`QUALIFIED_INACTIVE`), le plus simple est de faire la rotation **avant** son activation et de
-   rejouer `register` avec la configuration à jour.
+6. **Configuration — chemin officiel absent aujourd'hui.** Le registre n'accepte que des transitions
+   où **seule l'image change** : `rec_candidate_admission.candidate_config` recopie à l'octet près la
+   configuration de la release active, et `rec_config_transition_review.review` refuse toute autre
+   différence (`only_image_changed`). Rejouer `register` ne change donc pas la clé. Une transition
+   « configuration seule » (même image, environnement modifié) doit d'abord être conçue, testée et
+   fusionnée avec les mêmes garanties : journal, comparaison-échange sur le fichier installé, rollback
+   signé, Release Gate. Ne jamais éditer à la main `compose.rec.approved.json` ni un
+   `compose.approved.json` scellé.
 7. **Première sauvegarde sous la nouvelle clé** : `scripts/backup-rec.sh`, puis `verify` sur l'archive
    produite ; elle doit être refusée par l'ancienne clé.
 8. **Hors site** : exporter les copies rechiffrées vers B2 sous un préfixe distinct
