@@ -11,30 +11,34 @@ export const legalPaths={fr:{legal:'/mentions-legales.html',privacy:'/confidenti
 // Facts already established in the repository (site content, approved V160 mailbox, public export tests).
 export const confirmedFacts=[
  {id:'trade_name',fr:['Nom utilisé sur le site','DataSphere Innovation Guinée (DSIG)'],en:['Name used on this website','DataSphere Innovation Guinée (DSIG)']},
- {id:'status',fr:['Statut déclaré','Projet de société en structuration'],en:['Declared status','Company project in development']},
+ {id:'status',fr:['Statut','DSIG-CONSULTING SARL, immatriculée au RCCM'],en:['Status','DSIG-CONSULTING SARL, registered with the RCCM']},
  {id:'contact',fr:['Contact',approvedContact],en:['Contact',approvedContact]},
  {id:'website',fr:['Site','https://dsig-consulting.com'],en:['Website','https://dsig-consulting.com']},
  {id:'area',fr:['Zone d’intervention','Conakry, Guinée et France, selon le projet'],en:['Service area','Conakry, Guinea and France, depending on the project']}
 ];
 
-// Every value is null until an official document is provided and validated by a human reviewer.
+// A value stays null until an official document is provided and validated by a named human reviewer.
 // To confirm a field: set value, confirmed:true, source (official document reference) and validatedBy.
+// Optional valueEn: English rendering of the same validated value (subject to the same checks).
+const rccmExtract='Extrait RCCM n° GN.TCC.2026.19431, communiqué par la direction le 2 décembre 2026';
+const direction='Confirmation de la direction du 2 décembre 2026';
+const ok=(source,value,valueEn)=>({value,...(valueEn?{valueEn}:{}),confirmed:true,source,validatedBy:'Moussa KABA'});
 export const legalFields=[
- {id:'legal_name',section:'publisher',fr:'Dénomination sociale officielle',en:'Registered company name'},
- {id:'legal_form',section:'publisher',fr:'Forme juridique',en:'Legal form'},
- {id:'share_capital',section:'publisher',fr:'Capital social',en:'Share capital'},
- {id:'rccm',section:'publisher',fr:'Numéro RCCM',en:'RCCM registration number'},
- {id:'nif',section:'publisher',fr:'Numéro d’identification fiscale (NIF)',en:'Tax identification number (NIF)'},
- {id:'registered_office',section:'publisher',fr:'Adresse du siège social',en:'Registered office address'},
- {id:'legal_representative',section:'publisher',fr:'Représentant légal',en:'Legal representative'},
- {id:'publication_director',section:'publisher',fr:'Directeur de la publication',en:'Publication director'},
- {id:'host_name',section:'host',fr:'Hébergeur (raison sociale)',en:'Hosting provider (company name)'},
- {id:'host_address',section:'host',fr:'Adresse de l’hébergeur',en:'Hosting provider address'},
- {id:'host_contact',section:'host',fr:'Contact de l’hébergeur',en:'Hosting provider contact'},
- {id:'data_controller',section:'privacy',fr:'Responsable du traitement',en:'Data controller'},
- {id:'email_provider',section:'privacy',fr:'Prestataire de messagerie',en:'Email service provider'},
- {id:'email_retention',section:'privacy',fr:'Durée de conservation des e-mails',en:'Email retention period'},
- {id:'log_retention',section:'privacy',fr:'Durée de conservation des journaux techniques',en:'Technical log retention period'},
+ {id:'legal_name',section:'publisher',...ok(rccmExtract,'DSIG-CONSULTING'),fr:'Dénomination sociale officielle',en:'Registered company name'},
+ {id:'legal_form',section:'publisher',...ok(rccmExtract,'Société à responsabilité limitée (SARL)','Limited liability company (SARL)'),fr:'Forme juridique',en:'Legal form'},
+ {id:'share_capital',section:'publisher',...ok(rccmExtract,'20 000 000 GNF'),fr:'Capital social',en:'Share capital'},
+ {id:'rccm',section:'publisher',...ok(rccmExtract,'GN.TCC.2026.19431'),fr:'Numéro RCCM',en:'RCCM registration number'},
+ {id:'nif',section:'publisher',...ok('Numéro NIF communiqué par la direction le 2 décembre 2026','323766204'),fr:'Numéro d’identification fiscale (NIF)',en:'Tax identification number (NIF)'},
+ {id:'registered_office',section:'publisher',...ok(rccmExtract,'Lambagny, commune de Ratoma, Conakry, Guinée','Lambagny, Ratoma, Conakry, Guinea'),fr:'Adresse du siège social',en:'Registered office address'},
+ {id:'legal_representative',section:'publisher',...ok(rccmExtract,'Moussa KABA, gérant','Moussa KABA, manager (gérant)'),fr:'Représentant légal',en:'Legal representative'},
+ {id:'publication_director',section:'publisher',...ok(rccmExtract,'Sekouna KABA'),fr:'Directeur de la publication',en:'Publication director'},
+ {id:'host_name',section:'host',...ok(direction+' ; adresse IP du site attribuée à OVH (RIPE, OVH-MNT)','OVH SAS'),fr:'Hébergeur (raison sociale)',en:'Hosting provider (company name)'},
+ {id:'host_address',section:'host',...ok(direction+' ; adresse IP du site attribuée à OVH (RIPE, OVH-MNT)','2 rue Kellermann, 59100 Roubaix, France'),fr:'Adresse de l’hébergeur',en:'Hosting provider address'},
+ {id:'host_contact',section:'host',...ok(direction,'https://www.ovhcloud.com'),fr:'Contact de l’hébergeur',en:'Hosting provider contact'},
+ {id:'data_controller',section:'privacy',...ok(direction,'DSIG-CONSULTING'),fr:'Responsable du traitement',en:'Data controller'},
+ {id:'email_provider',section:'privacy',...ok(direction+' ; MX mx00/mx01.ionos.fr et SPF IONOS','IONOS'),fr:'Prestataire de messagerie',en:'Email service provider'},
+ {id:'email_retention',section:'privacy',...ok(direction,'3 ans','3 years'),fr:'Durée de conservation des e-mails',en:'Email retention period'},
+ {id:'log_retention',section:'privacy',...ok(direction,'12 mois','12 months'),fr:'Durée de conservation des journaux techniques',en:'Technical log retention period'},
  {id:'applicable_law',section:'privacy',fr:'Cadre juridique applicable (revue juridique)',en:'Applicable legal framework (legal review)'},
  {id:'supervisory_authority',section:'privacy',fr:'Autorité de contrôle compétente',en:'Competent supervisory authority'}
 ].map(field=>({value:null,confirmed:false,source:'',validatedBy:'',...field}));
@@ -48,9 +52,10 @@ export function assertPublishable(fields=legalFields){
  for(const f of fields){
   if(!/^[a-z_]+$/.test(f.id)||ids.has(f.id))throw Error('Invalid legal field id: '+f.id);
   ids.add(f.id);
-  if(f.value===null){if(f.confirmed)throw Error('Confirmed legal field without value: '+f.id);continue;}
+  if(f.value===null){if(f.confirmed||'valueEn' in f)throw Error('Confirmed legal field without value: '+f.id);continue;}
   if(f.confirmed!==true)throw Error('Unconfirmed legal value must stay null: '+f.id);
   if(!filled(f.value))throw Error('Placeholder legal value refused: '+f.id);
+  if('valueEn' in f&&!filled(f.valueEn))throw Error('Placeholder legal value refused: '+f.id);
   if(!filled(f.source)||!filled(f.validatedBy))throw Error('Legal value requires official source and human validator: '+f.id);
  }
  return true;
@@ -65,9 +70,10 @@ export function legalReadiness(fields=legalFields){
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const pending={fr:'Non publié — en attente de validation officielle',en:'Not published — awaiting official validation'};
 const home=lang=>lang==='en'?'/en.html':'/';
+const shown=(f,lang)=>lang==='en'&&f.valueEn?f.valueEn:f.value;
 
 function list(lang,fields){
- return '<dl class="legal-list">'+fields.map(f=>'<dt>'+esc(f[lang])+'</dt><dd'+(f.value===null?' class="legal-pending" data-legal-pending="'+f.id+'"':'')+'>'+esc(f.value===null?pending[lang]:f.value)+'</dd>').join('')+'</dl>';
+ return '<dl class="legal-list">'+fields.map(f=>'<dt>'+esc(f[lang])+'</dt><dd'+(f.value===null?' class="legal-pending" data-legal-pending="'+f.id+'"':'')+'>'+esc(f.value===null?pending[lang]:shown(f,lang))+'</dd>').join('')+'</dl>';
 }
 function facts(lang,contact){
  return '<dl class="legal-list">'+confirmedFacts.map(f=>{const [label,value]=f[lang];return '<dt>'+esc(label)+'</dt><dd>'+(f.id==='contact'?'<a href="mailto:'+esc(contact)+'">'+esc(contact)+'</a>':esc(value))+'</dd>';}).join('')+'</dl>';
@@ -75,8 +81,8 @@ function facts(lang,contact){
 function banner(lang,ready){
  if(ready.complete)return '';
  return '<p class="legal-status" role="note"><strong>'+(lang==='en'?'Incomplete notice.':'Mentions incomplètes.')+'</strong> '+(lang==='en'
-  ?'The company is still being formed. Items marked “not published” have not been officially validated and must not be treated as official information.'
-  :'La société est en cours de structuration. Les éléments marqués « non publié » n’ont pas été validés officiellement et ne doivent pas être considérés comme des informations officielles.')+'</p>';
+  ?'Some items are still awaiting official validation. Items marked “not published” must not be treated as official information.'
+  :'Certaines informations sont encore en attente de validation officielle. Les éléments marqués « non publié » ne doivent pas être considérés comme des informations officielles.')+'</p>';
 }
 
 export function renderLegalMain(lang,contact=approvedContact,fields=legalFields){
@@ -94,7 +100,7 @@ export function renderLegalMain(lang,contact=approvedContact,fields=legalFields)
 
 // Public contact form (V175): described only when the form is enabled, which requires validated legal data.
 function formSection(lang,fields){
- const value=id=>esc(fields.find(f=>f.id===id)?.value??'');
+ const value=id=>{const f=fields.find(f=>f.id===id);return esc(f?shown(f,lang)??'':'');};
  const en=lang==='en';
  return '<h2>'+(en?'Contact form':'Formulaire de contact')+'</h2><p>'+(en
   ?'The contact form collects your name, organisation, email address, optional phone or WhatsApp number, the type of request and your message. They are used only to answer your request and follow up on it commercially. They are sent over HTTPS to a DSIG service, stored encrypted, accessible only to authorised DSIG staff, and kept for '+value('email_retention')+'. The internal notification sent to the team contains no personal data. Data controller: '+value('data_controller')+'.'
@@ -112,7 +118,7 @@ export function renderPrivacyMain(lang,contact=approvedContact,fields=legalField
   '<h2>'+(en?'Contact by email':'Contact par e-mail')+'</h2>'+p('Les liens e-mail ouvrent votre propre messagerie. Si vous écrivez à '+mail+', votre adresse et le contenu de votre message sont utilisés pour répondre à votre demande. Ne transmettez ni données sensibles, ni CV, ni document personnel lors du premier contact.','Email links open your own email application. If you write to '+mail+', your address and message are used to answer your request. Do not send sensitive data, CVs or personal documents during initial contact.')+
   '<h2>'+(en?'Technical logs':'Journaux techniques')+'</h2>'+p('Comme pour tout site web, l’infrastructure d’hébergement peut traiter des données techniques de connexion (adresse IP, date, page demandée, navigateur) pour la sécurité et le bon fonctionnement du service.','As with any website, the hosting infrastructure may process technical connection data (IP address, date, requested page, browser) for security and service operation.')+
   '<h2>'+(en?'Your rights':'Vos droits')+'</h2>'+p('Pour toute question ou demande concernant vos données, écrivez à '+mail+'. Les modalités d’exercice des droits et l’autorité de recours seront précisées après revue juridique.','For any question or request about your data, write to '+mail+'. Rights procedures and the competent authority will be specified after legal review.')+
-  '<h2>'+(en?'Items awaiting validation':'Éléments en attente de validation')+'</h2>'+list(lang,fields.filter(f=>f.section==='privacy'||f.id==='host_name'))+
+  '<h2>'+(en?'Controller, providers and retention':'Responsable, prestataires et conservation')+'</h2>'+list(lang,fields.filter(f=>f.section==='privacy'||f.id==='host_name'))+
   '<p><a href="'+legalPaths[lang].legal+'">'+(en?'Legal notice':'Mentions légales')+'</a> · <a href="'+home(lang)+'">'+(en?'Back to website':'Retour au site')+'</a></p></main>';
 }
 
@@ -123,7 +129,7 @@ export function renderLegalPage(lang,contact=approvedContact,fields=legalFields)
   ['style.css','brand.css','premium.css','studio.css','identity.css'].map(c=>'<link rel="stylesheet" href="'+c+'">').join('')+
   '<meta name="robots" content="noindex,nofollow"><meta property="og:site_name" content="DSIG — DataSphere Innovation Guinée"><link rel="stylesheet" href="local-intake.css"><link rel="stylesheet" href="accessibility.css"></head><body><a class="skip-link" href="#main">'+(en?'Skip to content':'Aller au contenu')+'</a><header class="nav"><a class="brand" href="'+back+'"><img class="dsig-logo" src="dsig-mark.svg" width="100" height="40" alt="DSIG"><span class="brand-name">DataSphere<small>INNOVATION GUINÉE</small></span></a><a href="'+(en?'mentions-legales.html':'legal-en.html')+'" hreflang="'+(en?'fr':'en')+'">'+(en?'Français':'English')+'</a></header>'+
   renderLegalMain(lang,contact,fields)+
-  '<footer><p>DataSphere Innovation Guinée · '+(en?'Company project in development.':'Projet de société en structuration.')+'</p><a href="'+(en?'privacy-en.html':'confidentialite.html')+'">'+(en?'Privacy notice':'Confidentialité')+'</a></footer></body></html>';
+  '<footer><p>DataSphere Innovation Guinée · '+(en?'DSIG-CONSULTING SARL.':'DSIG-CONSULTING SARL.')+'</p><a href="'+(en?'privacy-en.html':'confidentialite.html')+'">'+(en?'Privacy notice':'Confidentialité')+'</a></footer></body></html>';
 }
 
 export function writeDistLegalPages(dist){
