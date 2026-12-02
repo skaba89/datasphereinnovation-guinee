@@ -1,1 +1,60 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>DSIG Studio — Connexion privée</title><link rel="stylesheet" href="login.css"></head><body><main><h1>DSIG Studio</h1><p>Administration privée</p><form id="login" method="post"><label for="identity">Identifiant</label><input id="identity" autocomplete="username" maxlength="128" required><label for="password">Mot de passe</label><input id="password" type="password" autocomplete="current-password" maxlength="1024" required><label for="otp">Code de sécurité MFA</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required><button type="submit" disabled>Se connecter</button></form><p id="status" role="status" aria-live="polite">Interface non raccordée. Aucun accès de production.</p><section id="session" hidden><p id="actor"></p><button id="logout" type="button">Se déconnecter</button></section></main><script type="module" src="login.mjs"></script></body></html>
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="color-scheme" content="light">
+<title>DSIG Studio — Connexion privée</title>
+<link rel="stylesheet" href="login.css">
+</head>
+<body>
+<div class="shell">
+ <aside class="brand" aria-labelledby="brand-title">
+  <p class="brand-mark" aria-hidden="true">DS</p>
+  <p class="brand-kicker">DataSphere Innovation Guinée</p>
+  <p id="brand-title" class="brand-title">Studio éditorial privé</p>
+  <p class="brand-lead">Espace réservé à l’équipe éditoriale pour préparer les contenus du site.</p>
+  <ul class="brand-points">
+   <li>Accès local uniquement, en HTTPS sur 127.0.0.1.</li>
+   <li>Mot de passe et code MFA à 6 chiffres exigés.</li>
+   <li>Publication désactivée depuis cette interface.</li>
+  </ul>
+ </aside>
+ <main class="panel">
+  <header class="panel-head">
+   <h1>DSIG Studio</h1>
+   <p class="panel-sub">Administration privée</p>
+  </header>
+  <form id="login" method="post">
+   <div class="field">
+    <label for="identity">Identifiant</label>
+    <input id="identity" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="128" required>
+   </div>
+   <div class="field">
+    <label for="password">Mot de passe</label>
+    <input id="password" type="password" autocomplete="current-password" maxlength="1024" required aria-describedby="password-caps">
+    <div class="field-row">
+     <label class="reveal" for="password-reveal"><input id="password-reveal" type="checkbox"> Afficher le mot de passe</label>
+     <p id="password-caps" class="caps" hidden>Verrouillage majuscules activé.</p>
+    </div>
+   </div>
+   <div class="field">
+    <label for="otp">Code de sécurité MFA</label>
+    <input id="otp" class="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required aria-describedby="otp-hint">
+    <p id="otp-hint" class="hint">6 chiffres affichés par votre application d’authentification.</p>
+   </div>
+   <button type="submit" disabled>Se connecter</button>
+  </form>
+  <p id="status" class="status" role="status" aria-live="polite" data-tone="warning">Interface non raccordée. Aucun accès de production.</p>
+  <section id="session" class="session" hidden aria-labelledby="session-title">
+   <h2 id="session-title">Session ouverte</h2>
+   <p id="actor" class="actor"></p>
+   <button id="logout" type="button">Se déconnecter</button>
+  </section>
+  <p class="panel-foot">Page privée, non indexée par les moteurs de recherche.</p>
+ </main>
+</div>
+<script type="module" src="login.mjs"></script>
+</body>
+</html>
