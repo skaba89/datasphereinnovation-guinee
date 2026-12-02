@@ -14,16 +14,32 @@ const confirm=(f,value)=>Object.assign(f,{value,confirmed:true,source:'Official 
 // 1. Repository data: nothing legal is asserted without validation.
 const expected=['legal_name','legal_form','share_capital','rccm','nif','registered_office','legal_representative','publication_director','host_name','host_address','host_contact','data_controller','email_provider','email_retention','log_retention','applicable_law','supervisory_authority'];
 assert.deepEqual(legalFields.map(f=>f.id),expected);
-// Only values communicated by the company direction (RCCM extract) are confirmed; every other field stays null.
-const validated={legal_name:'DSIG-CONSULTING',legal_form:'Société à responsabilité limitée (SARL)',share_capital:'20 000 000 GNF',rccm:'GN.TCC.2026.19431',legal_representative:'Moussa KABA, gérant',publication_director:'Sekouna KABA'};
+// Only values communicated by the company direction are confirmed ([fr, en, source]); every other field stays null.
+const rccmSource=/^Extrait RCCM n° GN\.TCC\.2026\.19431\b/,direction=/^Confirmation de la direction du 2 décembre 2026\b/,ovh=/^Confirmation de la direction du 2 décembre 2026 ; adresse IP du site attribuée à OVH\b/;
+const validated={
+ legal_name:['DSIG-CONSULTING',null,rccmSource],
+ legal_form:['Société à responsabilité limitée (SARL)','Limited liability company (SARL)',rccmSource],
+ share_capital:['20 000 000 GNF',null,rccmSource],
+ rccm:['GN.TCC.2026.19431',null,rccmSource],
+ nif:['323766204',null,/^Numéro NIF communiqué par la direction le 2 décembre 2026$/],
+ legal_representative:['Moussa KABA, gérant','Moussa KABA, manager (gérant)',rccmSource],
+ publication_director:['Sekouna KABA',null,rccmSource],
+ host_name:['OVH SAS',null,ovh],
+ host_address:['2 rue Kellermann, 59100 Roubaix, France',null,ovh],
+ data_controller:['DSIG-CONSULTING',null,direction],
+ email_retention:['3 ans','3 years',direction]
+};
 for(const f of legalFields){
  assert(f.fr&&f.en);
- if(f.id in validated){assert.equal(f.value,validated[f.id]);assert.equal(f.confirmed,true);assert.match(f.source,/^Extrait RCCM n° GN\.TCC\.2026\.19431\b/);assert.equal(f.validatedBy,'Moussa KABA');}
- else{assert.equal(f.value,null,f.id+' must stay null until validated');assert.equal(f.confirmed,false);}
+ if(f.id in validated){
+  const [fr,en,source]=validated[f.id];
+  assert.equal(f.value,fr);assert.equal(f.valueEn,en??undefined,f.id+' valueEn');assert.equal(f.confirmed,true);assert.match(f.source,source);assert.equal(f.validatedBy,'Moussa KABA');
+ }
+ else{assert.equal(f.value,null,f.id+' must stay null until validated');assert.equal(f.confirmed,false);assert(!('valueEn' in f));}
 }
 assert(assertPublishable());
 assert.deepEqual(legalReadiness(),{complete:false,missing:expected.filter(id=>!(id in validated))});
-const unvalidated=()=>clone().map(f=>({...f,value:null,confirmed:false,source:'',validatedBy:''}));
+const unvalidated=()=>clone().map(({valueEn,...f})=>({...f,value:null,confirmed:false,source:'',validatedBy:''}));
 assert(confirmedFacts.some(f=>f.fr[1]===approvedContact));
 assert.equal(approvedContact,'contact@dsig-consulting.com');
 
@@ -34,6 +50,8 @@ refuse(f=>{confirm(f,'GN.TCC.2026.B.00001');f.source='';},'missing source');
 refuse(f=>{confirm(f,'GN.TCC.2026.B.00001');f.validatedBy='';},'missing validator');
 for(const bad of ['TODO','XXX','à confirmer','To be confirmed','placeholder','0000','GN.TCC.XXXX'])refuse(f=>confirm(f,bad),'placeholder '+bad);
 refuse(f=>{f.confirmed=true;},'confirmed without value');
+refuse(f=>{f.valueEn='GN.TCC.2026.B.00001';},'English value without validated value');
+for(const bad of ['TODO','placeholder',''])refuse(f=>{confirm(f,'GN.TCC.2026.B.00001');f.valueEn=bad;},'English placeholder '+bad);
 assert.throws(()=>assertPublishable([...clone(),{...clone()[0]}]),'duplicate id');
 
 // 3. Rendering: pending items are explicit, never fake identifiers.
@@ -42,9 +60,13 @@ for(const lang of ['fr','en']){
  // Without validated data, no legal identifier may appear.
  for(const html of [renderLegalMain(lang,approvedContact,unvalidated()),renderPrivacyMain(lang,approvedContact,unvalidated())])
   assert(!/GN\.TCC|RCCM\s*:?\s*[A-Z]{2}[.\-]?\d|NIF\)?\s*:?\s*\d|[Cc]apital(?: social)?\s*:?\s*\d|\b\d{6,}\b/.test(html),'no legal identifier may appear');
- // Validated values appear exactly; no other identifier (the NIF is still unvalidated).
- for(const value of Object.values(validated))assert(legal.includes(value),value);
- assert(!/NIF\)?\s*:?\s*\d|\b\d{6,}\b/.test(legal.replace('GN.TCC.2026.19431','')),'only validated identifiers may appear');
+ // Validated values appear in the page language; no other identifier than the validated RCCM and NIF.
+ for(const [id,[fr,en]] of Object.entries(validated)){
+  const html=['data_controller','email_retention'].includes(id)?privacy:legal,shown=lang==='en'&&en?en:fr;
+  assert(html.includes(shown),lang+' '+id);
+  if(lang==='en'&&en)assert(!html.includes('>'+fr+'<'),'French value on English page: '+id);
+ }
+ assert(!/NIF\)?\s*:?\s*\d|\b\d{6,}\b/.test(legal.replace('GN.TCC.2026.19431','').replace('323766204','')),'only validated identifiers may appear');
  for(const html of [legal,privacy]){
   assert.equal([...html.matchAll(/<h1\b/g)].length,1);
   assert(html.includes('id="main" tabindex="-1"'));

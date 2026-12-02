@@ -10,7 +10,7 @@ const valid={sha,domain:'dsig-consulting.com',email:'contact@dsig-consulting.com
 // All human gates PASS but repository legal identity is unconfirmed: publication must stay blocked.
 const blocked=validate(valid,sha);
 assert.equal(blocked.status,'FAIL');assert.equal(blocked.checks.legal_identity,false);assert.equal(blocked.publication_authorized,false);
-assert.deepEqual(blocked.legal_missing,legalReadiness().missing);assert(blocked.legal_missing.includes('nif'));
+assert.deepEqual(blocked.legal_missing,legalReadiness().missing);assert(blocked.legal_missing.includes('registered_office'));
 assert.equal(validate(valid,sha,{complete:false,missing:['nif']}).status,'FAIL');
 assert.equal(validate(valid,sha,null).status,'FAIL');
 assert.equal(validate(valid,sha,legalOk).status,'PASS');
