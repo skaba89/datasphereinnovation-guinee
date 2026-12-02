@@ -276,6 +276,7 @@ jobs:
         run: |
           bash -n scripts/deploy-public.sh
           docker compose -f compose.public.yaml config --quiet
+          docker compose -f compose.public.yaml config --format json | jq -e '.services.vitrine.logging == {"driver":"json-file","options":{"max-size":"10m","max-file":"5"}}' >/dev/null
       - name: Test isolated static container
         run: |
           docker run -d --name dsig-public-ci --read-only --cap-drop ALL --security-opt no-new-privileges:true --tmpfs /tmp --tmpfs /data:uid=10001,gid=10001 --tmpfs /config:uid=10001,gid=10001 -p 127.0.0.1:8080:8080 dsig-public:ci
