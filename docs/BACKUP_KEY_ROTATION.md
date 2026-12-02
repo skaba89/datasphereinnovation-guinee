@@ -1,0 +1,118 @@
+# Rotation de `DSIG_BACKUP_KEY`
+
+Statut : **protocole préparé, rotation non exécutée.** Toute exécution réelle exige l'accord explicite
+du responsable des clés. Aucune clé n'apparaît dans ce dépôt, une issue, une PR, un journal ou un argument
+de commande.
+
+## 1. Pourquoi
+
+La valeur actuelle de `DSIG_BACKUP_KEY` est considérée comme **exposée**. Toute personne qui la détient
+et qui obtient une archive `.dsigbak` (locale ou B2) lit la base REC complète : comptes, empreintes de
+mots de passe, CRM, devis, factures, documents chiffrés (ceux-ci restent protégés par `DSIG_DOCUMENT_KEY`)
+et secrets MFA chiffrés (protégés par `DSIG_MFA_KEY`).
+
+Conséquence : changer la clé protège les **futures** archives. Les archives déjà chiffrées avec l'ancienne
+clé restent lisibles par quiconque possède les deux ; seul leur remplacement puis leur retrait (décision
+de rétention, §7) supprime ce risque.
+
+## 2. Constats en lecture seule (2 décembre 2026)
+
+| Constat | Valeur |
+|---|---|
+| Archives locales `/home/ubuntu/dsig-backups/*.dsigbak` | 48 (46 de novembre, 2 de décembre) |
+| Source de la clé dans le conteneur REC | `/etc/dsig-rec/compose.rec.approved.json`, en clair, `root:root 0600` |
+| Releases enregistrées portant la même valeur | 4 sur 4 (`526175ee`, `6bfe5595`, `99c61834`, `a30df6c5`) |
+| Valeurs distinctes de la clé sur l'hôte | 1 |
+
+Chaque `releases/<commit>/manifest.json` scelle `configuration_sha256` de son `compose.approved.json`.
+**Changer la clé dans ces fichiers invalide leur empreinte** : la rotation ne peut pas être une simple
+édition, elle passe par le registre (§5). Un rollback vers une release dont le fichier contient encore
+l'ancienne clé recommencerait à produire des archives sous la clé exposée.
+
+## 3. Outil
+
+`scripts/rotate-backup-key.py`, module `backup_key_rotation.py`, tests `test_backup_key_rotation.py`.
+
+| Phase | Effet | Écrit |
+|---|---|---|
+| `inventory DIR [--with-previous-key]` | taille, SHA-256, date Fernet authentifiée, dépendance à l'ancienne clé | rien |
+| `rewrap SRC DST` | déchiffre avec l'ancienne clé, contrôle SQLite, rechiffre avec la nouvelle, vérifie | rien (essai) |
+| `rewrap SRC DST --apply` | idem, puis écrit les copies dans `DST` (nouveau, vide, `0700`) | `DST` uniquement |
+| `verify DIR` | chaque archive s'ouvre avec la nouvelle clé seule ; intégrité SQLite | rien |
+
+Garanties testées :
+
+- les clés viennent de `DSIG_BACKUP_PREVIOUS_KEY` et `DSIG_BACKUP_KEY` (retirées de l'environnement dès
+  leur lecture) ou d'une saisie masquée ; aucun argument de clé n'est accepté ; aucune n'est affichée ;
+- `SRC` n'est jamais modifié ; `DST` doit être neuf ou vide, hors de `SRC` et hors du répertoire public ;
+- tout ou rien : une seule archive illisible, corrompue ou non Fernet bloque avant la première écriture ;
+- la date Fernet d'origine est conservée (la qualification de restauration s'en sert pour démasquer
+  une archive ancienne renommée) ;
+- chaque copie se déchiffre avec la nouvelle clé, plus avec l'ancienne, et redonne exactement le même
+  contenu (SHA-256 du clair identique) ;
+- restauration réelle par `operations.restore_isolated` avec la nouvelle clé, refusée avec l'ancienne.
+
+Résultat : JSON `PASS` ou `BLOCKED` avec un code stable (`keys_identical`, `previous_key_refused:<nom>`,
+`target_not_empty`…), code de sortie 0 ou 1.
+
+## 4. Rôles
+
+| Rôle | Responsabilité |
+|---|---|
+| Responsable des clés (direction DSIG) | génère la nouvelle clé, la dépose au coffre, conserve l'ancienne, approuve chaque étape |
+| Opérateur VPS | exécute les phases, joint les sorties JSON au dossier, n'a jamais la clé hors de la session |
+| Relecteur | vérifie les sorties et la PR de configuration ; ne détient pas la clé |
+
+Coffre : gestionnaire de secrets hors VPS (par exemple coffre chiffré du responsable), deux entrées
+distinctes « backup-key-previous » et « backup-key-current », avec date de création. L'ancienne clé est
+conservée **tant qu'une archive chiffrée avec elle existe**, y compris sur B2.
+
+## 5. Procédure (après accord explicite)
+
+Prérequis : aucune transaction REC en cours (`docs/DEPLOYMENT_RUNBOOK.md`), sauvegarde du jour présente,
+supervision active.
+
+1. **Générer** la nouvelle clé sur le poste du responsable, jamais sur le VPS ni dans un terminal
+   journalisé : `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`
+   directement vers le coffre. Déposer l'ancienne clé dans le coffre si ce n'est pas déjà fait.
+2. **Inventorier** (session root, clé saisie masquée) :
+   `python3 scripts/rotate-backup-key.py inventory /home/ubuntu/dsig-backups --with-previous-key`.
+   Attendu : `depend_on_previous_key` = nombre d'archives, `unreadable_with_previous_key` = 0. Sinon,
+   arrêter : une archive ne dépend pas de la clé connue.
+3. **Essai** : `rewrap /home/ubuntu/dsig-backups /home/ubuntu/dsig-backups-k2` sans `--apply`.
+4. **Rechiffrement** : la même commande avec `--apply`. Les 48 originaux restent en place.
+5. **Vérifier** : `verify /home/ubuntu/dsig-backups-k2`, puis une restauration isolée complète d'une
+   archive récente par `scripts/qualify-rec-restore.py` avec la nouvelle clé (lignes, intégrité,
+   clés étrangères, documents, MFA).
+6. **Configuration** : produire un nouveau `compose.approved.json` portant la nouvelle clé pour la
+   release qui sera active, et l'enregistrer par le chemin officiel du registre (nouvelle empreinte,
+   nouveau manifeste). Ne jamais éditer à la main un fichier scellé. Pour le candidat `99c61834`
+   (`QUALIFIED_INACTIVE`), le plus simple est de faire la rotation **avant** son activation et de
+   rejouer `register` avec la configuration à jour.
+7. **Première sauvegarde sous la nouvelle clé** : `scripts/backup-rec.sh`, puis `verify` sur l'archive
+   produite ; elle doit être refusée par l'ancienne clé.
+8. **Hors site** : exporter les copies rechiffrées vers B2 sous un préfixe distinct
+   (`scripts/export-rec-b2.py`), retélécharger une copie et la restaurer de façon isolée.
+9. **Invalider les sessions** REC existantes (les archives exposées en contiennent les empreintes),
+   et constater qu'aucun compte n'a été créé ou modifié de façon inattendue depuis l'exposition.
+
+## 6. Rollback de la rotation
+
+| Étape atteinte | Retour arrière |
+|---|---|
+| 1 à 5 | supprimer `dsig-backups-k2` ; rien d'autre n'a changé |
+| 6 | réenregistrer la configuration précédente par le registre ; l'ancienne clé reste au coffre |
+| 7 et suivantes | conserver les deux clés ; les archives des deux générations restent restaurables, chacune avec sa clé |
+
+Aucune étape ne supprime d'archive. L'ancienne clé n'est détruite qu'après la décision du §7.
+
+## 7. Décisions laissées au responsable
+
+- **Retrait des archives sous l'ancienne clé** (locales et B2) une fois les copies rechiffrées vérifiées
+  et restaurées : tant qu'elles existent, l'exposition persiste. Aucune rétention n'est automatisée
+  aujourd'hui ; ce retrait n'est pas fait par l'outil.
+- Rotation conjointe de `DSIG_MFA_KEY` et `DSIG_DOCUMENT_KEY` si elles ont pu être exposées par le même
+  canal (le mécanisme `DSIG_DOCUMENT_PREVIOUS_KEY` et `server.py --rotate-documents` existent déjà pour
+  les documents).
+- Sortie de la clé des fichiers `compose.approved.json` vers un fichier d'environnement root dédié : réduit
+  le nombre de copies, mais change le format de configuration scellée et demande sa propre PR qualifiée.
