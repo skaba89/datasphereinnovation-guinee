@@ -288,6 +288,12 @@ jobs:
           curl -fsS http://127.0.0.1:8080/sitemap.xml | grep 'https://dsig-consulting.com/en.html'
           curl -fsSI http://127.0.0.1:8080/ | grep -i "^content-security-policy: default-src 'self'; script-src 'self'; style-src 'self'"
           curl -fsSI http://127.0.0.1:8080/ | grep -i '^permissions-policy: '
+          curl -fsSI http://127.0.0.1:8080/ | grep -i '^cache-control: no-cache'
+          curl -fsSI http://127.0.0.1:8080/en.html | grep -i '^cache-control: no-cache'
+          bundle=$(curl -fsS http://127.0.0.1:8080/ | grep -o 'public-[a-f0-9]\{16\}\.css' | head -1)
+          test -n "$bundle"
+          curl -fsSI "http://127.0.0.1:8080/$bundle" | grep -i '^cache-control: public, max-age=31536000, immutable'
+          if curl -fsSI http://127.0.0.1:8080/favicon.svg | grep -qi 'immutable'; then echo '::error::unhashed asset marked immutable'; exit 1; fi
           for route in /mentions-legales.html /legal-en.html /confidentialite.html /privacy-en.html; do
             curl -fsS "http://127.0.0.1:8080$route" | grep 'content="noindex,nofollow"'
           done
