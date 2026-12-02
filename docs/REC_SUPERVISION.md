@@ -93,10 +93,12 @@ sudo systemctl daemon-reload
 sudo systemctl start dsig-rec-supervision.service
 sudo journalctl -t dsig-rec-supervision -n 1 -o cat --no-pager | python3 -m json.tool
 sudo systemctl start dsig-rec-supervision-deadman.service
-sudo systemctl start 'dsig-rec-alert@dsig-rec-supervision-deadman.service'
+sudo systemctl start 'dsig-rec-alert@dsig-rec-supervision-deadman.service.service'
 ```
 
-La dernière commande envoie un vrai courriel : confirmer sa réception. Activation, seulement après validation humaine :
+La dernière commande envoie un vrai courriel : confirmer sa réception. L'instance porte le nom complet de l'unité
+(`%n`, donc `.service.service`), comme l'envoie `OnFailure` ; `notify-rec.py` refuse toute autre forme. Il lit la liste
+des unités dans `/home/ubuntu/datasphereinnovation-guinee` : ce checkout doit contenir les deux unités de supervision. Activation, seulement après validation humaine :
 
 ```bash
 sudo systemctl enable --now dsig-rec-supervision.timer dsig-rec-supervision-deadman.timer
