@@ -1,6 +1,6 @@
 import {palettes,defaultPalette,validateCustomPalette} from '../scripts/public-palettes.mjs';
 const labels={night:'Fond principal',primary:'Couleur secondaire',accent:'Boutons et accents',gold:'Accent doré',surface:'Fond des sections'};
-const names={violet:'DSIG Violet Premium — officiel',corporate:'Corporate Premium',ocean:'Ocean Business',forest:'Forest Executive',graphite:'Graphite Consulting'};
+const names={origine:'DSIG Origine (bleu nuit et turquoise) — officiel',violet:'DSIG Violet Premium',corporate:'Corporate Premium',ocean:'Ocean Business',forest:'Forest Executive',graphite:'Graphite Consulting'};
 const preset=document.querySelector('#preset'),fields=document.querySelector('#fields'),sample=document.querySelector('#sample'),checks=document.querySelector('#checks'),status=document.querySelector('#status'),exportButton=document.querySelector('#export');
 let colors={...palettes[defaultPalette]};
 for(const [id,name] of Object.entries(names)){const option=document.createElement('option');option.value=id;option.textContent=name;preset.append(option);}
