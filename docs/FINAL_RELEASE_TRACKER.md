@@ -22,7 +22,8 @@ Statuts : TODO, IN_PROGRESS, TESTING, CI_PENDING, CI_FAILED, BLOCKED, MERGED, QU
 | 13 | P0 | Registre de répétition en service, versions de l'hôte dans le labo | 1, 4 | #733 | `ca3f52e` | 10/10 | MERGED |
 | 14 | P0 | Blocages constatés sur l'hôte réel | 1, 8, 10 | #734 | `053b4f3` | verte | MERGED |
 | 15 | P0 | Empreintes publiques des autorités REC (`deploy/rec-release-trust.json`) | 4 | #735 | `99c6183` | 4/4 workflows | MERGED, QUALIFIED |
-| 16 | P0 | Rotation contrôlée de `DSIG_BACKUP_KEY` (outil, protocole) | — | lot C | — | — | CI_PENDING |
+| 16 | P0 | Rotation contrôlée de `DSIG_BACKUP_KEY` (outil, protocole) | — | #737 | — | — | CI_PENDING |
+| 17 | Continu | Preuves de qualification `99c6183`, dossier GO/NO-GO | 15 | #736 | — | — | CI_PENDING |
 
 ## Qualification du candidat `99c6183` (lecture seule sur le VPS, 2 décembre 2026)
 
@@ -105,7 +106,12 @@ la candidate, pas celui des données réelles, couvert par la restauration « re
 ## Actions opérateur
 
 1. Installer la supervision (`docs/REC_SUPERVISION.md`) : identifiants Telegram, envoi réel constaté.
-2. Protéger `main` sur GitHub : aucune règle n'existe aujourd'hui.
+2. ~~Protéger `main` sur GitHub.~~ Constaté le 2 décembre 2026 : 8 contrôles requis (`regression`
+   3.10 et 3.12, `docker-smoke`, `public-docker-smoke`, `browser-acceptance`, `qualification`,
+   `pip-audit` 3.10 et 3.12), règles appliquées aux administrateurs, ni force push ni suppression.
+   Reste à décider : `strict` (branche à jour avant fusion) est désactivé, ce qui laisse passer deux
+   PR vertes séparément mais incompatibles ensemble ; alertes Dependabot désactivées (`pip-audit`
+   en CI couvre les dépendances Python).
 3. ~~Cérémonie des clés, puis PR relue ajoutant `deploy/rec-release-trust.json`.~~ Fait : #735.
 3 bis. Rotation de `DSIG_BACKUP_KEY` (valeur exposée) selon `docs/BACKUP_KEY_ROTATION.md`, avant
    l'activation de `99c6183` : la clé est scellée dans chaque `compose.approved.json`.
