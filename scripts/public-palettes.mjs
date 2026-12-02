@@ -1,6 +1,8 @@
 // Public theme registry. No secrets, network calls or application dependencies.
-export const defaultPalette='violet';
+// origine: navy and teal of the historical public site (production dsig-public e9cfe4a7), restored by decision of 2 Dec 2026.
+export const defaultPalette='origine';
 export const palettes=Object.freeze(Object.fromEntries(Object.entries({
+ origine:{night:'#101F36',primary:'#0F776B',accent:'#087F79',gold:'#56E2BE',surface:'#F5F4EF'},
  violet:{night:'#350950',primary:'#4A1590',accent:'#622A96',gold:'#C6A467',surface:'#F3EFFB'},
  corporate:{night:'#08182F',primary:'#1249A0',accent:'#008F8A',gold:'#C6A467',surface:'#F3F6FA'},
  ocean:{night:'#092638',primary:'#145A86',accent:'#007A85',gold:'#C6A467',surface:'#F0F6F9'},
@@ -33,7 +35,25 @@ export function applyPalette(css,id=defaultPalette){
   mapped=mapped.replace('.corporate-premium .nav .top-cta{background:#fff;color:#350950;','.corporate-premium .nav .top-cta{background:#622A96;color:#fff;');
   mapped=mapped.replace('.corporate-premium .hero .eyebrow i{background:#D1C6FF}', '.corporate-premium .hero .eyebrow i{background:#C6A467}');
  }
+ if(id==='origine')mapped=heritage(mapped);
  return variables+'\n'+mapped;
+}
+
+// Secondary tones of the corporate design, mapped to the historical navy/teal family.
+const HERITAGE_TONES=Object.freeze({
+ '#102b49':'#192d43','#dce5ef':'#dce3de','#42566e':'#4c5f70','#d4dfec':'#c3cfda','#83e4d8':'#56e2be',
+ '#0b3477':'#0a5f56','#eaf1fa':'#e1f5ee','#e5eff9':'#e9f4ef','#dbe9f8':'#8af2d7','#9bb2c8':'#7b909f',
+ '#24415a':'#24415a','#006e69':'#0a6b5e'
+});
+// The CSS gzip budget (test-public-site.mjs) leaves little room: declarations are substituted in place
+// and only a motionless card hover is appended (nothing to disable for reduced-motion users).
+const HERITAGE_FINISH='.corporate-premium article:hover{box-shadow:0 18px 40px #101F3620;border-color:#56E2BE}';
+function heritage(css){
+ let out=css.replace(/#[0-9a-f]{6}(?![0-9a-z_-])/gi,token=>HERITAGE_TONES[token.toLowerCase()]??token);
+ out=out.replaceAll('#12496c55','#294a59a0');
+ // Light buttons of the corporate design become the historical teal call to action.
+ out=out.replace('.corporate-premium .offer-grid article:nth-child(2) .btn{background:#fff;','.corporate-premium .offer-grid article:nth-child(2) .btn{background:#56E2BE;');
+ return out+HERITAGE_FINISH;
 }
 
 const roles=['night','primary','accent','gold','surface'];
