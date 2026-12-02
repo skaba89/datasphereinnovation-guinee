@@ -3,6 +3,12 @@ services:
   vitrine:
     image: "${DSIG_PUBLIC_IMAGE:?Set verified public image}"
     restart: unless-stopped
+    # Bounded container logs (published retention: 12 months; size cap 5 x 10 MB).
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     read_only: true
     user: "10001:10001"
     cap_drop: [ALL]
