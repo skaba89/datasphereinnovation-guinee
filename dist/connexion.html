@@ -1,1 +1,52 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="app.webmanifest"><meta name="theme-color" content="#35104e"><link rel="apple-touch-icon" href="apple-touch-icon.png"><script src="pwa.js" defer></script><meta name="robots" content="noindex,nofollow"><title>DSIG | Connexion</title><link rel="stylesheet" href="admin.css"><link rel="stylesheet" href="dashboard.css"><script src="connexion.js" defer></script><script src="dashboard.js" defer></script><link rel="stylesheet" href="accessibility.css"></head><body><a class="skip-link" href="#main">Aller au contenu</a><header><img src="dsig-mark.svg" alt="DSIG" width="100"><span>Espace professionnel</span><a href="index.html">Site vitrine</a></header><main id="main" tabindex="-1"><h1>Connexion sécurisée de recette</h1><p id="notice" role="status"></p><div id="login"><section><h2>Première activation</h2><form id="activate"><label>Identifiant<input name="username" required></label><label>Clé individuelle initiale<input name="key" type="password" required></label><label>Nouveau mot de passe<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button>Activer</button></form></section><section><h2>Connexion</h2><p>Mot de passe oublié ? Contactez votre administrateur pour une réinitialisation sécurisée de votre accès.</p><form id="signin"><label>Identifiant<input name="username" autocomplete="username" required></label><label>Mot de passe<input name="password" type="password" autocomplete="current-password" required></label><label>Code MFA ou code de secours<input name="otp" maxlength="32" autocomplete="one-time-code"></label><button>Connexion</button></form></section></div><section id="workspace" hidden><h2 id="role"></h2><p>Session partagée de 30 minutes.</p><button id="logout">Déconnexion</button><h3>Modules autorisés</h3><div id="modules" class="counts"></div><h3>Changer mon mot de passe</h3><p>Le changement déconnecte toutes vos sessions. Si le MFA est actif, utilisez un nouveau code TOTP.</p><form id="change-password"><label>Mot de passe actuel<input name="password" type="password" autocomplete="current-password" required></label><label>Nouveau mot de passe<input name="new_password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label><label>Code MFA (si activé)<input name="otp" maxlength="6" autocomplete="one-time-code"></label><button>Changer le mot de passe</button></form><h3>Gestion des sessions</h3><p id="session-status" role="status"></p><form id="revoke-others"><label>Confirmer votre mot de passe<input name="password" type="password" autocomplete="current-password" required></label><button>Révoquer les autres sessions</button></form><h3>Double authentification</h3><p id="mfa-status"></p><form id="mfa-setup"><label>Confirmer votre mot de passe<input name="password" type="password" required></label><button>Générer une clé TOTP</button></form><div id="mfa-pending" hidden><p>Configurez votre application TOTP (6 chiffres, 30 secondes).</p><label>Clé secrète<input id="secret" readonly></label><form id="mfa-confirm"><label>Code<input name="code" pattern="[0-9]{6}" required></label><button>Activer MFA</button></form></div></section><section id="recovery" hidden><h2>Codes de secours à conserver hors ligne</h2><p>Chaque code est utilisable une seule fois. Ils ne seront plus affichés.</p><pre id="recovery-codes"></pre><button id="dismiss-recovery">J’ai conservé les codes</button></section></main></body></html>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="app.webmanifest"><meta name="theme-color" content="#35104e"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><script src="pwa.js" defer></script><meta name="robots" content="noindex,nofollow"><title>DSIG | Connexion</title><link rel="stylesheet" href="admin.css"><link rel="stylesheet" href="dashboard.css"><link rel="stylesheet" href="login.css"><script src="connexion.js" defer></script><script src="dashboard.js" defer></script><link rel="stylesheet" href="accessibility.css"></head><body class="login-page"><a class="skip-link" href="#main">Aller au contenu</a><header><img src="dsig-mark.svg" alt="DSIG" width="100"><span>Espace professionnel</span><a href="index.html">Site vitrine</a></header>
+<main id="main" tabindex="-1">
+<h1 id="page-title">Connexion à votre espace professionnel</h1>
+<p id="notice" role="status" aria-live="polite"></p>
+<div id="login" class="login-layout">
+ <aside class="login-brand" aria-labelledby="login-brand-title">
+  <p class="login-env">Environnement de recette</p>
+  <h2 id="login-brand-title">DataSphere Innovation Guinée</h2>
+  <p>Accédez aux modules ouverts à votre rôle : demandes, CRM, devis, missions, finance et documents.</p>
+  <ul class="login-assurances">
+   <li><strong>Double authentification</strong><span>Code TOTP à 6 chiffres et codes de secours à usage unique.</span></li>
+   <li><strong>Sessions maîtrisées</strong><span>Session de 30 minutes, révocable à tout moment depuis votre espace.</span></li>
+   <li><strong>Accès par rôle</strong><span>Chaque compte ne voit que les modules autorisés.</span></li>
+  </ul>
+ </aside>
+ <div class="login-panel">
+  <section class="login-card" aria-labelledby="signin-title">
+   <h2 id="signin-title">Se connecter</h2>
+   <form id="signin" class="login-form">
+    <label for="signin-username">Identifiant</label>
+    <input id="signin-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label for="signin-password">Mot de passe</label>
+    <input id="signin-password" name="password" type="password" autocomplete="current-password" aria-describedby="signin-caps" required>
+    <p id="signin-caps" class="login-caps" hidden>Verrouillage des majuscules activé.</p>
+    <label for="signin-otp">Code MFA ou code de secours</label>
+    <input id="signin-otp" name="otp" maxlength="32" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" aria-describedby="signin-otp-hint">
+    <p id="signin-otp-hint" class="login-hint">À renseigner si la double authentification est activée sur votre compte.</p>
+    <label class="login-check"><input type="checkbox" data-reveal="signin-password"> Afficher le mot de passe</label>
+    <button class="login-submit">Connexion</button>
+   </form>
+   <p class="login-help">Mot de passe oublié ? Contactez votre administrateur pour une réinitialisation sécurisée de votre accès.</p>
+  </section>
+  <section class="login-card login-activation" aria-labelledby="activate-title">
+   <h2 id="activate-title">Première connexion</h2>
+   <p class="login-hint">Vous avez reçu une clé individuelle initiale : saisissez-la avec votre identifiant, puis choisissez votre mot de passe.</p>
+   <form id="activate" class="login-form">
+    <label for="activate-username">Identifiant</label>
+    <input id="activate-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label for="activate-key">Clé individuelle initiale</label>
+    <input id="activate-key" name="key" type="password" autocomplete="off" spellcheck="false" required>
+    <label for="activate-password">Nouveau mot de passe</label>
+    <input id="activate-password" name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" aria-describedby="activate-password-hint activate-caps" required>
+    <p id="activate-password-hint" class="login-hint">12 caractères minimum.</p>
+    <p id="activate-caps" class="login-caps" hidden>Verrouillage des majuscules activé.</p>
+    <label class="login-check"><input type="checkbox" data-reveal="activate-key activate-password"> Afficher la clé et le mot de passe</label>
+    <button class="login-submit login-secondary">Activer mon compte</button>
+   </form>
+  </section>
+ </div>
+</div>
+<section id="workspace" hidden><h2 id="role"></h2><p>Session partagée de 30 minutes.</p><button id="logout">Déconnexion</button><h3>Modules autorisés</h3><div id="modules" class="counts"></div><h3>Changer mon mot de passe</h3><p>Le changement déconnecte toutes vos sessions. Si le MFA est actif, utilisez un nouveau code TOTP.</p><form id="change-password"><label>Mot de passe actuel<input name="password" type="password" autocomplete="current-password" required></label><label>Nouveau mot de passe<input name="new_password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label><label>Code MFA (si activé)<input name="otp" maxlength="6" inputmode="numeric" autocomplete="one-time-code"></label><button>Changer le mot de passe</button></form><h3>Gestion des sessions</h3><p id="session-status" role="status"></p><form id="revoke-others"><label>Confirmer votre mot de passe<input name="password" type="password" autocomplete="current-password" required></label><button>Révoquer les autres sessions</button></form><h3>Double authentification</h3><p id="mfa-status"></p><form id="mfa-setup"><label>Confirmer votre mot de passe<input name="password" type="password" autocomplete="current-password" required></label><button>Générer une clé TOTP</button></form><div id="mfa-pending" hidden><p>Configurez votre application TOTP (6 chiffres, 30 secondes).</p><label>Clé secrète<input id="secret" readonly autocomplete="off" spellcheck="false"></label><form id="mfa-confirm"><label>Code<input name="code" pattern="[0-9]{6}" inputmode="numeric" autocomplete="one-time-code" required></label><button>Activer MFA</button></form></div></section><section id="recovery" hidden><h2>Codes de secours à conserver hors ligne</h2><p>Chaque code est utilisable une seule fois. Ils ne seront plus affichés.</p><pre id="recovery-codes"></pre><button id="dismiss-recovery">J’ai conservé les codes</button></section>
+</main></body></html>
