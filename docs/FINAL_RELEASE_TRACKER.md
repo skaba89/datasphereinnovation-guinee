@@ -20,7 +20,43 @@ Statuts : TODO, IN_PROGRESS, TESTING, CI_PENDING, CI_FAILED, BLOCKED, MERGED, QU
 | — | Séc. | Pillow 13 | — | #726 | `1051d51` | 40/40 | MERGED |
 
 | 13 | P0 | Registre de répétition en service, versions de l'hôte dans le labo | 1, 4 | #733 | `ca3f52e` | 10/10 | MERGED |
-| 14 | P0 | Blocages constatés sur l'hôte réel | 1, 8, 10 | PR portant cette ligne | — | — | CI_PENDING |
+| 14 | P0 | Blocages constatés sur l'hôte réel | 1, 8, 10 | #734 | `053b4f3` | verte | MERGED |
+| 15 | P0 | Empreintes publiques des autorités REC (`deploy/rec-release-trust.json`) | 4 | #735 | `99c6183` | 4/4 workflows | MERGED, QUALIFIED |
+| 16 | P0 | Rotation contrôlée de `DSIG_BACKUP_KEY` (outil, protocole) | — | lot C | — | — | CI_PENDING |
+
+## Qualification du candidat `99c6183` (lecture seule sur le VPS, 2 décembre 2026)
+
+Preuves présentes dans `/etc/dsig-rec/evidence/99c618342634328c08c6a2af71c9015d2d2a9e44/`, relues et
+recalculées ; aucune exécution nouvelle.
+
+| Étape | Fichier | Résultat |
+|---|---|---|
+| Chargement de l'image | `image-load.json` | PASS |
+| Preuve CI du commit exact | `ci-proof.json` | `ci.yml` exécution 46750789230, 5/5 jobs `success`, push sur `main` |
+| Vérification de l'image | `image-verification.json` | PASS : contenu (725 fichiers), identité, référence immuable, révision, manifeste source |
+| Qualification | `qualification-consolidated.json` + résultats bruts | `LOCAL_PASS`, 8/8 contrôles |
+| Enregistrement | `releases/99c61834…/manifest.json` | `QUALIFIED_INACTIVE`, `sha256sum -c SHA256SUMS` OK |
+| Release active | `releases/active.json` | inchangée : `a30df6c5` |
+
+Détail des résultats bruts (image `sha256:11b2cde2…`, base de référence `a30df6c5`, archive `fb13564a…`) :
+
+| Contrôle | Tables | Lignes | Intégrité, clés étrangères, health, ready | Sessions invalidées |
+|---|---|---|---|---|
+| Restauration avec l'image active (témoin) | 86 | 977 | PASS | oui |
+| Restauration avec la candidate | 86 | 977 | PASS | oui |
+| Retour vers l'image active | 86 | 977 | PASS | oui |
+| Rollback métier | 85 | 114 | PASS | oui |
+
+Écritures métier réelles sur données synthétiques : 2 demandes, 1 opportunité, 1 devis, 1 mission,
+1 facture, 2 paiements ; 28/28 faits métier vrais. Suite unitaire dans l'image chargée : 2076 tests,
+0 échec, 1 ignoré. Nettoyage vérifié indépendamment ; aucun conteneur, volume ou réseau temporaire
+restant (seul `dsig-prod-candidate`, antérieur de 6 jours, subsiste).
+
+Le rollback métier porte sur 85 tables et 114 lignes contre 86 et 977 ailleurs : par construction
+(`rec_candidate_admission.py`, `qualify`), il rouvre avec l'image active la base synthétique neuve
+écrite par la candidate sous une clé jetable, pas la base réelle ; le critère est
+`rows >= lignes écrites` (114 ≥ 8). Ce contrôle prouve le retour arrière du schéma et des écritures de
+la candidate, pas celui des données réelles, couvert par la restauration « retour vers l'image active ».
 
 ## Constats VPS (lecture seule, 1er décembre 2026, code `9e60f065`)
 
@@ -70,7 +106,9 @@ Statuts : TODO, IN_PROGRESS, TESTING, CI_PENDING, CI_FAILED, BLOCKED, MERGED, QU
 
 1. Installer la supervision (`docs/REC_SUPERVISION.md`) : identifiants Telegram, envoi réel constaté.
 2. Protéger `main` sur GitHub : aucune règle n'existe aujourd'hui.
-3. Cérémonie des clés, puis PR relue ajoutant `deploy/rec-release-trust.json`.
+3. ~~Cérémonie des clés, puis PR relue ajoutant `deploy/rec-release-trust.json`.~~ Fait : #735.
+3 bis. Rotation de `DSIG_BACKUP_KEY` (valeur exposée) selon `docs/BACKUP_KEY_ROTATION.md`, avant
+   l'activation de `99c6183` : la clé est scellée dans chaque `compose.approved.json`.
 4. Sauvegarde, export B2, retéléchargement et restauration avec les vraies clés.
 5. Décider d'une rétention (aucune n'est automatisée ; 47 archives locales).
 6. Accord explicite d'activation REC.
