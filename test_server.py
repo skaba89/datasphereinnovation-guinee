@@ -425,7 +425,9 @@ class IntakeTests(unittest.TestCase):
         item=next(x for x in rows if x['id']=='guinee-logistique')
         self.assertEqual(item['status'],'Prototype de démonstration')
         self.assertIn('Données fictives',item['conditions'])
-        self.assertEqual(len({x['id'] for x in rows}),5)
+        self.assertEqual({x['id'] for x in rows},{'guinee-logistique','minefleet360','gestion-scolaire-pro','makitiplus',
+                                                  'kora-finance','rights360-africa','coderoute-guinee'})
+        self.assertEqual(len(rows),7)
         _,body,_=self.request('POST','/api/admin/accounts',{'username':'catalogue.rh','role':'RH','consultant_id':''},auth)
         self.assertEqual(self.request('GET',path,headers={'Authorization':'Bearer '+json.loads(body)['key']})[0],403)
 
