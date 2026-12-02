@@ -239,7 +239,7 @@ try{
    if(offer.slug==='saas')assert.equal([...html.matchAll(/mailto:contact@dsig-consulting.com\?subject=/g)].length,2);
   }
  }
- for(const name of files.filter(n=>n.endsWith('.html')))assert(!/MineFleet360|MakitiPlus|Gestion Scolaire Pro|Kora Finance|Guinée Logistique/.test(read(name)),name+' exposes internal catalogue');
+ for(const name of files.filter(n=>n.endsWith('.html')))assert(!/MineFleet360|MakitiPlus|Gestion Scolaire Pro|Kora Finance|Guinée Logistique|Rights360 Africa|CodeRoute Guinée/.test(read(name)),name+' exposes internal catalogue');
  assert(fs.readFileSync(new URL('../dist/robots.txt',import.meta.url),'utf8').includes('Disallow: /'));
  assert(fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8').includes('noindex,nofollow'));
  console.log('PASS: public SEO export, '+count+' indexable pages, REC unchanged');

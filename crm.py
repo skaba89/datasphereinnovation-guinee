@@ -71,8 +71,27 @@ CATALOGUE = [
         "status": "Disponibilité commerciale à qualifier",
         "scope": "Comptabilité SYSCOHADA, rapprochements et reporting financier.",
         "conditions": "Validation comptable, sécurité et exploitation à confirmer."
+    },
+    {
+        "id": "rights360-africa",
+        "name": "Rights360 Africa",
+        "sector": "Industries culturelles",
+        "status": "Développement actif",
+        "scope": "Gestion des droits d'auteur et des redevances pour les organisations de gestion et les ayants droit.",
+        "conditions": "Recette, validation métier et juridique à conduire avant tout pilote."
+    },
+    {
+        "id": "coderoute-guinee",
+        "name": "CodeRoute Guinée",
+        "sector": "Secteur public & transport",
+        "status": "Démonstration",
+        "scope": "Examen théorique du code de la route : inscription, réservation, passage, correction et certification en centres agréés.",
+        "conditions": "Démonstration sur données de test. Tout déploiement est soumis à un accord institutionnel, à une recette et à une validation sécurité."
     }
 ]
+
+CATALOGUE_STATUSES = ("Prototype de démonstration", "Démonstration", "Développement actif",
+                      "Disponibilité commerciale à qualifier")
 
 def simulate_saas(data):
     """Indicative HT scenario; no subscription, contract or accounting write."""
