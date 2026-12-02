@@ -29,7 +29,7 @@ export const legalFields=[
  {id:'share_capital',section:'publisher',...ok(rccmExtract,'20 000 000 GNF'),fr:'Capital social',en:'Share capital'},
  {id:'rccm',section:'publisher',...ok(rccmExtract,'GN.TCC.2026.19431'),fr:'Numéro RCCM',en:'RCCM registration number'},
  {id:'nif',section:'publisher',...ok('Numéro NIF communiqué par la direction le 2 décembre 2026','323766204'),fr:'Numéro d’identification fiscale (NIF)',en:'Tax identification number (NIF)'},
- {id:'registered_office',section:'publisher',fr:'Adresse du siège social',en:'Registered office address'},
+ {id:'registered_office',section:'publisher',...ok(rccmExtract,'Lambagny, commune de Ratoma, Conakry, Guinée','Lambagny, Ratoma, Conakry, Guinea'),fr:'Adresse du siège social',en:'Registered office address'},
  {id:'legal_representative',section:'publisher',...ok(rccmExtract,'Moussa KABA, gérant','Moussa KABA, manager (gérant)'),fr:'Représentant légal',en:'Legal representative'},
  {id:'publication_director',section:'publisher',...ok(rccmExtract,'Sekouna KABA'),fr:'Directeur de la publication',en:'Publication director'},
  {id:'host_name',section:'host',...ok(direction+' ; adresse IP du site attribuée à OVH (RIPE, OVH-MNT)','OVH SAS'),fr:'Hébergeur (raison sociale)',en:'Hosting provider (company name)'},

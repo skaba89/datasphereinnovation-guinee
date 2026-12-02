@@ -1,6 +1,6 @@
 # Informations légales à valider (V161, issue #152)
 
-État au 2 décembre 2026 : `node scripts/legal-content.mjs` → **6 champs manquants** (17 au départ).
+État au 2 décembre 2026 : `node scripts/legal-content.mjs` → **5 champs manquants** (17 au départ).
 La publication de la vitrine et l'ouverture du formulaire de contact (#156) restent bloquées tant que ces champs ne sont pas renseignés.
 
 Chaque champ de `scripts/legal-content.mjs` exige `value`, `confirmed: true`, `source` (référence du document officiel) et `validatedBy` (personne nommée).
@@ -15,6 +15,7 @@ Le champ facultatif `valueEn` donne la version anglaise de la même valeur valid
 | `share_capital` | 20 000 000 GNF | Extrait RCCM |
 | `rccm` | GN.TCC.2026.19431 | Extrait RCCM |
 | `nif` | 323766204 | Communiqué par la direction |
+| `registered_office` | Lambagny, commune de Ratoma, Conakry, Guinée / Lambagny, Ratoma, Conakry, Guinea | Extrait RCCM (formulation confirmée par la direction) |
 | `legal_representative` | Moussa KABA, gérant / Moussa KABA, manager (gérant) | Extrait RCCM |
 | `publication_director` | Sekouna KABA | Extrait RCCM |
 | `host_name` | OVH SAS | Confirmation de la direction ; IP `51.75.248.4` attribuée à OVH (RIPE, `OVH-MNT`, `PCI-GRA6`) |
@@ -26,7 +27,6 @@ Le champ facultatif `valueEn` donne la version anglaise de la même valeur valid
 
 | Champ | Constat / proposition | Décision attendue |
 |---|---|---|
-| `registered_office` | — | Adresse complète du siège, telle qu'inscrite à l'extrait RCCM |
 | `host_contact` | https://www.ovhcloud.com | Confirmer (et ajouter le téléphone de la facture OVH si souhaité) |
 | `email_provider` | IONOS (MX `mx00.ionos.fr` / `mx01.ionos.fr` ; SPF `include:_spf-eu.ionos.com`) | Confirmer. Si le formulaire est ouvert, ajouter Resend (notifications internes sans donnée personnelle, `CONTACT_SERVICE_V174.md`). |
 | `log_retention` | Aucun journal d'accès HTTP n'est enregistré (pas de directive `log` dans `deploy/public/Caddyfile` ni dans `sites/dsig-public.caddy`) | Fixer une durée, après le point d'exploitation ci-dessous |

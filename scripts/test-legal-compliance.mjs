@@ -22,6 +22,7 @@ const validated={
  share_capital:['20 000 000 GNF',null,rccmSource],
  rccm:['GN.TCC.2026.19431',null,rccmSource],
  nif:['323766204',null,/^Numéro NIF communiqué par la direction le 2 décembre 2026$/],
+ registered_office:['Lambagny, commune de Ratoma, Conakry, Guinée','Lambagny, Ratoma, Conakry, Guinea',rccmSource],
  legal_representative:['Moussa KABA, gérant','Moussa KABA, manager (gérant)',rccmSource],
  publication_director:['Sekouna KABA',null,rccmSource],
  host_name:['OVH SAS',null,ovh],
