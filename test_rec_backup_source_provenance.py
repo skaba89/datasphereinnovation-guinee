@@ -1,5 +1,6 @@
 import hashlib
 import json
+import subprocess
 import unittest
 
 from rec_backup_source_provenance import capture
@@ -20,6 +21,9 @@ class SourceProvenanceTests(unittest.TestCase):
         self.bad_report=False
         self.bad_cleanup=False
         self.bad_directory=False
+        self.usage='--backup-encrypted --restore-isolated --verify-encrypted-backup'
+        self.legacy_output='Restauration isolée vérifiée.\n'
+        self.legacy_failure=False
 
     def invoke(self,args):
         self.calls.append(args)
@@ -35,6 +39,13 @@ class SourceProvenanceTests(unittest.TestCase):
             return (('/tmp/unrelated' if self.bad_directory else self.directory)+'\n').encode()
         if cmd[:3]==['python','server.py','--backup-encrypted']:
             if self.restart:self.started='restart'
+        elif cmd==['python','server.py','--help']:
+            return ('usage: server.py '+self.usage+'\n').encode()
+        elif cmd[:3]==['python','server.py','--restore-isolated']:
+            self.assertEqual(cmd[3:],[self.archive,self.directory+'/restored.sqlite3'])
+            if self.legacy_failure:
+                raise subprocess.CalledProcessError(1,args)
+            return self.legacy_output.encode()
         elif cmd[:3]==['python','server.py','--verify-encrypted-backup']:
             return json.dumps(dict(status='FAIL' if self.bad_report else 'PASS',
                 scope='isolated_backup_verification',temporary_directory_cleaned=True,
@@ -84,5 +95,42 @@ class SourceProvenanceTests(unittest.TestCase):
 
     def test_no_legacy_fallback(self):
         self.bad_report=True
+        with self.assertRaises(ValueError):self.run_capture()
+        self.assertFalse(any('--restore-isolated' in c for c in self.calls))
+
+    def removed(self):
+        return [DOCKER,'exec',self.cid,'rm','-f','--',self.archive,self.directory+'/restored.sqlite3'] in self.calls
+
+    def test_legacy_source_without_verify_cli(self):
+        # The active REC release a30df6c5 predates --verify-encrypted-backup.
+        self.usage='--backup-encrypted --restore-isolated'
+        raw,report=self.run_capture()
+        self.assertEqual(raw,self.raw)
+        self.assertTrue(report['restore_verified'])
+        self.assertFalse(any('--verify-encrypted-backup' in c for c in self.calls))
+        self.assertTrue(self.removed())
+        self.assertEqual(self.calls[-2][3:],['rmdir','--',self.directory])
+
+    def test_legacy_restore_failure(self):
+        self.usage='--backup-encrypted --restore-isolated'
+        self.legacy_failure=True
+        with self.assertRaises(subprocess.CalledProcessError):self.run_capture()
+        self.assertTrue(self.removed())
+
+    def test_legacy_restore_unconfirmed(self):
+        self.usage='--backup-encrypted --restore-isolated'
+        self.legacy_output='\n'
+        with self.assertRaises(ValueError):self.run_capture()
+        self.assertTrue(self.removed())
+
+    def test_unsupported_cli(self):
+        self.usage='--backup-encrypted'
+        with self.assertRaises(ValueError):self.run_capture()
+        self.assertFalse(any(c[3:5]==['python','server.py'] and c[5:6] in (['--restore-isolated'],
+                         ['--verify-encrypted-backup']) for c in self.calls))
+        self.assertTrue(self.removed())
+
+    def test_failed_probe_is_not_a_legacy_signal(self):
+        self.usage=''
         with self.assertRaises(ValueError):self.run_capture()
         self.assertFalse(any('--restore-isolated' in c for c in self.calls))
