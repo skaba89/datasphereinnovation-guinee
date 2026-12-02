@@ -27,7 +27,10 @@ const validated={
  publication_director:['Sekouna KABA',null,rccmSource],
  host_name:['OVH SAS',null,ovh],
  host_address:['2 rue Kellermann, 59100 Roubaix, France',null,ovh],
+ host_contact:['https://www.ovhcloud.com',null,direction],
  data_controller:['DSIG-CONSULTING',null,direction],
+ email_provider:['IONOS',null,/^Confirmation de la direction du 2 décembre 2026 ; MX mx00\/mx01\.ionos\.fr et SPF IONOS$/],
+ log_retention:['12 mois','12 months',direction],
  email_retention:['3 ans','3 years',direction]
 };
 for(const f of legalFields){
@@ -63,7 +66,7 @@ for(const lang of ['fr','en']){
   assert(!/GN\.TCC|RCCM\s*:?\s*[A-Z]{2}[.\-]?\d|NIF\)?\s*:?\s*\d|[Cc]apital(?: social)?\s*:?\s*\d|\b\d{6,}\b/.test(html),'no legal identifier may appear');
  // Validated values appear in the page language; no other identifier than the validated RCCM and NIF.
  for(const [id,[fr,en]] of Object.entries(validated)){
-  const html=['data_controller','email_retention'].includes(id)?privacy:legal,shown=lang==='en'&&en?en:fr;
+  const html=['data_controller','email_provider','email_retention','log_retention'].includes(id)?privacy:legal,shown=lang==='en'&&en?en:fr;
   assert(html.includes(shown),lang+' '+id);
   if(lang==='en'&&en)assert(!html.includes('>'+fr+'<'),'French value on English page: '+id);
  }

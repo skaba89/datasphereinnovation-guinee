@@ -34,11 +34,11 @@ export const legalFields=[
  {id:'publication_director',section:'publisher',...ok(rccmExtract,'Sekouna KABA'),fr:'Directeur de la publication',en:'Publication director'},
  {id:'host_name',section:'host',...ok(direction+' ; adresse IP du site attribuée à OVH (RIPE, OVH-MNT)','OVH SAS'),fr:'Hébergeur (raison sociale)',en:'Hosting provider (company name)'},
  {id:'host_address',section:'host',...ok(direction+' ; adresse IP du site attribuée à OVH (RIPE, OVH-MNT)','2 rue Kellermann, 59100 Roubaix, France'),fr:'Adresse de l’hébergeur',en:'Hosting provider address'},
- {id:'host_contact',section:'host',fr:'Contact de l’hébergeur',en:'Hosting provider contact'},
+ {id:'host_contact',section:'host',...ok(direction,'https://www.ovhcloud.com'),fr:'Contact de l’hébergeur',en:'Hosting provider contact'},
  {id:'data_controller',section:'privacy',...ok(direction,'DSIG-CONSULTING'),fr:'Responsable du traitement',en:'Data controller'},
- {id:'email_provider',section:'privacy',fr:'Prestataire de messagerie',en:'Email service provider'},
+ {id:'email_provider',section:'privacy',...ok(direction+' ; MX mx00/mx01.ionos.fr et SPF IONOS','IONOS'),fr:'Prestataire de messagerie',en:'Email service provider'},
  {id:'email_retention',section:'privacy',...ok(direction,'3 ans','3 years'),fr:'Durée de conservation des e-mails',en:'Email retention period'},
- {id:'log_retention',section:'privacy',fr:'Durée de conservation des journaux techniques',en:'Technical log retention period'},
+ {id:'log_retention',section:'privacy',...ok(direction,'12 mois','12 months'),fr:'Durée de conservation des journaux techniques',en:'Technical log retention period'},
  {id:'applicable_law',section:'privacy',fr:'Cadre juridique applicable (revue juridique)',en:'Applicable legal framework (legal review)'},
  {id:'supervisory_authority',section:'privacy',fr:'Autorité de contrôle compétente',en:'Competent supervisory authority'}
 ].map(field=>({value:null,confirmed:false,source:'',validatedBy:'',...field}));
