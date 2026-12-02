@@ -38,7 +38,8 @@ Détail et chiffres : `docs/FINAL_RELEASE_TRACKER.md`, section « Qualification 
 | Protection Caddy | `rec.dsig-consulting.com` répond 403 sans autorisation (constaté depuis le VPS et l'extérieur) | inchangée |
 
 La seule différence est l'image. La politique de redémarrage absente signifie qu'après un redémarrage du
-VPS la REC reste arrêtée : à décider (risque connu, pas une régression du candidat).
+VPS la REC reste arrêtée. L'ajouter est un changement de configuration : même limite que la rotation
+de clé (le registre n'accepte que le changement d'image).
 
 ## 3. Ce qui bloque le GO
 
@@ -60,7 +61,9 @@ preuves de sauvegarde, sinon elles seraient à refaire (`docs/BACKUP_KEY_ROTATIO
 
 ## 4. Ordre proposé
 
-1. Rotation de `DSIG_BACKUP_KEY` (§5 du protocole), réenregistrement du candidat avec la configuration à jour.
+1. Rotation de `DSIG_BACKUP_KEY` (§5 du protocole). Prérequis : une transition « configuration
+   seule » dans le registre, qui n'existe pas (seul le changement d'image est accepté). À défaut,
+   décision explicite d'activer avec la clé actuelle et de faire la rotation ensuite.
 2. Sauvegarde, export B2, retéléchargement, restauration indépendante avec la nouvelle clé.
 3. Supervision installée et active.
 4. Preuves signées, Release Gate sur `99c6183` : attendu `GO`, code 0, 18/18.

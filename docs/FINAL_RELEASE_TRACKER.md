@@ -103,6 +103,33 @@ la candidate, pas celui des données réelles, couvert par la restauration « re
 | Gate 18/18 impossible : la supervision refusait la transaction préparée qu'il exige, et lisait l'ancienne répétition | lot 14 |
 | Runbook circulaire : GO exigé avant de pouvoir le produire | lot 14 |
 
+## Changements d'exploitation effectués (2 décembre 2026, sur délégation du responsable)
+
+| Changement | Avant | Après | Retour arrière |
+|---|---|---|---|
+| Protection de `main` : branche à jour avant fusion | `strict: false` | `strict: true`, 8 contrôles requis inchangés | `PATCH …/required_status_checks strict=false` |
+| Alertes Dependabot | désactivées | activées ; 0 alerte ouverte au premier relevé | `DELETE …/vulnerability-alerts` |
+| HSTS de `dsig-consulting.com` (proxy partagé, `sites/dsig-public.caddy` seul) | `max-age=86400` | `max-age=31536000`, sans `includeSubDomains` ni `preload` | `sites/dsig-public.caddy.bak-20261202-143608`, puis `./reload.sh` |
+
+Le rechargement du proxy est passé par `./reload.sh` (validation Caddy, puis rechargement sans coupure).
+Après coup : `dsig-consulting.com` 200 avec le nouvel en-tête ; REC, academy-guineenne.org, Kora et
+rec-logistique répondent comme avant.
+
+## Constats sur d'autres applications du VPS (non modifiées)
+
+| Constat | Risque | Responsable |
+|---|---|---|
+| `rec-logistique.dsig-consulting.com` (Guinée Logistique) sans restriction d'IP, contrairement à `rec.` et `rec-geovision.` | recette accessible depuis Internet (307 constaté de l'extérieur) | projet Guinée Logistique |
+| `rec-geovision.dsig-consulting.com` : enregistrement DNS absent (NXDOMAIN) | site injoignable ; Caddy retente l'obtention du certificat en boucle | projet GeoVision |
+| Fichiers `sites/*.caddy` non suivis par le dépôt Git du proxy (9 fichiers `??`) | historique des changements du proxy incomplet | opérateur du proxy |
+
+## Limite du registre REC découverte
+
+Le registre n'accepte que des transitions où seule l'image change
+(`rec_candidate_admission.candidate_config`, `rec_config_transition_review.review`). La rotation de
+`DSIG_BACKUP_KEY` et l'ajout d'une politique de redémarrage n'ont donc pas de chemin officiel : il faut
+concevoir une transition « configuration seule » avec les mêmes garanties avant de les appliquer.
+
 ## Actions opérateur
 
 1. Installer la supervision (`docs/REC_SUPERVISION.md`) : identifiants Telegram, envoi réel constaté.
