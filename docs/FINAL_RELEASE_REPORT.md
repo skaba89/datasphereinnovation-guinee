@@ -45,7 +45,9 @@ Ce candidat ne peut pas obtenir GO tel quel : les empreintes publiques sont lues
 | Conteneur unique : interruption au remplacement | annoncée, 1 à 3 minutes à prévoir |
 | Échec de rollback : REC arrêtée, données intactes | procédure manuelle, `docs/ROLLBACK_RUNBOOK.md` |
 | Compromission root du VPS | hors périmètre de confiance ; clés privées hors VPS |
-| `main` non protégée | règle GitHub à activer |
+| `main` protégée sans exigence de branche à jour (`strict` désactivé) | à activer si les PR parallèles se multiplient |
+| `DSIG_BACKUP_KEY` exposée, scellée dans chaque `compose.approved.json` | rotation avant activation, `docs/BACKUP_KEY_ROTATION.md` |
+| REC sans politique de redémarrage | arrêtée après un redémarrage du VPS, décision opérateur |
 | Rétention manuelle | action opérateur |
 | Ancien moniteur de dérive lié à `a30df6c5` | alertes attendues, `docs/DEPLOYMENT_RUNBOOK.md` §8 |
 | Données synthétiques visibles dans les totaux financiers REC | préfixe `SYNTHETIC ACCEPTANCE` |
