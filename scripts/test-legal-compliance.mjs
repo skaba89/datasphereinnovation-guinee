@@ -14,13 +14,21 @@ const confirm=(f,value)=>Object.assign(f,{value,confirmed:true,source:'Official 
 // 1. Repository data: nothing legal is asserted without validation.
 const expected=['legal_name','legal_form','share_capital','rccm','nif','registered_office','legal_representative','publication_director','host_name','host_address','host_contact','data_controller','email_provider','email_retention','log_retention','applicable_law','supervisory_authority'];
 assert.deepEqual(legalFields.map(f=>f.id),expected);
-for(const f of legalFields){assert.equal(f.value,null,f.id+' must stay null until validated');assert.equal(f.confirmed,false);assert(f.fr&&f.en);}
-assert.deepEqual(legalReadiness(),{complete:false,missing:expected});
+// Only values communicated by the company direction (RCCM extract) are confirmed; every other field stays null.
+const validated={legal_name:'DSIG-CONSULTING',legal_form:'Société à responsabilité limitée (SARL)',share_capital:'20 000 000 GNF',rccm:'GN.TCC.2026.19431',legal_representative:'Moussa KABA, gérant',publication_director:'Sekouna KABA'};
+for(const f of legalFields){
+ assert(f.fr&&f.en);
+ if(f.id in validated){assert.equal(f.value,validated[f.id]);assert.equal(f.confirmed,true);assert.match(f.source,/^Extrait RCCM n° GN\.TCC\.2026\.19431\b/);assert.equal(f.validatedBy,'Moussa KABA');}
+ else{assert.equal(f.value,null,f.id+' must stay null until validated');assert.equal(f.confirmed,false);}
+}
+assert(assertPublishable());
+assert.deepEqual(legalReadiness(),{complete:false,missing:expected.filter(id=>!(id in validated))});
+const unvalidated=()=>clone().map(f=>({...f,value:null,confirmed:false,source:'',validatedBy:''}));
 assert(confirmedFacts.some(f=>f.fr[1]===approvedContact));
 assert.equal(approvedContact,'contact@dsig-consulting.com');
 
 // 2. Guard: unvalidated or placeholder values are refused.
-const refuse=(mutate,label)=>{const fields=clone();mutate(fields.find(f=>f.id==='rccm'));assert.throws(()=>assertPublishable(fields),label);assert.throws(()=>renderLegalMain('fr',approvedContact,fields),label);};
+const refuse=(mutate,label)=>{const fields=unvalidated();mutate(fields.find(f=>f.id==='rccm'));assert.throws(()=>assertPublishable(fields),label);assert.throws(()=>renderLegalMain('fr',approvedContact,fields),label);};
 refuse(f=>{f.value='GN.TCC.2026.B.00001';},'value without confirmation');
 refuse(f=>{confirm(f,'GN.TCC.2026.B.00001');f.source='';},'missing source');
 refuse(f=>{confirm(f,'GN.TCC.2026.B.00001');f.validatedBy='';},'missing validator');
@@ -31,15 +39,20 @@ assert.throws(()=>assertPublishable([...clone(),{...clone()[0]}]),'duplicate id'
 // 3. Rendering: pending items are explicit, never fake identifiers.
 for(const lang of ['fr','en']){
  const legal=renderLegalMain(lang),privacy=renderPrivacyMain(lang);
+ // Without validated data, no legal identifier may appear.
+ for(const html of [renderLegalMain(lang,approvedContact,unvalidated()),renderPrivacyMain(lang,approvedContact,unvalidated())])
+  assert(!/GN\.TCC|RCCM\s*:?\s*[A-Z]{2}[.\-]?\d|NIF\)?\s*:?\s*\d|[Cc]apital(?: social)?\s*:?\s*\d|\b\d{6,}\b/.test(html),'no legal identifier may appear');
+ // Validated values appear exactly; no other identifier (the NIF is still unvalidated).
+ for(const value of Object.values(validated))assert(legal.includes(value),value);
+ assert(!/NIF\)?\s*:?\s*\d|\b\d{6,}\b/.test(legal.replace('GN.TCC.2026.19431','')),'only validated identifiers may appear');
  for(const html of [legal,privacy]){
   assert.equal([...html.matchAll(/<h1\b/g)].length,1);
   assert(html.includes('id="main" tabindex="-1"'));
   assert(html.includes('role="note"'),'incomplete banner');
-  assert(!/GN\.TCC|RCCM\s*:?\s*[A-Z]{2}[.\-]?\d|NIF\)?\s*:?\s*\d|[Cc]apital(?: social)?\s*:?\s*\d|\b\d{6,}\b/.test(html),'no legal identifier may appear');
   assert(html.includes('mailto:'+approvedContact));
  }
- assert.equal([...legal.matchAll(/data-legal-pending="/g)].length,legalFields.filter(f=>['publisher','host'].includes(f.section)).length);
- for(const f of legalFields.filter(f=>f.section!=='privacy'))assert(legal.includes('data-legal-pending="'+f.id+'"'));
+ assert.equal([...legal.matchAll(/data-legal-pending="/g)].length,legalFields.filter(f=>['publisher','host'].includes(f.section)&&f.value===null).length);
+ for(const f of legalFields.filter(f=>f.section!=='privacy'))assert.equal(legal.includes('data-legal-pending="'+f.id+'"'),f.value===null,f.id);
  assert(legal.includes('href="'+legalPaths[lang].privacy+'"'));assert(privacy.includes('href="'+legalPaths[lang].legal+'"'));
  assert(!/SQLite|Resend|recette locale|test mailbox|boîte de test/i.test(privacy),'public privacy must not describe REC processing');
  assert(/REC/.test(privacy),'public privacy must state REC separation');

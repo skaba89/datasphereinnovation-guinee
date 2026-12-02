@@ -1,6 +1,6 @@
 # Informations légales à valider (V161, issue #152)
 
-État au 2 décembre 2026 (`main` 38adfb9) : `node scripts/legal-content.mjs` → **17 champs manquants**.
+État au 2 décembre 2026 : `node scripts/legal-content.mjs` → **11 champs manquants** (17 au départ ; 6 renseignés à partir de l'extrait RCCM communiqué par la direction).
 La publication de la vitrine et l'ouverture du formulaire de contact (#156) restent bloquées tant que ces champs ne sont pas renseignés.
 
 Chaque champ de `scripts/legal-content.mjs` exige `value`, `confirmed: true`, `source` (référence du document officiel) et `validatedBy` (personne nommée).
@@ -8,18 +8,23 @@ Les valeurs proposées ci-dessous sont des **constats techniques à confirmer**.
 
 ## A. Éditeur : documents officiels de l'entreprise (direction)
 
+Renseignés le 2 décembre 2026. Source : extrait RCCM n° GN.TCC.2026.19431, communiqué par la direction. Validés par Moussa KABA.
+
+| Champ | Valeur |
+|---|---|
+| `legal_name` | DSIG-CONSULTING |
+| `legal_form` | Société à responsabilité limitée (SARL) |
+| `share_capital` | 20 000 000 GNF |
+| `rccm` | GN.TCC.2026.19431 |
+| `legal_representative` | Moussa KABA, gérant |
+| `publication_director` | Sekouna KABA |
+
+Encore à fournir :
+
 | Champ | Ce qu'il faut | Document source attendu |
 |---|---|---|
-| `legal_name` | Dénomination sociale exacte | Extrait RCCM / statuts |
-| `legal_form` | SARL, SA, SAS, SURL… | Statuts |
-| `share_capital` | Montant et devise | Statuts |
-| `rccm` | Numéro RCCM | Extrait RCCM |
 | `nif` | Numéro d'identification fiscale | Attestation NIF |
 | `registered_office` | Adresse complète du siège | Extrait RCCM |
-| `legal_representative` | Nom et fonction | Extrait RCCM / PV de nomination |
-| `publication_director` | Nom de la personne responsable de la publication | Décision interne |
-
-Le site indique aujourd'hui « Projet de société en structuration ». Si la société n'est pas encore immatriculée, ces champs ne peuvent pas être remplis : la vitrine reste en NO-GO.
 
 ## B. Hébergeur : constats techniques à confirmer sur le contrat
 

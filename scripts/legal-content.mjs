@@ -11,23 +11,23 @@ export const legalPaths={fr:{legal:'/mentions-legales.html',privacy:'/confidenti
 // Facts already established in the repository (site content, approved V160 mailbox, public export tests).
 export const confirmedFacts=[
  {id:'trade_name',fr:['Nom utilisé sur le site','DataSphere Innovation Guinée (DSIG)'],en:['Name used on this website','DataSphere Innovation Guinée (DSIG)']},
- {id:'status',fr:['Statut déclaré','Projet de société en structuration'],en:['Declared status','Company project in development']},
+ {id:'status',fr:['Statut','DSIG-CONSULTING SARL, immatriculée au RCCM'],en:['Status','DSIG-CONSULTING SARL, registered with the RCCM']},
  {id:'contact',fr:['Contact',approvedContact],en:['Contact',approvedContact]},
  {id:'website',fr:['Site','https://dsig-consulting.com'],en:['Website','https://dsig-consulting.com']},
  {id:'area',fr:['Zone d’intervention','Conakry, Guinée et France, selon le projet'],en:['Service area','Conakry, Guinea and France, depending on the project']}
 ];
 
-// Every value is null until an official document is provided and validated by a human reviewer.
+// A value stays null until an official document is provided and validated by a named human reviewer.
 // To confirm a field: set value, confirmed:true, source (official document reference) and validatedBy.
 export const legalFields=[
- {id:'legal_name',section:'publisher',fr:'Dénomination sociale officielle',en:'Registered company name'},
- {id:'legal_form',section:'publisher',fr:'Forme juridique',en:'Legal form'},
- {id:'share_capital',section:'publisher',fr:'Capital social',en:'Share capital'},
- {id:'rccm',section:'publisher',fr:'Numéro RCCM',en:'RCCM registration number'},
+ {id:'legal_name',section:'publisher',value:'DSIG-CONSULTING',confirmed:true,source:'Extrait RCCM n° GN.TCC.2026.19431, communiqué par la direction le 2 décembre 2026',validatedBy:'Moussa KABA',fr:'Dénomination sociale officielle',en:'Registered company name'},
+ {id:'legal_form',section:'publisher',value:'Société à responsabilité limitée (SARL)',confirmed:true,source:'Extrait RCCM n° GN.TCC.2026.19431, communiqué par la direction le 2 décembre 2026',validatedBy:'Moussa KABA',fr:'Forme juridique',en:'Legal form'},
+ {id:'share_capital',section:'publisher',value:'20 000 000 GNF',confirmed:true,source:'Extrait RCCM n° GN.TCC.2026.19431, communiqué par la direction le 2 décembre 2026',validatedBy:'Moussa KABA',fr:'Capital social',en:'Share capital'},
+ {id:'rccm',section:'publisher',value:'GN.TCC.2026.19431',confirmed:true,source:'Extrait RCCM n° GN.TCC.2026.19431, communiqué par la direction le 2 décembre 2026',validatedBy:'Moussa KABA',fr:'Numéro RCCM',en:'RCCM registration number'},
  {id:'nif',section:'publisher',fr:'Numéro d’identification fiscale (NIF)',en:'Tax identification number (NIF)'},
  {id:'registered_office',section:'publisher',fr:'Adresse du siège social',en:'Registered office address'},
- {id:'legal_representative',section:'publisher',fr:'Représentant légal',en:'Legal representative'},
- {id:'publication_director',section:'publisher',fr:'Directeur de la publication',en:'Publication director'},
+ {id:'legal_representative',section:'publisher',value:'Moussa KABA, gérant',confirmed:true,source:'Extrait RCCM n° GN.TCC.2026.19431, communiqué par la direction le 2 décembre 2026',validatedBy:'Moussa KABA',fr:'Représentant légal',en:'Legal representative'},
+ {id:'publication_director',section:'publisher',value:'Sekouna KABA',confirmed:true,source:'Extrait RCCM n° GN.TCC.2026.19431, communiqué par la direction le 2 décembre 2026',validatedBy:'Moussa KABA',fr:'Directeur de la publication',en:'Publication director'},
  {id:'host_name',section:'host',fr:'Hébergeur (raison sociale)',en:'Hosting provider (company name)'},
  {id:'host_address',section:'host',fr:'Adresse de l’hébergeur',en:'Hosting provider address'},
  {id:'host_contact',section:'host',fr:'Contact de l’hébergeur',en:'Hosting provider contact'},
@@ -75,8 +75,8 @@ function facts(lang,contact){
 function banner(lang,ready){
  if(ready.complete)return '';
  return '<p class="legal-status" role="note"><strong>'+(lang==='en'?'Incomplete notice.':'Mentions incomplètes.')+'</strong> '+(lang==='en'
-  ?'The company is still being formed. Items marked “not published” have not been officially validated and must not be treated as official information.'
-  :'La société est en cours de structuration. Les éléments marqués « non publié » n’ont pas été validés officiellement et ne doivent pas être considérés comme des informations officielles.')+'</p>';
+  ?'Some items are still awaiting official validation. Items marked “not published” must not be treated as official information.'
+  :'Certaines informations sont encore en attente de validation officielle. Les éléments marqués « non publié » ne doivent pas être considérés comme des informations officielles.')+'</p>';
 }
 
 export function renderLegalMain(lang,contact=approvedContact,fields=legalFields){
@@ -123,7 +123,7 @@ export function renderLegalPage(lang,contact=approvedContact,fields=legalFields)
   ['style.css','brand.css','premium.css','studio.css','identity.css'].map(c=>'<link rel="stylesheet" href="'+c+'">').join('')+
   '<meta name="robots" content="noindex,nofollow"><meta property="og:site_name" content="DSIG — DataSphere Innovation Guinée"><link rel="stylesheet" href="local-intake.css"><link rel="stylesheet" href="accessibility.css"></head><body><a class="skip-link" href="#main">'+(en?'Skip to content':'Aller au contenu')+'</a><header class="nav"><a class="brand" href="'+back+'"><img class="dsig-logo" src="dsig-mark.svg" width="100" height="40" alt="DSIG"><span class="brand-name">DataSphere<small>INNOVATION GUINÉE</small></span></a><a href="'+(en?'mentions-legales.html':'legal-en.html')+'" hreflang="'+(en?'fr':'en')+'">'+(en?'Français':'English')+'</a></header>'+
   renderLegalMain(lang,contact,fields)+
-  '<footer><p>DataSphere Innovation Guinée · '+(en?'Company project in development.':'Projet de société en structuration.')+'</p><a href="'+(en?'privacy-en.html':'confidentialite.html')+'">'+(en?'Privacy notice':'Confidentialité')+'</a></footer></body></html>';
+  '<footer><p>DataSphere Innovation Guinée · '+(en?'DSIG-CONSULTING SARL.':'DSIG-CONSULTING SARL.')+'</p><a href="'+(en?'privacy-en.html':'confidentialite.html')+'">'+(en?'Privacy notice':'Confidentialité')+'</a></footer></body></html>';
 }
 
 export function writeDistLegalPages(dist){
