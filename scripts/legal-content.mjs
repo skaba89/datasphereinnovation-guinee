@@ -61,9 +61,11 @@ export function assertPublishable(fields=legalFields){
  return true;
 }
 
+const requiredLegalIds=Object.freeze(legalFields.map(f=>f.id));
 export function legalReadiness(fields=legalFields){
  assertPublishable(fields);
- const missing=fields.filter(f=>f.value===null).map(f=>f.id);
+ const indexed=new Map(fields.map(f=>[f.id,f]));
+ const missing=requiredLegalIds.filter(id=>!indexed.has(id)||indexed.get(id).value===null);
  return {complete:missing.length===0,missing};
 }
 

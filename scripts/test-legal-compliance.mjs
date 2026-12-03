@@ -87,6 +87,9 @@ for(const lang of ['fr','en']){
 // 4. Fully confirmed fixture: values shown, banner removed, readiness complete.
 const full=clone();full.forEach((f,i)=>confirm(f,'Validated value '+i));
 assert.deepEqual(legalReadiness(full),{complete:true,missing:[]});
+assert.deepEqual(legalReadiness([]),{complete:false,missing:expected});
+assert.deepEqual(legalReadiness(full.filter(f=>f.id!=='applicable_law')),{complete:false,missing:['applicable_law']});
+assert.deepEqual(legalReadiness(full.filter(f=>f.id!=='supervisory_authority')),{complete:false,missing:['supervisory_authority']});
 const fullHtml=renderLegalMain('fr',approvedContact,full);
 assert(!fullHtml.includes('role="note"'));assert(!fullHtml.includes('data-legal-pending'));assert(fullHtml.includes('Validated value 3'));
 
