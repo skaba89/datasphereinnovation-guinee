@@ -17,4 +17,11 @@ assert.equal(validate(valid,sha,legalOk).status,'PASS');
 for(const key of required){const broken=structuredClone(valid);delete broken.gates[key];assert.equal(validate(broken,sha,legalOk).status,'FAIL');}
 for(const patch of [{sha:'b'.repeat(40)},{email:'test@dsig-consulting.com'},{email:'contact@datasphere-innovation.net'},{email:'contact@example.invalid'},{domain:'rec.dsig-consulting.com'}])assert.equal(validate({...valid,...patch},sha,legalOk).status,'FAIL');
 const broken=structuredClone(valid);broken.gates.owner_approval.evidence='TODO';assert.equal(validate(broken,sha,legalOk).status,'FAIL');
+const nonStringSha=['a'.repeat(40)];
+assert.equal(validate({...valid,sha:nonStringSha},nonStringSha,legalOk).status,'FAIL');
+assert.equal(validate(Object.create(valid),sha,legalOk).status,'FAIL');
+assert.equal(validate({...valid,gates:Object.create(valid.gates)},sha,legalOk).status,'FAIL');
+const inherited=structuredClone(valid);inherited.gates.owner_approval=Object.create(valid.gates.owner_approval);
+assert.equal(validate(inherited,sha,legalOk).status,'FAIL');
+assert.equal(validate({...valid,gates:[]},sha,legalOk).status,'FAIL');
 console.log('PASS: public release gate, approval required, revision-bound and legal identity blocking');
