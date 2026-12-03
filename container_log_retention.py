@@ -29,10 +29,13 @@ def run(containers, days, apply, now=None, reader=count_old):
         raise ValueError('direct Docker log mutation is disabled; use a qualified retention backend')
     if type(days) is not int or days < 1:
         raise ValueError('days must be a positive integer')
-    if not containers or any(not NAME.fullmatch(c) for c in containers):
+    if (not isinstance(containers, (list, tuple)) or not containers
+            or any(not isinstance(c, str) or not NAME.fullmatch(c) for c in containers)):
         raise ValueError('invalid container name')
+    if len(set(containers)) != len(containers):
+        raise ValueError('duplicate container name')
     now = now or dt.datetime.now(dt.timezone.utc)
-    if now.utcoffset() is None:
+    if not isinstance(now, dt.datetime) or now.utcoffset() is None:
         raise ValueError('timezone required')
     cutoff = now.astimezone(dt.timezone.utc) - dt.timedelta(days=days)
     return {container: reader(container, cutoff) for container in containers}
