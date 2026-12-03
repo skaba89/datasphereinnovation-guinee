@@ -426,8 +426,11 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(item['status'],'Prototype de démonstration')
         self.assertIn('Données fictives',item['conditions'])
         self.assertEqual({x['id'] for x in rows},{'guinee-logistique','minefleet360','gestion-scolaire-pro','makitiplus',
-                                                  'kora-finance','rights360-africa','coderoute-guinee'})
-        self.assertEqual(len(rows),7)
+                                                  'kora-finance','rights360-africa','coderoute-guinee','geovision'})
+        self.assertEqual(len(rows),8)
+        geo=next(x for x in rows if x['id']=='geovision')
+        self.assertEqual(geo['status'],'Disponibilité commerciale à qualifier')
+        self.assertIn('à confirmer',geo['conditions'])
         _,body,_=self.request('POST','/api/admin/accounts',{'username':'catalogue.rh','role':'RH','consultant_id':''},auth)
         self.assertEqual(self.request('GET',path,headers={'Authorization':'Bearer '+json.loads(body)['key']})[0],403)
 
