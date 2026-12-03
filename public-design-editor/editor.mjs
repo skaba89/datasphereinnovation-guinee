@@ -16,7 +16,7 @@ let previewToken=null,previewBusy=false,editorial;
 const designLimit=2*1024*1024;
 let slots=[],items=[],assigned=new Map(),colors={...palettes[defaultPalette]},registryReady=false,catalogReady=false;
 const revision={slots:0,catalog:0,config:0};
-const names={violet:'DSIG Violet Premium — officiel',corporate:'Corporate Premium',ocean:'Ocean',forest:'Forest',graphite:'Graphite'};
+const names={origine:'DSIG Origine (bleu nuit et turquoise) — officiel',violet:'DSIG Violet Premium',corporate:'Corporate Premium',ocean:'Ocean',forest:'Forest',graphite:'Graphite'};
 function option(value,label){const o=document.createElement('option');o.value=value;o.textContent=label;return o;}
 for(const id of Object.keys(palettes))$('preset').append(option(id,names[id]??id));
 $('preset').append(option('custom','Personnalisée'));
