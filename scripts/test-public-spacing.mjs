@@ -23,7 +23,7 @@ try{
   const html=fs.readFileSync(path.join(changed,name),'utf8');
   const css=fs.readFileSync(path.join(changed,html.match(/href="\/(public-[a-f0-9]+\.css)"/)[1]),'utf8');
   assert(css.includes('padding-block:clamp(24px,5vw,40px)'));
-  assert(css.includes('--dsig-theme-night:#350950'));
+  assert(css.includes('--dsig-theme-night:#101F36'));
   assert(css.includes('clamp(26px,2.8vw,36px)'));
  }
  assert.throws(()=>build(bad,'contact@dsig-consulting.com',{spacing:{}}));

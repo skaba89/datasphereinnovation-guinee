@@ -20,7 +20,7 @@ try{
   const html=fs.readFileSync(path.join(changed,name),'utf8');
   const css=fs.readFileSync(path.join(changed,html.match(/href="\/(public-[a-f0-9]+\.css)"/)[1]),'utf8');
   assert(css.includes('clamp(24px,2.2vw,30px)'));
-  assert(css.includes('--dsig-theme-night:#350950'));
+  assert(css.includes('--dsig-theme-night:#101F36'));
  }
  assert.throws(()=>build(bad,'contact@dsig-consulting.com',{typography:{}}));
  assert(!fs.existsSync(bad));

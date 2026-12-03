@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {palettes,defaultPalette,getPalette,paletteCss,applyPalette} from './public-palettes.mjs';
-assert.equal(defaultPalette,'violet');
-assert.equal(getPalette().night,'#350950');
+assert.equal(defaultPalette,'origine');
+assert.equal(getPalette().night,'#101F36');
+assert.equal(getPalette('violet').night,'#350950');
 for(const id of Object.keys(palettes)){
  const p=getPalette(id);
  assert.equal(Object.keys(p).length,5);
@@ -18,8 +19,16 @@ import path from 'node:path';
 import {build} from './build-public-site.mjs';
 const sample='.x{color:#08182f;background:#F3F6FA;border:1px solid #1249a0;font-size:28px}';
 assert.equal(applyPalette(sample,'corporate'),sample);
-assert(applyPalette(sample).includes('color:#350950'));
+assert(applyPalette(sample).includes('color:#101F36'));
 assert(applyPalette(sample).includes('font-size:28px'));
+assert(applyPalette(sample,'violet').includes('color:#350950'));
+// Heritage: secondary corporate tones follow the navy/teal family, with the premium finish appended once.
+const tones='.y{color:#42566e;background:#102b49;border-color:#dce5ef;outline-color:#83e4d8}';
+const origine=applyPalette(tones,'origine');
+assert(['#4c5f70','#192d43','#dce3de','#56e2be'].every(c=>origine.includes(c)));
+assert(!/#(42566e|102b49|dce5ef|83e4d8)\b/i.test(origine));
+assert.equal(origine.split('article:hover').length,2);
+assert(!applyPalette(tones,'violet').includes('#56e2be'));
 assert(applyPalette(sample,'ocean').includes('color:#092638'));
 assert(applyPalette(sample,'ocean').includes('font-size:28px'));
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-palette-'));

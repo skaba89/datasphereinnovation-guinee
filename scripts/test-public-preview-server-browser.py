@@ -223,7 +223,7 @@ class PreviewServiceTests(unittest.TestCase):
                         preview.wait_for_load_state()
                         self.assertEqual(preview.locator("h1").count(),1)
                         self.assertEqual(preview.locator('meta[name="robots"]').get_attribute("content"),"noindex,nofollow")
-                        self.assertEqual(preview.locator("html").evaluate("(element) => getComputedStyle(element).getPropertyValue('--dsig-theme-night').trim().toUpperCase()"),"#350950")
+                        self.assertEqual(preview.locator("html").evaluate("(element) => getComputedStyle(element).getPropertyValue('--dsig-theme-night').trim().toUpperCase()"),"#101F36")
                         self.assertTrue(preview.locator("html").evaluate("(element) => element.scrollWidth <= element.clientWidth + 1"))
                         self.assertEqual(preview.goto(base+"/en.html").status,200)
                         ids=preview.locator("main > section[id]").evaluate_all("(elements) => elements.map(e => e.id)")
