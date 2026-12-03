@@ -33,6 +33,17 @@ class RetentionTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     clr.run(names, days, False, NOW, lambda *args: self.fail('unexpected read'))
 
+    def test_invalid_scope_never_reads_docker(self):
+        for names in ('vitrine', ['ok', None], ['ok', 'ok'], None):
+            with self.subTest(names=names):
+                with self.assertRaises(ValueError):
+                    clr.run(names, 365, False, NOW, lambda *args: self.fail('unexpected read'))
+
+    def test_invalid_clock_never_reads_docker(self):
+        for clock in ('invalid', NOW.replace(tzinfo=None)):
+            with self.assertRaises(ValueError):
+                clr.run(['ok'], 365, False, clock, lambda *args: self.fail('unexpected read'))
+
     def test_supported_cli_counts_both_streams(self):
         result = subprocess.CompletedProcess([], 0,
             b'2026-01-01T00:00:00.123456789Z SECRET\ncontinuation\n',
