@@ -87,6 +87,14 @@ CATALOGUE = [
         "status": "Démonstration",
         "scope": "Examen théorique du code de la route : inscription, réservation, passage, correction et certification en centres agréés.",
         "conditions": "Démonstration sur données de test. Tout déploiement est soumis à un accord institutionnel, à une recette et à une validation sécurité."
+    },
+    {
+        "id": "geovision",
+        "name": "GeoVision",
+        "sector": "Géospatial & infrastructure",
+        "status": "Disponibilité commerciale à qualifier",
+        "scope": "Présentation des prestations géospatiales et d'infrastructure.",
+        "conditions": "Périmètre des prestations, références autorisées et disponibilité commerciale à confirmer. Aucun engagement client ni accès de démonstration public."
     }
 ]
 
