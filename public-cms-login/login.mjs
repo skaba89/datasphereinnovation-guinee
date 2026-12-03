@@ -15,6 +15,10 @@ function reset(){csrf=null;actor.textContent='';session.hidden=true;form.hidden=
 reveal.addEventListener('change',()=>{password.type=reveal.checked?'text':'password';});
 password.addEventListener('keyup',event=>{if(typeof event.getModifierState==='function')caps.hidden=!event.getModifierState('CapsLock');});
 password.addEventListener('blur',()=>{caps.hidden=true;});
+// A backgrounded tab must not keep a revealed credential on screen.
+document.addEventListener('visibilitychange',()=>{if(document.hidden)conceal();});
+window.addEventListener('pagehide',clearSecrets);
+window.addEventListener('blur',conceal);
 otp.addEventListener('input',()=>{const digits=otp.value.replace(/\D/g,'').slice(0,6);if(digits!==otp.value)otp.value=digits;});
 form.addEventListener('submit',async event=>{event.preventDefault();if(!enabled||busy){clearSecrets();return;}busy=true;submit.disabled=true;
  const payload={id:identity.value,password:password.value,otp:otp.value};clearSecrets();
