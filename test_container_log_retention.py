@@ -1,97 +1,68 @@
 import datetime as dt
 import io
-import json
-import os
-import re
-import tempfile
+import subprocess
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from unittest.mock import patch
 
 import container_log_retention as clr
 
 NOW = dt.datetime(2027, 12, 3, tzinfo=dt.timezone.utc)
-ANY = re.compile(r'.*-json\.log$')
-
-
-def line(stamp, text='x'):
-    return (json.dumps({'log': text + '\n', 'stream': 'stderr', 'time': stamp}) + '\n').encode()
 
 
 class RetentionTests(unittest.TestCase):
-    def setUp(self):
-        self.dir = tempfile.mkdtemp()
-        self.path = os.path.join(self.dir, 'c-json.log')
+    def test_audit_uses_exact_utc_cutoff(self):
+        calls = []
+        def reader(name, cutoff):
+            calls.append((name, cutoff))
+            return 2
+        self.assertEqual(clr.run(['dsig-public-vitrine-1'], 365, False, NOW, reader),
+                         {'dsig-public-vitrine-1': 2})
+        self.assertEqual(calls, [('dsig-public-vitrine-1', dt.datetime(2026, 12, 3, tzinfo=dt.timezone.utc))])
 
-    def write(self, path, *lines):
-        with open(path, 'wb') as f:
-            f.write(b''.join(lines))
-
-    def read(self, path):
-        with open(path, 'rb') as f:
-            return f.read()
-
-    def run_purge(self, apply=True, days=365):
-        return clr.run(['dsig-public-vitrine-1'], days, apply, now=NOW, inspect=lambda c: self.path, pattern=ANY)
-
-    def test_dry_run_counts_without_writing(self):
-        old, new = line('2026-11-01T10:00:00.1Z', 'old'), line('2027-11-01T10:00:00.1Z', 'new')
-        self.write(self.path, old, new)
-        self.assertEqual(self.run_purge(apply=False), {'dsig-public-vitrine-1': 1})
-        self.assertEqual(self.read(self.path), old + new)
-
-    def test_apply_keeps_recent_lines_in_place(self):
-        old, new = line('2026-11-01T10:00:00.123456789Z', 'old'), line('2027-01-01T00:00:00Z', 'new')
-        self.write(self.path, old, new)
-        inode = os.stat(self.path).st_ino
-        self.assertEqual(self.run_purge(), {'dsig-public-vitrine-1': 1})
-        self.assertEqual(self.read(self.path), new)
-        self.assertEqual(os.stat(self.path).st_ino, inode, 'active file must keep its inode')
-
-    def test_cutoff_boundary_and_undatable_lines_are_kept(self):
-        edge = line('2026-12-03T00:00:00Z', 'edge')
-        self.write(self.path, b'not json\n', edge, line('2026-12-02T23:59:59Z', 'old'))
-        self.assertEqual(self.run_purge(), {'dsig-public-vitrine-1': 1})
-        self.assertEqual(self.read(self.path), b'not json\n' + edge)
-
-    def test_rotated_files_rewritten_or_removed(self):
-        new = line('2027-06-01T00:00:00Z', 'new')
-        self.write(self.path, new)
-        self.write(self.path + '.1', line('2027-01-01T00:00:00Z'), line('2026-01-01T00:00:00Z'))
-        self.write(self.path + '.2', line('2025-01-01T00:00:00Z'))
-        self.write(os.path.join(self.dir, 'other.log.1'), line('2020-01-01T00:00:00Z'))
-        self.assertEqual(self.run_purge(), {'dsig-public-vitrine-1': 2})
-        self.assertEqual(self.read(self.path + '.1'), line('2027-01-01T00:00:00Z'))
-        self.assertFalse(os.path.exists(self.path + '.2'))
-        self.assertTrue(os.path.exists(os.path.join(self.dir, 'other.log.1')), 'unrelated files untouched')
-        self.assertEqual([n for n in os.listdir(self.dir) if n.startswith('.retention-')], [])
-
-    def test_nothing_to_drop_leaves_file_untouched(self):
-        self.write(self.path, line('2027-11-30T00:00:00Z'))
-        before = os.stat(self.path).st_mtime_ns
-        self.assertEqual(self.run_purge(), {'dsig-public-vitrine-1': 0})
-        self.assertEqual(os.stat(self.path).st_mtime_ns, before)
-
-    def test_refuses_bad_names_paths_and_days(self):
-        with self.assertRaises(ValueError):
-            clr.log_path('../etc', lambda c: self.path)
-        with self.assertRaises(ValueError):
-            clr.log_path('vitrine', lambda c: '/etc/shadow')
-        with self.assertRaises(ValueError):
-            clr.log_path('vitrine', lambda c: '/var/lib/docker/containers/%s/%s-json.log.1' % ('a' * 64, 'a' * 64))
-        self.assertEqual(clr.log_path('vitrine', lambda c: '/var/lib/docker/containers/%s/%s-json.log' % ('a' * 64, 'a' * 64)),
-                         '/var/lib/docker/containers/%s/%s-json.log' % ('a' * 64, 'a' * 64))
-        for days in (0, -1, '365'):
+    def test_apply_fails_before_any_docker_access(self):
+        with patch.object(clr.subprocess, 'run') as command:
             with self.assertRaises(ValueError):
-                self.run_purge(days=days)
+                clr.run(['dsig-public-vitrine-1'], 365, True)
+            command.assert_not_called()
 
-    def test_cli_prints_counts_never_content(self):
-        self.write(self.path, line('2020-01-01T00:00:00Z', 'SECRET-PAYLOAD'))
-        out, err = io.StringIO(), io.StringIO()
-        with redirect_stdout(out), redirect_stderr(err):
-            code = clr.main(['--days', '365', '../bad'])
-        self.assertEqual(code, 1)
-        self.assertIn('BLOCKED: invalid container name', err.getvalue())
-        self.assertNotIn('SECRET-PAYLOAD', out.getvalue() + err.getvalue())
+    def test_invalid_inputs_fail_before_reader(self):
+        for names, days in [(['../etc'], 365), (['--help'], 365), (['ok', 'bad\n'], 365),
+                            (['ok'], 0), (['ok'], True), (['ok'], '365'), ([], 365)]:
+            with self.subTest(names=names, days=days):
+                with self.assertRaises(ValueError):
+                    clr.run(names, days, False, NOW, lambda *args: self.fail('unexpected read'))
+
+    def test_supported_cli_counts_both_streams(self):
+        result = subprocess.CompletedProcess([], 0,
+            b'2026-01-01T00:00:00.123456789Z SECRET\ncontinuation\n',
+            b'2026-01-02T00:00:00Z error\n')
+        with patch.object(clr.subprocess, 'run', return_value=result) as command:
+            self.assertEqual(clr.count_old('vitrine', NOW), 2)
+            command.assert_called_once_with(
+                ['docker', 'logs', '--timestamps', '--until', NOW.isoformat(), 'vitrine'],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True, timeout=60)
+
+    def test_daemon_error_does_not_expose_payload(self):
+        error = subprocess.CalledProcessError(1, ['docker'], stderr=b'SECRET')
+        with patch.object(clr.subprocess, 'run', side_effect=error):
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                self.assertEqual(clr.main(['vitrine']), 1)
+            self.assertNotIn('SECRET', out.getvalue() + err.getvalue())
+            self.assertIn('BLOCKED', err.getvalue())
+
+    def test_timeout_fails_closed(self):
+        with patch.object(clr.subprocess, 'run', side_effect=subprocess.TimeoutExpired('docker', 60)):
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(clr.main(['vitrine']), 1)
+
+    def test_cli_never_claims_enforcement(self):
+        with patch.object(clr.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, b'', b'')):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                self.assertEqual(clr.main(['vitrine']), 0)
+            self.assertIn('retention not enforced', out.getvalue())
 
 
 if __name__ == '__main__':
