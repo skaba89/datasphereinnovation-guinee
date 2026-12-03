@@ -46,3 +46,11 @@ button:focus-visible,input:focus-visible{outline:3px solid #9064cd;outline-offse
 p{overflow-wrap:anywhere}
 @media (max-width:760px){body{padding:12px;place-items:start center}.shell{grid-template-columns:1fr}.panel{order:-1}.brand{border-right:0;border-top:4px solid var(--gold)}.brand-points{margin-top:8px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Keep keyboard focus visible, including in system high-contrast mode. */
+input:not([type=checkbox]):focus-visible{outline:2px solid var(--violet);outline-offset:3px}
+.reveal{min-height:44px}
+.reveal input{flex-shrink:0}
+.panel,.brand,.field{min-width:0}
+@media (max-width:360px){body{padding:8px}.panel,.brand{padding:20px}.shell{border-radius:12px}}
+@media (forced-colors:active){input:not([type=checkbox]):focus-visible,button:focus-visible,input[type=checkbox]:focus-visible{outline:2px solid Highlight;outline-offset:3px}.status,.session{border:1px solid CanvasText}button:disabled{opacity:1;color:GrayText}}
