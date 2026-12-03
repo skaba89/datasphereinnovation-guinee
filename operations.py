@@ -32,6 +32,8 @@ def verify(path):
     with closing(readonly(path)) as db:
         if db.execute('PRAGMA integrity_check').fetchall() != [('ok',)]:
             raise ValueError('Intégrité de la sauvegarde invalide.')
+        if db.execute('PRAGMA foreign_key_check').fetchone() is not None:
+            raise ValueError('Intégrité référentielle de la sauvegarde invalide.')
 
 
 def cipher():

@@ -76,3 +76,33 @@ class ProdBackupRestoreTests(unittest.TestCase):
                 operations.restore_isolated(self.archive,path,self.active,self.served)
         self.restore()
         with self.assertRaises(FileExistsError):self.restore()
+
+    def test_backup_rejects_referential_violation(self):
+        with closing(sqlite3.connect(self.active)) as db:
+            db.execute('PRAGMA foreign_keys=OFF')
+            db.execute('CREATE TABLE qa_parent (id INTEGER PRIMARY KEY)')
+            db.execute('CREATE TABLE qa_child (id INTEGER REFERENCES qa_parent(id))')
+            db.execute('INSERT INTO qa_child VALUES (42)')
+            db.commit()
+        with self.assertRaisesRegex(ValueError, 'référentielle'):
+            self.backup()
+        self.assertFalse(self.archive.exists())
+
+    def test_restore_rejects_referential_violation(self):
+        with closing(sqlite3.connect(self.active)) as db:
+            db.execute('PRAGMA foreign_keys=OFF')
+            db.execute('CREATE TABLE qa_parent (id INTEGER PRIMARY KEY)')
+            db.execute('CREATE TABLE qa_child (id INTEGER REFERENCES qa_parent(id))')
+            db.execute('INSERT INTO qa_child VALUES (42)')
+            db.commit()
+        # Construct an authenticated but inconsistent synthetic archive.
+        with tempfile.TemporaryDirectory() as folder:
+            snapshot=Path(folder)/'snapshot.sqlite3'
+            with closing(operations.readonly(self.active)) as source, closing(sqlite3.connect(snapshot)) as target:
+                source.backup(target)
+            operations.write_new(self.archive,Fernet(self.key.encode()).encrypt(snapshot.read_bytes()))
+        before=self.archive.read_bytes()
+        with self.assertRaisesRegex(ValueError, 'référentielle'):
+            self.restore()
+        self.assertFalse(self.restored.exists())
+        self.assertEqual(self.archive.read_bytes(),before)
