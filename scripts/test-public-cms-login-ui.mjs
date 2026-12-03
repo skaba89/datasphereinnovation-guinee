@@ -11,3 +11,7 @@ assert.match(css,/input:not\(\[type=checkbox\]\):focus-visible\{outline:2px soli
 assert.match(css,/\.reveal\{min-height:44px\}/);
 assert.match(css,/@media \(forced-colors:active\)/);
 assert.match(css,/@media \(max-width:360px\)/);
+
+assert.match(js,/document\.addEventListener\('visibilitychange',\(\)=>\{if\(document\.hidden\)conceal\(\);\}\)/);
+assert.match(js,/window\.addEventListener\('pagehide',clearSecrets\)/);
+assert.match(js,/window\.addEventListener\('blur',conceal\)/);
