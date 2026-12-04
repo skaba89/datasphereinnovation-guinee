@@ -7,6 +7,8 @@ import {solutionEditorialSlugs,requireSolutionEditorial} from './public-solution
 assert.equal(solutionEditorialSlugs.length,12);
 const copy=Object.fromEntries(['fr','en'].map(lang=>[lang,Object.fromEntries(solutionEditorialSlugs.map(slug=>[slug,{audience:'Audience '+lang+' '+slug+' & $&',benefit:'Benefit '+lang+' '+slug}]))]));
 for(const bad of [null,{}, {fr:{}},{...copy,fr:{unknown:copy.fr.mines}},{...copy,fr:{mines:{...copy.fr.mines,audience:'<script>alert(1)</script>'}}},{...copy,en:{mines:{...copy.en.mines,title:'Changed identity'}}},{...copy,en:{mines:{...copy.en.mines,benefit:'x'.repeat(281)}}}])assert.throws(()=>requireSolutionEditorial(bad));
+for(const invalid of ['\uD800','\uDC00'])assert.throws(()=>requireSolutionEditorial({...copy,fr:{mines:{...copy.fr.mines,benefit:invalid}}}));
+assert.doesNotThrow(()=>requireSolutionEditorial({...copy,fr:{mines:{...copy.fr.mines,benefit:'Équipements et suivi — Guinée'}}}));
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-solution-editorial-'));
 try{
  const normal=path.join(tmp,'normal'),original=path.join(tmp,'original'),changed=path.join(tmp,'changed'),bad=path.join(tmp,'bad');
