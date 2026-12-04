@@ -7,7 +7,7 @@ the active configuration revision separately and reject historical key generatio
 import base64
 import copy
 import re
-from rec_registry_reader import decode, sha
+from rec_registry_reader import LIMIT, decode, sha
 from rec_promotion_plan import manifest_config
 from rec_transaction_journal import canonical, digest
 
@@ -28,6 +28,9 @@ def plan(manifest, source_raw, target_raw, *, installed_raw, generation,
                   operational_permit=False, production_authorized=False,
                   activation_executed=False)
     try:
+        if any(type(raw) is not bytes or not 0 < len(raw) <= LIMIT
+               for raw in (source_raw, target_raw, installed_raw)):
+            return result
         if (type(generation) is not int or not 1 <= generation < 2**31
             or source_raw != installed_raw or sha(source_raw) != expected_source_sha256
             or sha(target_raw) != expected_target_sha256 or source_raw == target_raw):
@@ -54,6 +57,9 @@ def plan(manifest, source_raw, target_raw, *, installed_raw, generation,
 def rollback_key_compatible(current_raw, proposed_raw):
     """Image rollback may not change the active backup key, even to a valid older key."""
     try:
+        if any(type(raw) is not bytes or not 0 < len(raw) <= LIMIT
+               for raw in (current_raw, proposed_raw)):
+            return False
         current, proposed = (decode(raw)['services']['dsig']['environment'][KEY]
                              for raw in (current_raw, proposed_raw))
         return key_bytes(current) == key_bytes(proposed)
