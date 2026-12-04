@@ -41,3 +41,12 @@ class ConfigRevisionTests(unittest.TestCase):
         self.assertFalse(rollback_key_compatible(current,self.config(self.old,image='older')))
         self.assertTrue(rollback_key_compatible(current,self.config(self.new,image='older')))
         self.assertFalse(rollback_key_compatible(current,b'{}'))
+
+    def test_oversized_and_nonbytes_configs_refused(self):
+        from rec_registry_reader import LIMIT
+        a,b=self.config(self.old),self.config(self.new)
+        for raw in (bytearray(b), b' '* (LIMIT+1), b''):
+            with self.subTest(kind=type(raw).__name__,size=len(raw)):
+                self.assertEqual(self.check(a,raw)['status'],'BLOCKED')
+                self.assertFalse(rollback_key_compatible(a,raw))
+        self.assertEqual(self.check(a,b,installed_raw=bytearray(a))['status'],'BLOCKED')
