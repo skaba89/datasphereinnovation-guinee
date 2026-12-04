@@ -12,7 +12,7 @@ export function requireHeroContent(input){
   if(!exact(v,Object.keys(limits)))throw Error('Invalid hero fields: '+lang);
   const fields=Object.fromEntries(Object.entries(limits).map(([key,max])=>{
    const value=v[key];
-   if(typeof value!=='string'||!value.trim()||value!==value.trim()||Array.from(value).length>max||/[\p{Cc}\p{Cf}<>]/u.test(value))throw Error('Invalid hero text: '+lang+'.'+key);
+   if(typeof value!=='string'||!value.trim()||value!==value.trim()||Array.from(value).length>max||/[\p{Cc}\p{Cf}\p{Cs}<>]/u.test(value))throw Error('Invalid hero text: '+lang+'.'+key);
    return [key,value];
   }));
   if(Array.from(fields.heading+' '+fields.emphasis).length>140)throw Error('Hero title too long');
