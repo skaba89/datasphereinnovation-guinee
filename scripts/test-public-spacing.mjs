@@ -11,6 +11,7 @@ assert.deepEqual(requireSpacing(custom),custom);
 assert(spacingCss(custom).includes('padding-block:clamp(24px,5vw,40px)'));
 for(const bad of [{},null,{...custom,gap:0},{...custom,sectionMobile:48,sectionDesktop:32},{...custom,cardPadding:'16;display:none'},{...custom,extra:1}])assert.throws(()=>requireSpacing(bad));
 assert.throws(()=>getSpacingPreset('unknown'));
+for(const bad of [['compact'],null,{},true,42])assert.throws(()=>getSpacingPreset(bad));
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-spacing-'));
 try{
  const normal=path.join(tmp,'normal'),original=path.join(tmp,'original'),changed=path.join(tmp,'changed'),bad=path.join(tmp,'bad');
