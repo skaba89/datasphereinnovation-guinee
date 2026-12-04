@@ -1,7 +1,7 @@
 // Public homepage DOM order only. No hidden content, arbitrary markup or URL changes.
 export const defaultHomeOrder=Object.freeze(['offres','services','technologies','references','secteurs','approche','apropos','carriere']);
 export function requireHomeOrder(order){
- if(!Array.isArray(order)||order.length!==defaultHomeOrder.length||new Set(order).size!==order.length||!order.every(id=>typeof id==='string'&&defaultHomeOrder.includes(id)))throw Error('Invalid public home section order');
+ if(!Array.isArray(order)||order.length!==defaultHomeOrder.length||new Set(order).size!==order.length||!Array.from(order).every(id=>typeof id==='string'&&defaultHomeOrder.includes(id)))throw Error('Invalid public home section order');
  return Object.freeze([...order]);
 }
 export function reorderHome(html,input){
