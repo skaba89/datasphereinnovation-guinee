@@ -68,9 +68,10 @@ def append(record, state, evidence):
         raise ValueError('invalid evidence digest')
     event = dict(sequence=len(record['events']),state=state,evidence_sha256=evidence,previous=record['head'])
     event['hash'] = digest(event)
+    candidate = dict(record, events=[*record['events'], event], head=event['hash'])
+    validate(candidate)
     record['events'].append(event)
     record['head'] = event['hash']
-    validate(record)
     return record
 
 
