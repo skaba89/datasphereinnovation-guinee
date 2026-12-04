@@ -54,6 +54,34 @@ class ProdBackupRestoreTests(unittest.TestCase):
         with closing(operations.readonly(self.active)) as db:
             self.assertEqual(db.execute('SELECT count(*) FROM sessions').fetchone()[0],1)
 
+    def test_rotation_round_trip_full_schema(self):
+        self.backup()
+        historic = self.archive.read_bytes()
+        old = Fernet(self.key.encode())
+        new = Fernet(Fernet.generate_key())
+        rotated = self.root/'rotated.dsigbak'
+        original = operations.decrypt(historic, old)
+        operations.write_new(rotated, new.encrypt(original))
+        self.assertEqual(operations.decrypt(rotated.read_bytes(), new), original)
+        for archive, key in ((self.archive, old), (rotated, new)):
+            destination = self.root/(archive.stem+'.sqlite3')
+            operations.restore_isolated(archive,destination,self.active,self.served,key=key)
+            with closing(operations.readonly(destination)) as db:
+                self.assertEqual(db.execute('PRAGMA integrity_check').fetchall(),[('ok',)])
+                self.assertEqual(db.execute('PRAGMA foreign_key_check').fetchall(),[])
+                self.assertEqual(db.execute("SELECT message FROM requests WHERE id='qa'").fetchone(),('synthetic-backup-marker',))
+                self.assertEqual(db.execute('SELECT count(*) FROM sessions').fetchone()[0],0)
+                tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                self.assertTrue(operations.REQUIRED_TABLES <= tables)
+        for archive,key in ((self.archive,new),(rotated,old)):
+            rejected = self.root/'rejected.sqlite3'
+            with self.assertRaises(ValueError):
+                operations.restore_isolated(archive,rejected,self.active,self.served,key=key)
+            self.assertFalse(rejected.exists())
+        self.assertEqual(self.archive.read_bytes(),historic)
+        with closing(operations.readonly(self.active)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM sessions').fetchone()[0],1)
+
     def test_wrong_key(self):
         self.backup()
         with patch.dict(os.environ,{'DSIG_BACKUP_KEY':Fernet.generate_key().decode()}):
