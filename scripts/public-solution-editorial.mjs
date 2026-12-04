@@ -3,7 +3,7 @@ import {publicSolutionFamilies} from './public-solution-families.mjs';
 export const solutionEditorialSlugs=Object.freeze(publicSolutionFamilies.map(f=>f.sector));
 const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 function text(value,max){
- if(typeof value!=='string'||!value.trim()||value!==value.trim()||Array.from(value).length>max||/[\p{Cc}\p{Cf}<>]/u.test(value))throw Error('Invalid solution editorial text');
+ if(typeof value!=='string'||!value.trim()||value!==value.trim()||Array.from(value).length>max||/[\p{Cc}\p{Cf}\p{Cs}<>]/u.test(value))throw Error('Invalid solution editorial text');
  return value;
 }
 export function requireSolutionEditorial(input){
