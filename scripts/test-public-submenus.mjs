@@ -28,3 +28,6 @@ try{
  assert(!fs.existsSync(bad));
 }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 console.log('Public submenu order PASS');
+
+const sparseSubmenu=structuredClone(defaultSubmenuOrder);delete sparseSubmenu.expertises[0];
+assert.throws(()=>requireSubmenuOrder(sparseSubmenu));
