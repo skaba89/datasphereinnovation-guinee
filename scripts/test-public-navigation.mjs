@@ -6,6 +6,8 @@ import {build} from './build-public-site.mjs';
 import {defaultNavigationOrder,requireNavigationOrder,reorderNavigation} from './public-navigation.mjs';
 const order=['solutions','secteurs','expertises','offres','references','apropos','blog','carriere'];
 for(const bad of [null,[],[...order.slice(0,7),'solutions'],[...order.slice(0,7),'contact'],[...order,'unknown']])assert.throws(()=>requireNavigationOrder(bad));
+const sparse=order.slice();delete sparse[0];
+assert.throws(()=>requireNavigationOrder(sparse));
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-navigation-'));
 try{
  const normal=path.join(tmp,'normal'),original=path.join(tmp,'original'),changed=path.join(tmp,'changed'),bad=path.join(tmp,'bad');
