@@ -40,9 +40,15 @@ class RetentionTests(unittest.TestCase):
                     clr.run(names, 365, False, NOW, lambda *args: self.fail('unexpected read'))
 
     def test_invalid_clock_never_reads_docker(self):
-        for clock in ('invalid', NOW.replace(tzinfo=None)):
+        for clock in ('invalid', '', 0, False, NOW.replace(tzinfo=None)):
             with self.assertRaises(ValueError):
                 clr.run(['ok'], 365, False, clock, lambda *args: self.fail('unexpected read'))
+
+    def test_invalid_reader_counts_fail_closed(self):
+        for count in (-1, True, None, '1'):
+            with self.subTest(count=count):
+                with self.assertRaises(ValueError):
+                    clr.run(['ok'], 365, False, NOW, lambda *args: count)
 
     def test_supported_cli_counts_both_streams(self):
         result = subprocess.CompletedProcess([], 0,
