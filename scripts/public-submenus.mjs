@@ -5,7 +5,7 @@ export function requireSubmenuOrder(input){
  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length!==2||!keys.every(k=>Object.hasOwn(input,k)))throw Error('Invalid submenu configuration');
  return Object.freeze(Object.fromEntries(keys.map(k=>{
   const order=input[k],expected=defaultSubmenuOrder[k];
-  if(!Array.isArray(order)||order.length!==expected.length||new Set(order).size!==order.length||!order.every(id=>expected.includes(id)))throw Error('Invalid submenu order: '+k);
+  if(!Array.isArray(order)||order.length!==expected.length||new Set(order).size!==order.length||!Array.from(order).every(id=>expected.includes(id)))throw Error('Invalid submenu order: '+k);
   return [k,Object.freeze([...order])];
  })));
 }
