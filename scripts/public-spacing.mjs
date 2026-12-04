@@ -8,6 +8,7 @@ export function requireSpacing(input){
  return Object.freeze(Object.fromEntries(keys.map(k=>[k,input[k]])));
 }
 export function getSpacingPreset(id){
+ if(typeof id!=='string')throw Error('Invalid spacing preset identifier');
  if(id==='original')return null;
  if(!Object.hasOwn(presets,id))throw Error('Unknown spacing preset');
  return presets[id];
