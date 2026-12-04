@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from rec_transaction_journal import Journal, validate, canonical, NAME
+from rec_transaction_journal import Journal, validate, canonical, NAME, append
 
 
 class JournalTests(unittest.TestCase):
@@ -38,6 +38,19 @@ class JournalTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.step(j,r,'AUTHORIZED')
             self.assertEqual(j.read(),r)
+
+    def test_rejected_transition_preserves_in_memory_record(self):
+        with self.journal() as j:
+            record = self.prepare(j)
+            before = canonical(record)
+            events = record['events']
+            with self.assertRaises(ValueError):
+                append(record,'AUTHORIZED',self.evidence)
+            self.assertEqual(canonical(record),before)
+            self.assertIs(record['events'],events)
+            self.assertEqual(j.read(),record)
+            self.assertIs(append(record,'BACKUP_VERIFIED',self.evidence),record)
+            self.assertEqual(validate(record),'BACKUP_VERIFIED')
 
     def test_duplicate_operation(self):
         with self.journal() as j:
