@@ -27,3 +27,6 @@ form.addEventListener('submit',async event=>{event.preventDefault();if(!enabled|
 });
 logout.addEventListener('click',async()=>{if(!enabled||busy)return;busy=true;logout.disabled=true;try{await request('/api/cms/logout','POST',{});reset();notice('Session terminée.','info');identity.focus();}catch{notice('Déconnexion non confirmée. Réessayer.','error');}finally{busy=false;logout.disabled=false;}});
 if(enabled){notice('Connexion privée avec MFA.','info');busy=true;submit.disabled=true;request('/api/cms/session').then(show).catch(()=>{}).finally(()=>{busy=false;submit.disabled=false;});}
+
+// A restored browser history page may carry a stale authenticated view.
+window.addEventListener('pageshow',event=>{if(!event.persisted||!enabled)return;location.reload();});
