@@ -15,3 +15,5 @@ assert.match(css,/@media \(max-width:360px\)/);
 assert.match(js,/document\.addEventListener\('visibilitychange',\(\)=>\{if\(document\.hidden\)conceal\(\);\}\)/);
 assert.match(js,/window\.addEventListener\('pagehide',clearSecrets\)/);
 assert.match(js,/window\.addEventListener\('blur',conceal\)/);
+
+assert.match(js,/window\.addEventListener\('pageshow',event=>\{if\(!event\.persisted\|\|!enabled\)return;location\.reload\(\);\}\)/);
