@@ -6,6 +6,8 @@ import {build} from './build-public-site.mjs';
 import {defaultHomeOrder,requireHomeOrder,reorderHome} from './public-home-layout.mjs';
 const order=['secteurs','services','offres','technologies','references','approche','apropos','carriere'];
 for(const bad of [null,[],[...order.slice(0,7),'secteurs'],[...order.slice(0,7),'contact'],[...order,'unknown']])assert.throws(()=>requireHomeOrder(bad));
+const incomplete=order.slice();delete incomplete[0];
+assert.throws(()=>requireHomeOrder(incomplete));
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-layout-'));
 try{
  const normal=path.join(tmp,'normal'),original=path.join(tmp,'original'),changed=path.join(tmp,'changed'),bad=path.join(tmp,'bad');
