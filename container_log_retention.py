@@ -34,11 +34,18 @@ def run(containers, days, apply, now=None, reader=count_old):
         raise ValueError('invalid container name')
     if len(set(containers)) != len(containers):
         raise ValueError('duplicate container name')
-    now = now or dt.datetime.now(dt.timezone.utc)
+    if now is None:
+        now = dt.datetime.now(dt.timezone.utc)
     if not isinstance(now, dt.datetime) or now.utcoffset() is None:
         raise ValueError('timezone required')
     cutoff = now.astimezone(dt.timezone.utc) - dt.timedelta(days=days)
-    return {container: reader(container, cutoff) for container in containers}
+    report = {}
+    for container in containers:
+        count = reader(container, cutoff)
+        if type(count) is not int or count < 0:
+            raise ValueError('invalid audit count')
+        report[container] = count
+    return report
 
 
 def main(argv=None):
