@@ -13,6 +13,8 @@ custom.en.emphasis='for your projects.';
 custom.fr.action='Explorer les secteurs';
 custom.en.action='Explore industries';
 for(const bad of [null,{}, {fr:custom.fr},{...custom,extra:1},{...custom,fr:{...custom.fr,heading:'<script>alert(1)</script>'}},{...custom,en:{...custom.en,note:'\u202eabc'}},{...custom,fr:{...custom.fr,action:'x'.repeat(46)}},{...custom,fr:{...custom.fr,heading:'   '}}])assert.throws(()=>requireHeroContent(bad));
+for(const invalid of ['\uD800','\uDC00'])assert.throws(()=>requireHeroContent({...custom,fr:{...custom.fr,note:invalid}}));
+assert.doesNotThrow(()=>requireHeroContent({...custom,fr:{...custom.fr,note:'Ingénierie et données — Afrique'}}));
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-editorial-'));
 try{
  const normal=path.join(tmp,'normal'),explicit=path.join(tmp,'explicit'),changed=path.join(tmp,'changed'),bad=path.join(tmp,'bad');
