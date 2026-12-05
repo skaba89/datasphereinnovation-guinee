@@ -3,6 +3,7 @@ import hashlib,hmac,secrets,time,json,re,sqlite3,base64,struct,os
 from cryptography.fernet import Fernet, InvalidToken
 from threading import Lock
 import accounts
+from mfa_provisioning import provisioning_image
 
 LOCK=Lock();ATTEMPTS={};TTL=1800;ITERATIONS=600000
 def mfa_cipher():
@@ -126,9 +127,11 @@ def handle(h,connect):
             if action=='mfa-setup':
                 if not hmac.compare_digest(derive(v['password'],row['salt']),row['verifier']):return h.json_response(401,{'error':'Mot de passe invalide.'})
                 secret=base64.b32encode(secrets.token_bytes(20)).decode()
-                try: encrypted=encrypt_secret(secret)
+                try:
+                    encrypted=encrypt_secret(secret)
+                    qr_image=provisioning_image(row['username'],secret)
                 except (ValueError,TypeError):return h.json_response(503,{'error':'Configuration MFA indisponible.'})
-                db.execute('INSERT OR REPLACE INTO mfa(account_id,secret) VALUES(?,?)',(row['id'],encrypted));db.commit();return h.json_response(200,{'secret':secret})
+                db.execute('INSERT OR REPLACE INTO mfa(account_id,secret) VALUES(?,?)',(row['id'],encrypted));db.commit();return h.json_response(200,{'secret':secret,'qr_image':qr_image})
             try: plain=decrypt_secret(m['secret']) if m else None
             except (ValueError,TypeError,InvalidToken):return h.json_response(503,{'error':'Configuration MFA indisponible.'})
             step=verify_code(plain,v['code'],m['last_step']) if m else None
