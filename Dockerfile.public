@@ -12,8 +12,8 @@ RUN case "$DSIG_PUBLIC_FORM" in disabled|enabled) ;; *) echo "DSIG_PUBLIC_FORM m
     && node scripts/test-public-indexing.mjs \
     && node scripts/test-legal-compliance.mjs \
     && node scripts/test-public-form.mjs \
-    && if [ "$DSIG_PUBLIC_FORM" = enabled ]; then node scripts/build-public-site.mjs /public "$DSIG_PUBLIC_EMAIL" --form; \
-       else node scripts/build-public-site.mjs /public "$DSIG_PUBLIC_EMAIL"; fi \
+    && if [ "$DSIG_PUBLIC_FORM" = enabled ]; then node scripts/build-public-site.mjs /public "$DSIG_PUBLIC_EMAIL" --form --without-blog; \
+       else node scripts/build-public-site.mjs /public "$DSIG_PUBLIC_EMAIL" --without-blog; fi \
     && node scripts/public-caddyfile.mjs deploy/public/Caddyfile "$DSIG_PUBLIC_FORM" > /Caddyfile \
     && find /public -type d -exec chmod 0755 {} + \
     && find /public -type f -exec chmod 0644 {} +
