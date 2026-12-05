@@ -67,7 +67,8 @@ jobs:
             echo "::error::legal page indexed"
             exit 1
           fi
-          for route in /accounts.html /connexion.html /api/admin/requests /.env /server.py; do
+          if grep -q 'https://dsig-consulting.com/blog' "$RUNNER_TEMP/sitemap.xml"; then exit 1; fi
+          for route in /blog.html /blog-en.html /accounts.html /connexion.html /api/admin/requests /.env /server.py; do
             test "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$route")" = 404
           done
       - name: Test isolated PROD contact service image
