@@ -34,4 +34,28 @@ class MonitorTests(unittest.TestCase):
         self.assertEqual(module.monitor(offline, now=0)['status'],'FAIL')
         self.assertEqual(module.monitor(lambda p:(200,'wrong',30*86400,100,''),now=0)['status'],'FAIL')
 
+    def test_retired_blog_contract(self):
+        bodies = {'/healthz':'ok',
+                  '/':'rel="canonical" href="https://dsig-consulting.com/" content="index,follow,max-image-preview:large"',
+                  '/en.html':'<nav>Services</nav>',
+                  '/robots.txt':'Sitemap: https://dsig-consulting.com/sitemap.xml',
+                  '/sitemap.xml':'https://dsig-consulting.com/en.html',
+                  '/blog.html':'Not found', '/blog-en.html':'Not found'}
+        def fixture(path):
+            return (404 if path.startswith('/blog') else 200, bodies[path], 30*86400, 100, '')
+        self.assertEqual(module.monitor(fixture, now=0, without_blog=True)['status'], 'PASS')
+        for path, body in [('/', '<a href="/blog.html">Blog</a>'),
+                           ('/en.html', '<a href="/blog-en.html">Blog</a>'),
+                           ('/sitemap.xml', 'https://dsig-consulting.com/blog-en.html')]:
+            def bad(p):
+                status, text, expiry, elapsed, robots = fixture(p)
+                return status, text + body if p == path else text, expiry, elapsed, robots
+            self.assertEqual(module.monitor(bad, now=0, without_blog=True)['status'], 'FAIL')
+        for status in (200, 301, 503):
+            def bad_route(p):
+                original = fixture(p)
+                return (status, *original[1:]) if p == '/blog.html' else original
+            self.assertEqual(module.monitor(bad_route, now=0, without_blog=True)['status'], 'FAIL')
+        self.assertEqual(module.monitor(fixture, now=0)['status'], 'PASS')
+
 if __name__ == '__main__': unittest.main()
