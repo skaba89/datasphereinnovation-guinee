@@ -1,0 +1,33 @@
+name: DSIG Login Visual Evidence
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/capture-login-preview.py'
+      - '.github/workflows/login-preview.yml'
+      - 'dist/connexion.html'
+      - 'dist/connexion.js'
+      - 'dist/login.css'
+permissions:
+  contents: read
+jobs:
+  signed-out-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install -r requirements-dev.txt
+          python -m playwright install --with-deps chromium
+      - run: python scripts/capture-login-preview.py login-preview-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dsig-signed-out-login-preview
+          path: login-preview-evidence/
+          if-no-files-found: warn
+          retention-days: 14
