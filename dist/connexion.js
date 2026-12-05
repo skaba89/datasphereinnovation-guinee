@@ -21,7 +21,8 @@ qrImage.width=240;qrImage.height=240;
 qrBox.append(qrHint,qrImage);
 $('mfa-pending').prepend(qrBox);
 function clearEnrollment(){enrollmentEpoch++;qrImage.removeAttribute('src');qrBox.hidden=true;$('secret').value='';$('mfa-pending').hidden=true;$('mfa-confirm').reset()}
-window.addEventListener('pagehide',clearEnrollment);
+function clearRecovery(){$('recovery-codes').textContent='';$('recovery').hidden=true}
+window.addEventListener('pagehide',()=>{clearEnrollment();clearRecovery();concealAll();});
 function renderEnrollment(d){
   $('secret').value=d.secret;
   $('mfa-pending').hidden=false;
@@ -30,9 +31,9 @@ function renderEnrollment(d){
   }
 }
 
-function reset(){clearEnrollment();$('workspace').hidden=true;$('login').hidden=false;$('page-title').textContent=titles.login;document.body.classList.add('login-page');concealAll();$('secret').value='';$('mfa-pending').hidden=true;$('modules').replaceChildren()}
+function reset(){clearEnrollment();clearRecovery();$('workspace').hidden=true;$('login').hidden=false;$('page-title').textContent=titles.login;document.body.classList.add('login-page');concealAll();$('secret').value='';$('mfa-pending').hidden=true;$('modules').replaceChildren()}
 for(const [id,action] of [['activate','activate'],['signin','login'],['mfa-setup','mfa-setup'],['mfa-confirm','mfa-confirm']])$(id).onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;if(action==='mfa-setup')clearEnrollment();const epoch=enrollmentEpoch;try{const d=await api(action,Object.fromEntries(new FormData(e.target)));if(action==='mfa-setup'&&epoch!==enrollmentEpoch)return;e.target.reset();if(action==='activate'){notice('Activation effectuée. Connectez-vous.','success');$('signin-username').focus()}else if(action==='login')show(d);else if(action==='mfa-setup'){renderEnrollment(d);notice('Configurez puis confirmez le code.')}else{reset();$('recovery-codes').textContent=d.recovery_codes.join('\n');$('recovery').hidden=false;notice('MFA activée. Conservez vos codes de secours avant de vous reconnecter.','success')}}catch(err){notice(err.message,'error')}finally{b.disabled=false}};
-$('dismiss-recovery').onclick=()=>{$('recovery-codes').textContent='';$('recovery').hidden=true};
+$('dismiss-recovery').onclick=clearRecovery;
 $('logout').onclick=async()=>{try{await api('logout',{});reset();notice('Session révoquée.','success')}catch(e){notice(e.message,'error')}};
 async function refreshSecurity(){const d=await api('me');$('session-status').textContent=`${d.active_sessions} session(s) active(s)`;$('mfa-status').textContent=d.mfa_enabled?'MFA activée':d.mfa_required?'MFA obligatoire — activation nécessaire':'MFA non activée';$('mfa-setup').hidden=d.mfa_enabled;}
 $('revoke-others').onsubmit=async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{const d=await api('revoke-others',Object.fromEntries(new FormData(e.target)));await refreshSecurity();notice(`${d.revoked} session(s) révoquée(s).`,'success')}catch(err){notice(err.message,'error')}finally{e.target.reset();b.disabled=false}};
