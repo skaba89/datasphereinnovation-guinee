@@ -15,12 +15,15 @@ from playwright.sync_api import sync_playwright
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=pathlib.Path)
+    parser.add_argument("--publication", action="store_true", help="Capture actual no-blog publication rather than editorial preview")
     parser.add_argument("--palette", type=pathlib.Path, help="Validated local custom palette JSON")
     args = parser.parse_args()
+    if args.publication and args.palette:
+        parser.error("--publication and --palette are mutually exclusive")
     root = pathlib.Path(__file__).resolve().parents[1]
     args.output.mkdir(parents=True, exist_ok=False)
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
-    report = {"sha": sha, "publication_authorized": False, "human_review": "PENDING", "checks": []}
+    report = {"sha": sha, "mode": "publication" if args.publication else "editorial-preview", "publication_authorized": False, "human_review": "PENDING", "checks": []}
     with tempfile.TemporaryDirectory(prefix="dsig-public-preview-") as tmp:
         export = pathlib.Path(tmp) / "public"
         if args.palette:
@@ -34,8 +37,14 @@ def main():
             report["palette"] = details["colors"]
             report["palette_sha256"] = hashlib.sha256(palette_bytes).hexdigest()
         else:
-            subprocess.run(["node", "scripts/build-public-site.mjs", str(export), "contact@dsig-consulting.com"], cwd=root, check=True)
+            command = ["node", "scripts/build-public-site.mjs", str(export), "contact@dsig-consulting.com"]
+            if args.publication:
+                command.append("--without-blog")
+            subprocess.run(command, cwd=root, check=True)
             report["palette"] = "corporate"
+        if args.publication:
+            if list(export.glob("blog*.html")) or "https://dsig-consulting.com/blog" in (export / "sitemap.xml").read_text(encoding="utf-8"):
+                raise RuntimeError("Retired blog found in publication export")
         handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(export))
         with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
             thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -62,6 +71,8 @@ def main():
                             page.evaluate("document.fonts.ready")
                             dimensions = page.evaluate("({width:document.documentElement.clientWidth, scroll:document.documentElement.scrollWidth})")
                             title_count = page.locator("h1").count()
+                            if args.publication and page.locator('a[href^="/blog"], a[href^="blog"], a[href^="https://dsig-consulting.com/blog"]').count():
+                                raise RuntimeError("Retired blog link in publication: " + route)
                             file = f"{width}-{route.strip('/').replace('.html','') or 'home-fr'}.png"
                             page.screenshot(path=str(args.output / file), full_page=True, animations="disabled", timeout=30000)
                             page.remove_listener("pageerror", listener)
