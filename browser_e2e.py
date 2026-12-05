@@ -221,6 +221,51 @@ class BrowserTests(unittest.TestCase):
         self.page.set_viewport_size({'width':1280,'height':900})
 
 
+
+    def test_mfa_qr_browser_lifecycle(self):
+        self.activate('qr.browser.qa', 'ADMIN')
+        expect(self.page.locator('#modules a')).to_have_count(0)
+        qr = self.page.locator('.mfa-qr-box img')
+        secret_field = self.page.locator('#secret')
+        def enroll():
+            self.page.locator('#mfa-setup [name=password]').fill(self.password)
+            self.page.locator('#mfa-setup button').click()
+            expect(self.page.locator('#mfa-pending')).to_be_visible(timeout=15000)
+            expect(qr).to_be_visible()
+            expect(qr).to_have_attribute('src', re.compile(r'^data:image/svg[+]xml;base64,'))
+            self.page.wait_for_function("() => {const i=document.querySelector('.mfa-qr-box img');return i.complete && i.naturalWidth>0}")
+            self.assertTrue(secret_field.input_value())
+        def cleared():
+            expect(self.page.locator('#mfa-pending')).to_be_hidden()
+            expect(secret_field).to_have_value('')
+            self.assertIsNone(qr.get_attribute('src'))
+        enroll()
+        for width in (360, 768, 1280):
+            self.page.set_viewport_size({'width':width,'height':900})
+            expect(qr).to_be_visible()
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'))
+        self.assertTrue(self.page.evaluate("""() => {
+            const secret=document.querySelector('#secret').value;
+            return !location.href.includes(secret) &&
+                !JSON.stringify(localStorage).includes(secret) &&
+                !JSON.stringify(sessionStorage).includes(secret);
+        }"""))
+        self.page.locator('#logout').click()
+        expect(self.page.locator('#login')).to_be_visible()
+        cleared()
+        self.login('qr.browser.qa')
+        enroll()
+        secret = secret_field.input_value()
+        self.page.locator('#mfa-confirm [name=code]').fill(
+            server.authentication.totp(secret, int(time.time())//30))
+        self.page.locator('#mfa-confirm button').click()
+        expect(self.page.locator('#recovery')).to_be_visible(timeout=15000)
+        cleared()
+        self.assertEqual(len(self.page.locator('#recovery-codes').inner_text().splitlines()), 8)
+        self.page.locator('#dismiss-recovery').click()
+        expect(self.page.locator('#recovery-codes')).to_have_text('')
+        self.assertEqual(self.errors, [])
+
     def test_premium_login_form_contract(self):
         self.page.goto('/connexion.html')
         expect(self.page.locator('.login-brand')).to_be_visible()
