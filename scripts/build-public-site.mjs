@@ -262,6 +262,8 @@ form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;
 export function build(out,contact,options={}){
  if(contact!==approvedContact)throw Error('Provide the approved DSIG contact mailbox.');
  const form=options.form===true,fields=options.fields??legalFields;
+ const publishBlog=options.publishBlog??true;
+ if(typeof publishBlog!=='boolean')throw Error('Invalid blog publication mode');
  if(options.customPalette!==undefined&&options.palette!==undefined)throw Error('Select one public palette source');
  const palette=options.customPalette!==undefined?requireCustomPalette(options.customPalette):(options.palette??defaultPalette);
  if(typeof palette==='string')getPalette(palette);
@@ -454,15 +456,24 @@ export function build(out,contact,options={}){
    put(out,file,html.replace(/<main[\s\S]*?<\/main>/,()=>main));
   }
  }
- buildBlog(out,contact,blogEditorial);
+ if(publishBlog)buildBlog(out,contact,blogEditorial);
  buildSectors(out,contact,sectorEditorial);
  buildOffers(out,contact,offerEditorial,solutionEditorial);
  if(seoEditorial!==null)for(const [route,copy] of Object.entries(seoEditorial)){
+  if(!publishBlog&&/^\/blog(?:-[a-z0-9-]+)?\.html$/.test(route))continue;
   if(!pages.includes(route))throw Error('SEO route not generated');
   const file=route==='/'?'index.html':route.slice(1);
   put(out,file,applySeoEditorial(fs.readFileSync(path.join(out,file),'utf8'),copy));
  }
  optimizePublicPages(out,palette,typography,spacing);
+ // The private editorial preview keeps its content and navigation contract.
+ // Remove the blog navigation after applying saved navigation orders and templates.
+ if(!publishBlog)for(const name of fs.readdirSync(out).filter(n=>n.endsWith('.html'))){
+  const file=path.join(out,name),html=fs.readFileSync(file,'utf8');
+  const cleaned=html.replace(/<a href="\/blog(?:-en)?\.html">Blog<\/a>/g,'');
+  if(/href="(?:https:\/\/dsig-consulting\.com)?\/?blog(?:-[a-z0-9-]+)?\.html(?:["?#])/.test(cleaned))throw Error('Unexpected public blog link: '+name);
+  if(cleaned!==html)put(out,name,cleaned);
+ }
  put(out,'public-menu.js',`const menu=document.querySelector('#menu'),nav=document.querySelector('#links');function closeMenu(){nav.classList.remove('open');menu.setAttribute('aria-expanded','false')}menu.onclick=()=>menu.setAttribute('aria-expanded',String(nav.classList.toggle('open')));nav.addEventListener('click',e=>{if(e.target.closest('a'))closeMenu()});document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();menu.focus()}});document.querySelectorAll('.corporate-mega').forEach(d=>{d.addEventListener('click',e=>{if(e.target.closest('a'))d.open=false});document.addEventListener('click',e=>{if(!d.contains(e.target))d.open=false});d.addEventListener('keydown',e=>{if(e.key==='Escape'&&d.open){e.preventDefault();e.stopPropagation();d.open=false;d.querySelector('summary').focus()}})});`);
  if(form)put(out,'public-contact.js',publicContactScript);
  put(out,'robots.txt','User-agent: *\nAllow: /\nSitemap: '+origin+'/sitemap.xml\n');
@@ -470,8 +481,8 @@ export function build(out,contact,options={}){
  return pages.length;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const form=process.argv[4]==='--form';
- if(process.argv.length!==(form?5:4))throw Error('Usage: node scripts/build-public-site.mjs NEW_DIRECTORY APPROVED_EMAIL [--form]');
+ const flags=process.argv.slice(4),form=flags.includes('--form');
+ if(process.argv.length<4||new Set(flags).size!==flags.length||flags.some(f=>!['--form','--without-blog'].includes(f)))throw Error('Usage: node scripts/build-public-site.mjs NEW_DIRECTORY APPROVED_EMAIL [--form] [--without-blog]');
  // --form always uses the real legal data: it fails until every legal field is validated.
- console.log('Indexable public pages: '+build(path.resolve(process.argv[2]),process.argv[3],{form}));
+ console.log('Indexable public pages: '+build(path.resolve(process.argv[2]),process.argv[3],{form,publishBlog:!flags.includes('--without-blog')}));
 }
