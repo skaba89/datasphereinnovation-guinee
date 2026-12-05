@@ -69,3 +69,35 @@
 @media (max-width:860px){.login-panel{order:-1}.login-brand{border-top:1px solid #e3deee}}
 @media (max-width:480px){.login-page #page-title{font-size:24px;margin-bottom:14px}.login-panel{padding:20px 16px}.login-brand{padding:20px 16px}}
 .login-page #notice{max-width:none}
+
+/* Premium sign-in: preserve existing form contracts and authenticated workspace. */
+body.login-page{background:#f5f3f9;color:#24173e;min-height:100vh}
+.login-page>header{background:#fff;color:#302045;border-bottom:1px solid #e6e0ef;min-height:72px}
+.login-page>header img{background:#35104e;border-radius:9px;padding:8px;width:92px}
+.login-page>header a{color:#52318b}
+.login-page>header a:hover{background:#f0eafa}
+.login-page main{max-width:1320px;padding:clamp(20px,4vw,48px)}
+.login-page #page-title{font-size:clamp(22px,2.4vw,32px);font-weight:700;letter-spacing:-.035em;margin-bottom:18px}
+.login-page .login-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-radius:24px;box-shadow:0 24px 70px #29164012}
+.login-page .login-brand{position:relative;isolation:isolate;overflow:hidden;padding:clamp(28px,4vw,56px);background:radial-gradient(ellipse at 92% 78%,#673a9d 0,transparent 58%),linear-gradient(145deg,#19112f,#35154f 60%,#482174);gap:22px;justify-content:center}
+.login-page .login-brand::before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-radial-gradient(circle at 100% 70%,transparent 0 42px,#d2baff18 43px 44px);pointer-events:none}
+.login-page .login-brand::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(155deg,transparent 65%,#a583d810 65.2%,transparent 65.5%);pointer-events:none}
+.login-page .login-brand h2{font-size:clamp(30px,3.8vw,52px);line-height:1.13;letter-spacing:-.045em;max-width:13ch;overflow-wrap:normal}
+.login-brand .login-product{color:#e0cdfd;font-size:12px;letter-spacing:.16em;font-weight:700;text-transform:uppercase}
+.login-brand .login-company{font-size:13px;color:#e0d4f1;margin-top:8px}
+.login-brand .login-env{font-size:12px;border-color:#ffffff48;background:#ffffff0d}
+.login-page .login-assurances{gap:10px;margin-top:12px}
+.login-page .login-assurances li{border:1px solid #ffffff27;border-left:2px solid #d6b66e;border-radius:12px;background:#ffffff09;padding:14px 16px}
+.login-page .login-panel{padding:clamp(24px,4vw,54px);gap:24px}
+#login .login-panel section.login-card{margin:0}
+.login-page .login-panel .login-card h2{font-size:clamp(24px,2.8vw,34px);line-height:1.15;letter-spacing:-.04em;margin-bottom:10px}
+.login-page .login-panel .login-form{max-width:none;gap:8px}
+.login-page .login-form input:not([type=checkbox]){min-height:50px;border-radius:11px;border-color:#d8d1e4;background:#fcfbfe}
+.login-page .login-form input:not([type=checkbox]):focus-visible{background:#fff;border-color:#6540a4}
+.login-page .login-form .login-submit{min-height:52px;border-radius:11px;background:linear-gradient(110deg,#563090,#7046b4);box-shadow:0 5px 14px #56309024}
+.login-page .login-form .login-submit.login-secondary{background:#fff;color:#53328c;box-shadow:none;border:1px solid #b8a5d6}
+.login-page .login-intro{margin:0 0 22px;color:#655b76;font-size:14px;line-height:1.6}
+.login-page .login-activation h2{font-size:21px!important}
+.login-page .login-help{font-size:13px}
+@media(max-width:860px){.login-page .login-layout{grid-template-columns:minmax(0,1fr)}.login-page .login-panel{order:-1}.login-page .login-brand{padding:28px}.login-page .login-brand h2{max-width:none;font-size:30px}}
+@media(max-width:480px){.login-page main{padding:16px 12px}.login-page .login-layout{border-radius:16px}.login-page .login-panel{padding:22px 18px}.login-page .login-brand{padding:24px 18px}.login-page>header{gap:10px;padding:12px 16px}.login-page>header span{font-size:13px}.login-page>header a{margin-left:auto}}
