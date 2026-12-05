@@ -220,6 +220,26 @@ class BrowserTests(unittest.TestCase):
                                 f'{page_name}: horizontal overflow at {width}px')
         self.page.set_viewport_size({'width':1280,'height':900})
 
+
+    def test_premium_login_form_contract(self):
+        self.page.goto('/connexion.html')
+        expect(self.page.locator('.login-brand')).to_be_visible()
+        expect(self.page.locator('header')).to_contain_text('DSIG Business Platform')
+        expect(self.page.locator('#signin-username')).to_have_attribute('autocomplete', 'username')
+        expect(self.page.locator('#signin-password')).to_have_attribute('autocomplete', 'current-password')
+        expect(self.page.locator('#signin-otp')).to_have_attribute('autocomplete', 'one-time-code')
+        expect(self.page.locator('#activate-password')).to_have_attribute('minlength', '12')
+        for width in (360, 768, 1280, 1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            expect(self.page.locator('#signin button')).to_be_visible()
+            expect(self.page.locator('#activate button')).to_be_visible()
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'))
+        self.page.locator('[data-reveal="signin-password"]').check()
+        expect(self.page.locator('#signin-password')).to_have_attribute('type','text')
+        self.page.locator('[data-reveal="signin-password"]').uncheck()
+        expect(self.page.locator('#signin-password')).to_have_attribute('type','password')
+        self.assertEqual(self.errors, [])
+
     def test_public_pages_responsive(self):
         for path in ('/', '/en.html', '/expertise.html?id=logistique-transport', '/expertise-en.html?id=logistique-transport', '/confidentialite.html', '/privacy-en.html', '/mentions-legales.html', '/legal-en.html', '/connexion.html'):
             with self.subTest(path=path):
