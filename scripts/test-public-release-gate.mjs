@@ -24,4 +24,23 @@ assert.equal(validate({...valid,gates:Object.create(valid.gates)},sha,legalOk).s
 const inherited=structuredClone(valid);inherited.gates.owner_approval=Object.create(valid.gates.owner_approval);
 assert.equal(validate(inherited,sha,legalOk).status,'FAIL');
 assert.equal(validate({...valid,gates:[]},sha,legalOk).status,'FAIL');
+
+ // Reject every incomplete or malformed reviewer record, not only missing gates.
+for(const key of required){
+ for(const item of [null,[],{}, {status:'FAIL',reviewer:'Fixture reviewer',evidence:'Fixture evidence'},
+ {status:'PASS',reviewer:'   ',evidence:'Fixture evidence'},
+ {status:'PASS',reviewer:'Fixture reviewer',evidence:42},
+ {status:'PASS',reviewer:'pending',evidence:'Fixture evidence'}]){
+  const candidate=structuredClone(valid);
+  candidate.gates[key]=item;
+  const result=validate(candidate,sha,legalOk);
+  assert.equal(result.checks[key],false,key);
+  assert.equal(result.publication_authorized,false,key);
+ }
+}
+for(const legal of [{complete:true,missing:['supervisory_authority']},{complete:true,missing:null},{complete:'true',missing:[]}]){
+ assert.equal(validate(valid,sha,legal).publication_authorized,false);
+}
+assert.equal(validate(valid,sha.toUpperCase(),legalOk).publication_authorized,false);
+
 console.log('PASS: public release gate, approval required, revision-bound and legal identity blocking');
