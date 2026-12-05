@@ -242,7 +242,19 @@ try{
  for(const name of files.filter(n=>n.endsWith('.html')))assert(!/MineFleet360|MakitiPlus|Gestion Scolaire Pro|Kora Finance|Guinée Logistique|Rights360 Africa|CodeRoute Guinée/.test(read(name)),name+' exposes internal catalogue');
  assert(fs.readFileSync(new URL('../dist/robots.txt',import.meta.url),'utf8').includes('Disallow: /'));
  assert(fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8').includes('noindex,nofollow'));
- console.log('PASS: public SEO export, '+count+' indexable pages, REC unchanged');
+ const publication=path.join(tmp,'publication');
+ const withoutBlog=build(publication,'contact@dsig-consulting.com',{publishBlog:false});
+ assert.equal(withoutBlog,count-(2+posts.length*2));
+ const publicFiles=fs.readdirSync(publication);
+ assert(!publicFiles.some(n=>/^blog(?:-|\.)/.test(n)));
+ const sitemap=fs.readFileSync(path.join(publication,'sitemap.xml'),'utf8');
+ assert(!sitemap.includes('https://dsig-consulting.com/blog'));
+ for(const name of publicFiles.filter(n=>n.endsWith('.html'))){
+  const html=fs.readFileSync(path.join(publication,name),'utf8');
+  assert(!/href="(?:https:\/\/dsig-consulting\.com)?\/?blog(?:-[a-z0-9-]+)?\.html(?:["?#])/.test(html),name+' links to removed blog');
+ }
+ for(const name of ['index.html','en.html','offres.html','offers.html','secteurs.html','sectors.html','mentions-legales.html','legal-en.html'])assert(publicFiles.includes(name),name);
+ console.log('PASS: public SEO export, '+count+' indexable preview pages; '+withoutBlog+' publication pages without blog, REC unchanged');
 }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 
 // Dockerfile.public: every RUN continuation must be a real line break (a literal backslash-n
