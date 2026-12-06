@@ -558,7 +558,11 @@ class BoundedHTTPServer(ThreadingHTTPServer):
     slots=BoundedSemaphore(32)
     def handle_error(self,request,client_address):
         # The default traceback carries the peer address and possibly request data.
-        log_event('error', error=type(sys.exc_info()[1]).__name__)
+        error = sys.exc_info()[1]
+        if isinstance(error, (BrokenPipeError, ConnectionResetError)):
+            log_event('client_disconnect', error=type(error).__name__)
+        else:
+            log_event('error', error=type(error).__name__)
     def process_request(self,request,client_address):
         if not self.slots.acquire(blocking=False):self.shutdown_request(request);return
         try:super().process_request(request,client_address)
