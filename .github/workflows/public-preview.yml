@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/capture-public-preview.py'
+      - 'scripts/build-public-site.mjs'
+      - 'Dockerfile.public'
       - '.github/workflows/public-preview.yml'
 permissions:
   contents: read
@@ -25,7 +27,7 @@ jobs:
           python -m pip install -r requirements-dev.txt
           python -m playwright install --with-deps chromium
       - name: Capture actual public export
-        run: python scripts/capture-public-preview.py public-preview-evidence
+        run: python scripts/capture-public-preview.py public-preview-evidence --publication
       - name: Capture contrast-validated custom palette
         run: |
           printf '%s\n' '{"night":"#102C26","primary":"#245B43","accent":"#006E69","gold":"#C6A467","surface":"#F1F6F2"}' > "$RUNNER_TEMP/dsig-palette.json"
