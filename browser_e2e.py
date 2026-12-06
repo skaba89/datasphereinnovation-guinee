@@ -169,7 +169,7 @@ class BrowserTests(unittest.TestCase):
         server.DB = Path(self.tmp.name) / 'test.sqlite3'
         server.ADMIN_TOKEN = 'fictional-browser-test-bootstrap-' + 'x'*32
         server.RATE.clear(); server.authentication.ATTEMPTS.clear()
-        self.http = server.ThreadingHTTPServer(('127.0.0.1', 0), server.Handler)
+        self.http = server.BoundedHTTPServer(('127.0.0.1', 0), server.Handler)
         thread = threading.Thread(target=self.http.serve_forever, daemon=True); thread.start()
         self.addCleanup(self.http.server_close); self.addCleanup(thread.join); self.addCleanup(self.http.shutdown)
         self.url = f'http://127.0.0.1:{self.http.server_address[1]}'
