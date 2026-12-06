@@ -245,6 +245,20 @@ try{
  const publication=path.join(tmp,'publication');
  const withoutBlog=build(publication,'contact@dsig-consulting.com',{publishBlog:false});
  assert.equal(withoutBlog,count-(2+posts.length*2));
+ // Previously saved editorial settings may still reference retired blog routes.
+ const configured=path.join(tmp,'configured-publication');
+ const configuredCount=build(configured,'contact@dsig-consulting.com',{
+  publishBlog:false,
+  navigationOrder:['blog','secteurs','solutions','expertises','offres','references','carriere','apropos'],
+  seoEditorial:{'/blog.html':{title:'Editorial preview only'},'/':{title:'DSIG — Publication de recette'}}
+ });
+ assert.equal(configuredCount,withoutBlog);
+ assert(!fs.readdirSync(configured).some(n=>/^blog(?:-|\.)/.test(n)));
+ const configuredHome=fs.readFileSync(path.join(configured,'index.html'),'utf8');
+ assert(configuredHome.includes('<title>DSIG — Publication de recette</title>'));
+ assert(!configuredHome.includes('href="/blog.html"'));
+ assert(!fs.readFileSync(path.join(configured,'en.html'),'utf8').includes('href="/blog-en.html"'));
+ assert(!fs.readFileSync(path.join(configured,'sitemap.xml'),'utf8').includes('https://dsig-consulting.com/blog'));
  const publicFiles=fs.readdirSync(publication);
  assert(!publicFiles.some(n=>/^blog(?:-|\.)/.test(n)));
  const sitemap=fs.readFileSync(path.join(publication,'sitemap.xml'),'utf8');
