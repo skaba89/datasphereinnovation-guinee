@@ -24,6 +24,7 @@ export async function checkPublic(fetcher=fetch){
   urls=locations;return true;
  });
  const translations=new Map();
+ const metadata=new Map();
  for(const url of urls){
   await check('indexable '+url.slice(origin.length),async()=>{
    const r=await get(url),html=await r.text();
@@ -34,9 +35,15 @@ export async function checkPublic(fetcher=fetch){
    const headings=[...html.matchAll(/<h1\b[^>]*>[\s\S]*?<\/h1>/gi)];
    const title=html.match(/<title>([^<]+)<\/title>/i)?.[1]?.trim();
    const description=html.match(/<meta name="description" content="([^"]+)">/)?.[1]?.trim();
+   if(title&&description)metadata.set(url,{lang,title,description});
    return editorial&&headings.length===1&&title&&description&&r.status===200&&/text\/html/i.test(r.headers.get('content-type')||'')&&!/\b(?:noindex|none)\b/i.test(r.headers.get('x-robots-tag')||'')&&html.includes('rel="canonical" href="'+url+'"')&&html.includes('content="index,follow,max-image-preview:large"')&&!/<meta\b[^>]*name="(?:robots|googlebot|bingbot)"[^>]*content="[^\"]*\b(?:noindex|none)\b/i.test(html);
   });
  }
+ await check('unique page titles by language',async()=>{
+  if(metadata.size!==urls.length||urls.length===0)return false;
+  const keys=[...metadata.values()].map(({lang,title})=>lang+':'+title.normalize('NFKC').replace(/\s+/g,' ').trim().toLowerCase());
+  return new Set(keys).size===keys.length;
+ });
  await check('reciprocal hreflang',async()=>urls.length>0&&urls.every(url=>{
   const current=translations.get(url);
   if(!current?.lang)return false;
