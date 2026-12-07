@@ -597,12 +597,16 @@ class BrowserTests(unittest.TestCase):
         expect(milestone.get_by_role('button',name='Valider',exact=True)).to_have_count(0)
         self.page.locator('#invoice button').click()
         expect(self.page.locator('#rows')).to_contain_text('V83-CREANCE')
+        # Wait for the invoice reload and its final notice before starting another mutation.
+        expect(self.page.locator('#notice')).to_contain_text('Enregistrement effectué')
 
         select_mission('#schedule-mission')
         fill('#schedule',{'label':'Échéance V83','amount':'600','due_date':due})
         self.page.locator('#schedule button').click()
         schedule=self.page.locator('#schedule-rows tr').filter(has_text='Échéance V83')
         expect(schedule).to_contain_text('PREVU')
+        # A visible row can precede completion of the asynchronous reload.
+        expect(self.page.locator('#notice')).to_contain_text('Échéance planifiée')
         schedule.get_by_label('Référence créance').fill('INCONNUE')
         schedule.get_by_role('button',name='Rapprocher').click()
         expect(self.page.locator('#notice')).to_contain_text('Créance absente ou montant différent')
