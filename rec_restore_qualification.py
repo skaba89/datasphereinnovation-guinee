@@ -186,7 +186,7 @@ def start_releases(releases, key, payload, checks, result):
 
 
 def valid_objective(value):
-    return value is None or (type(value) in (int, float) and math.isfinite(value) and value > 0)
+    return value is None or (type(value) in (int, float) and math.isfinite(value) and value >= 0)
 
 
 def qualify(remote, local, snapshot, *, receipt, keys, releases, temporary_root,
