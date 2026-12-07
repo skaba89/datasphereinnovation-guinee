@@ -185,6 +185,10 @@ def start_releases(releases, key, payload, checks, result):
     checks['release_roundtrip'] = True
 
 
+def valid_objective(value):
+    return value is None or (type(value) in (int, float) and math.isfinite(value) and value > 0)
+
+
 def qualify(remote, local, snapshot, *, receipt, keys, releases, temporary_root,
             max_rpo=None, max_rto=None):
     """keys: the DSIG_*_KEY values; releases: [(identity, run(key, payload) -> (report, migrated))]."""
@@ -197,6 +201,7 @@ def qualify(remote, local, snapshot, *, receipt, keys, releases, temporary_root,
     durations = result['durations']
     directory = None
     try:
+        require(valid_objective(max_rpo) and valid_objective(max_rto), 'invalid_objectives')
         now = datetime.now(timezone.utc)
         remote, local, snapshot = Path(remote), Path(local), Path(snapshot)
         owner = os.getuid()
