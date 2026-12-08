@@ -30,18 +30,23 @@ def handle(h, connect, method):
     if method == 'GET':
         query = parse_qs(urlsplit(h.path).query)
         q = query.get('q', [''])[0][:180].casefold()
+        country = query.get('country', [''])[0].strip()
+        if len(country)>100 or '\x00' in country or len(query.get('country', ['']))!=1:
+            return h.json_response(400, {'error': 'Pays invalide.'})
+        where = "instr(name_key,?)>0 AND (?='' OR country=? COLLATE NOCASE)"
+        args = (q,country,country)
         try:
             page = max(1, min(10000, int(query.get('page', ['1'])[0])))
         except ValueError:
             return h.json_response(400, {'error': 'Page invalide.'})
         with connect() as db:
             db.row_factory = sqlite3.Row
-            total = db.execute('SELECT count(*) FROM organizations WHERE instr(name_key,?)>0', (q,)).fetchone()[0]
+            total = db.execute('SELECT count(*) FROM organizations WHERE '+where, args).fetchone()[0]
             items = [dict(r) for r in db.execute('''SELECT id,name,kind,country,notes,version,
                 (SELECT count(*) FROM organization_links l WHERE l.organization_id=o.id) AS opportunities,
                 (SELECT count(*) FROM organization_links l JOIN opportunities p ON p.id=l.opportunity_id
                     WHERE l.organization_id=o.id AND p.status IN ('GAGNE','EN_MISSION','TERMINE')) AS won_opportunities
-                FROM organizations o WHERE instr(name_key,?)>0 ORDER BY name_key,id LIMIT 25 OFFSET ?''', (q,(page-1)*25))]
+                FROM organizations o WHERE '''+where+' ORDER BY name_key,id LIMIT 25 OFFSET ?', (*args,(page-1)*25))]
         return h.json_response(200, {'items':items,'total':total,'page':page})
     try:
         length = int(h.headers.get('Content-Length','0'))
