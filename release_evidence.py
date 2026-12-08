@@ -52,10 +52,21 @@ def evaluate(data, sha, now=None):
             'checks':results,'declared_pass_count':sum(v=='DECLARED_PASS' for v in results.values()),
             'total':len(GATES),'production_authorized':False}
 
+def summarize(report):
+    """Count declared evidence, never turn declarations into a maturity score."""
+    statuses = ('DECLARED_PASS', 'FAIL', 'NOT_RUN', 'INVALID')
+    counts = {status: sum(value == status for value in report['checks'].values()) for status in statuses}
+    return {'commit': report['commit'], 'status': report['status'],
+            'counts': counts, 'total': report['total'],
+            'blocking_checks': [name for name, value in report['checks'].items() if value != 'DECLARED_PASS'],
+            'evidence_authenticated': False, 'production_authorized': False}
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('sha')
     parser.add_argument('--template',action='store_true')
+    parser.add_argument('--summary',action='store_true',help='Summarize declared evidence and blocking checks')
     args=parser.parse_args()
     if not re.fullmatch(r'[0-9a-f]{40}',args.sha):
         parser.error('Exact lowercase Git SHA required')
@@ -66,6 +77,10 @@ def main():
             result=evaluate(json.load(sys.stdin),args.sha)
         except (ValueError,OSError):
             result=evaluate(None,args.sha)
+    if args.summary:
+        if args.template:
+            parser.error('--summary and --template are mutually exclusive')
+        result=summarize(result)
     print(json.dumps(result,indent=2))
     return int(not args.template and result['status']=='NO_GO')
 
