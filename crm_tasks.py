@@ -126,6 +126,12 @@ def handle(h, connect, method):
         with connect() as db:
             today = date.today()
             items = listing(db, view, state, h.actor_id, today)
+            # Count the selected view without the 200-row presentation limit.
+            scope = " AND owner_id=?" if view=='mine' else ""
+            params = (h.actor_id or '',) if view=='mine' else ()
+            followup = dict.fromkeys(('APPEL','EMAIL','RELANCE','RENDEZ_VOUS','AUTRE'),0)
+            for kind,n in db.execute("SELECT kind,count(*) FROM crm_tasks WHERE status='A_FAIRE' AND due_date<=?"+scope+" GROUP BY kind",(today.isoformat(),*params)):
+                if kind in followup:followup[kind]=n
             mine = db.execute("SELECT due_date FROM crm_tasks WHERE status='A_FAIRE' AND owner_id=?", (h.actor_id or '',)).fetchall()
             counts = {'late': sum(d[0] < today.isoformat() for d in mine), 'today': sum(d[0] == today.isoformat() for d in mine),
                       'week': sum(today.isoformat() < d[0] <= (today + timedelta(days=7)).isoformat() for d in mine)}
@@ -133,7 +139,7 @@ def handle(h, connect, method):
                 AND role IN ({','.join('?' * len(OWNER_ROLES))}) ORDER BY username""", OWNER_ROLES)] if can_write else []
             opportunities = [dict(r) for r in db.execute(f"""SELECT id,company,title FROM opportunities
                 WHERE status IN ({','.join('?' * len(OPEN_OPPORTUNITIES))}) ORDER BY company,title LIMIT 300""", OPEN_OPPORTUNITIES)] if can_write else []
-        return h.json_response(200, {'items': items, 'counts': counts, 'today': today.isoformat(), 'can_write': can_write, 'manage_all': can_write and h.role == 'ADMIN',
+        return h.json_response(200, {'items': items, 'counts': counts, 'due_actions_by_kind': followup, 'today': today.isoformat(), 'can_write': can_write, 'manage_all': can_write and h.role == 'ADMIN',
                                      'me': h.actor_id or '', 'owners': owners, 'opportunities': opportunities})
     try:
         n = int(h.headers.get('Content-Length', '0'))
