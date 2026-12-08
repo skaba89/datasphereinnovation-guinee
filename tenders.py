@@ -3,6 +3,7 @@ from datetime import date
 import json
 import sqlite3
 import uuid
+from tender_assistant import prepare_brief
 from urllib.parse import parse_qs, urlsplit
 
 STAGES = ("VEILLE", "QUALIFICATION", "GO", "NO_GO", "PREPARATION", "DEPOSE", "GAGNE", "PERDU")
@@ -57,6 +58,9 @@ def handle(handler, connect, method):
         if path != "/api/admin/tenders":
             return handler.json_response(404, {"error": "Route inconnue."})
         query = parse_qs(urlsplit(handler.path).query)
+        brief = query.get("brief", ["0"])
+        if brief not in (["0"], ["1"]):
+            return handler.json_response(400, {"error": "Option de préparation invalide."})
         stage = query.get("stage", [""])[0]
         q = query.get("q", [""])[0][:120]
         if stage and stage not in STAGES:
@@ -74,6 +78,9 @@ def handle(handler, connect, method):
             total = db.execute("SELECT count(*) FROM tenders "+where,args).fetchone()[0]
             rows = [dict(r) for r in db.execute("SELECT * FROM tenders "+where+" ORDER BY deadline,id LIMIT ? OFFSET ?",(*args,page_size, (page-1)*page_size))]
             counts = dict(db.execute("SELECT stage,count(*) FROM tenders GROUP BY stage").fetchall())
+        if brief == ["1"]:
+            for row in rows:
+                row["preparation_brief"] = prepare_brief(row, today=date.today())
         return handler.json_response(200, {"items": rows, "total": total, "counts": counts})
     try:
         size = int(handler.headers.get("Content-Length", "0"))
