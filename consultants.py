@@ -62,7 +62,11 @@ def handle(h,connect,method):
             total=db.execute("SELECT count(*) FROM consultants"+where,args).fetchone()[0]
             rows=[dict(row) for row in db.execute("SELECT * FROM consultants"+where+" ORDER BY name,id LIMIT ? OFFSET ?",(*args,page_size, (page-1)*page_size))]
             counts=dict(db.execute("SELECT status,count(*) FROM consultants GROUP BY status").fetchall())
-        return h.json_response(200,{"items":rows,"counts":counts,"total":total})
+            capacity={}
+            for role,state,n in db.execute("SELECT role,status,count(*) FROM consultants"+where+" GROUP BY role,status",args):
+                bucket=capacity.setdefault(role,dict.fromkeys(STATUSES,0))
+                bucket[state]=n
+        return h.json_response(200,{"items":rows,"counts":counts,"total":total,"capacity_by_role":capacity})
     try:
         length=int(h.headers.get("Content-Length","0"))
         if not 0<length<=16000 or h.headers.get_content_type()!="application/json": raise ValueError()
