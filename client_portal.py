@@ -102,7 +102,14 @@ def handle(h,connect,method):
         if not org:return h.json_response(403,{'error':'Rattachement client ou session invalide.'})
         if method=='GET':
             items=[r for r in records(db,org['id'],kind) if q in ' '.join(str(v) for v in r.values()).casefold()]
-            return h.json_response(200,{'organization':org['name'],'items':items[(page-1)*10:page*10],'total':len(items),'page':page})
+            result={'organization':org['name'],'items':items[(page-1)*10:page*10],'total':len(items),'page':page}
+            if kind=='invoices':
+                totals={}
+                for item in items:
+                    values=totals.setdefault(item['currency'],dict(amount=Decimal(0),paid=Decimal(0),balance=Decimal(0)))
+                    for key in values:values[key]+=Decimal(item[key])
+                result['invoice_totals']={currency:{key:str(value) for key,value in values.items()} for currency,values in sorted(totals.items())}
+            return h.json_response(200,result)
         ident=str(uuid.uuid4());today=date.today()
         # Staff see the ticket in existing customer-success workflow; no external notification.
         db.execute("""INSERT INTO customer_tickets(id,organization_id,title,priority,due_on,status,opened_on,actor)
