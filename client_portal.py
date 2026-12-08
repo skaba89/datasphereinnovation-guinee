@@ -22,8 +22,17 @@ def schema(db):
 
 
 def records(db,org,kind):
-    if kind not in ('contracts','subscriptions','invoices','tickets'):
+    if kind not in ('contracts','subscriptions','invoices','tickets','documents'):
         raise ValueError('invalid projection')
+    if kind=='documents':
+        # Only current contract metadata; no ciphertext, internal notes, or download grant.
+        return [dict(r) for r in db.execute("""SELECT d.title,d.size,d.created_at,m.contract_ref AS reference,
+            coalesce(h.version,1) AS version FROM documents d JOIN missions m ON m.id=d.entity_id
+            JOIN organization_links l ON l.opportunity_id=m.opportunity_id
+            LEFT JOIN document_history h ON h.document_id=d.id
+            WHERE d.category='CONTRAT' AND l.organization_id=?
+            AND NOT EXISTS(SELECT 1 FROM document_history n WHERE n.previous_id=d.id)
+            ORDER BY d.created_at DESC,d.id""",(org,))]
     if kind=='contracts':
         return [dict(r) for r in db.execute("""SELECT m.contract_ref AS reference,q.title,m.start_date,m.end_date,m.status
             FROM missions m JOIN quotes q ON q.id=m.quote_id AND q.opportunity_id=m.opportunity_id
@@ -81,7 +90,7 @@ def handle(h,connect,method):
         if set(query)-{'kind','page','q'} or any(len(v)!=1 for v in query.values()):raise ValueError()
         if method=='POST' and query:raise ValueError()
         kind=query.get('kind',['contracts'])[0];page=int(query.get('page',['1'])[0]);q=query.get('q',[''])[0].strip().casefold()
-        if kind not in ('contracts','subscriptions','invoices','tickets') or not 1<=page<=10000 or len(q)>120:raise ValueError()
+        if kind not in ('contracts','subscriptions','invoices','tickets','documents') or not 1<=page<=10000 or len(q)>120:raise ValueError()
         if method=='POST':
             size=int(h.headers.get('Content-Length','0'))
             if not 0<size<=8000 or h.headers.get_content_type()!='application/json':raise ValueError()
