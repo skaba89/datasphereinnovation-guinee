@@ -1,7 +1,7 @@
 """Read-only executive dashboard; no mixing currencies or alternative quotes."""
 from collections import Counter, defaultdict
 from decimal import Decimal
-from datetime import date
+from datetime import date, timedelta
 import sqlite3
 import quotes
 import controlling
@@ -23,7 +23,12 @@ def strategic_snapshot(db,today,counts):
     urgent=Counter(x['kind'] for x in reminders if x['priority']=='URGENT')
     latest=db.execute('SELECT executed_at,status FROM notification_runs ORDER BY id DESC LIMIT 1').fetchone()
     _,annual=reporting.consolidated(db,now[:4],now)
-    return {'pipeline_open':pipeline,'won':won,'lost':lost,
+    horizon=(today+timedelta(days=7)).isoformat()
+    tender_open="stage IN ('VEILLE','QUALIFICATION','GO','PREPARATION')"
+    tender_kpis={'overdue':count('SELECT count(*) FROM tenders WHERE '+tender_open+' AND deadline<?',(now,)),
+                 'due_next_7_days':count('SELECT count(*) FROM tenders WHERE '+tender_open+' AND deadline BETWEEN ? AND ?',(now,horizon)),
+                 'missing_owner':count('SELECT count(*) FROM tenders WHERE '+tender_open+" AND trim(owner)=''")}
+    return {'tender_kpis':tender_kpis,'pipeline_open':pipeline,'won':won,'lost':lost,
             'win_rate':str((Decimal(won)*100/Decimal(won+lost)).quantize(Decimal('0.1'))) if won+lost else None,
             'followup_missing':count("SELECT count(*) FROM opportunities WHERE status IN ('PROSPECT','QUALIFIE','PROPOSITION','NEGOCIATION') AND followup=''"),
             'active_missions':count("SELECT count(*) FROM missions WHERE status='ACTIVE' AND start_date<=? AND end_date>=?",(now,now)),
