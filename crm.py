@@ -789,10 +789,20 @@ def customer_success(h,connect,method,identifier=None):
             g.update(csat_count=len(c),nps_count=len(n),csat_pct=round(sum(v>=4 for v in c)*100/len(c),1) if c else None,
                      nps_score=round((sum(v>=9 for v in n)-sum(v<=6 for v in n))*100/len(n),1) if n else None,
                      risk=g['overdue']>0 or any(v<=2 for v in c))
+        # Internal date-based SLA indicators, not a contractual guarantee.
+        sla={}
+        for priority in ('BASSE','NORMALE','HAUTE','CRITIQUE'):
+            tickets=[r for r in rows if r['priority']==priority]
+            resolved=[r for r in tickets if r['status']=='RESOLU']
+            met=sum(r['sla_met'] is True for r in resolved)
+            sla[priority]={'open':sum(r['status']=='OUVERT' for r in tickets),
+                           'overdue':sum(r['overdue'] for r in tickets),
+                           'resolved':len(resolved),'met':met,
+                           'attainment_pct':round(100*met/len(resolved),1) if resolved else None}
         if urlsplit(h.path).path=='/api/admin/direction/customer-success':
-            return h.json_response(200,{'accounts':list(groups.values()),'total':len(rows),'as_of':today})
+            return h.json_response(200,{'accounts':list(groups.values()),'total':len(rows),'as_of':today,'sla_by_priority':sla})
         selected=[r for r in rows if q in (r['company']+' '+r['title']).casefold() and (not status or status==r['status'] or status=='RETARD' and r['overdue'])]
-        return h.json_response(200,{'items':selected[(page-1)*10:page*10],'total':len(selected),'page':page,'accounts':list(groups.values()),'as_of':today,'can_write':h.role in ('ADMIN','COMMERCIAL')})
+        return h.json_response(200,{'items':selected[(page-1)*10:page*10],'total':len(selected),'page':page,'accounts':list(groups.values()),'as_of':today,'sla_by_priority':sla,'can_write':h.role in ('ADMIN','COMMERCIAL')})
     if h.role not in ('ADMIN','COMMERCIAL'):return h.json_response(403,{'error':'Action réservée au commerce.'})
     try:
         size=int(h.headers.get('Content-Length','0'))
