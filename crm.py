@@ -1119,7 +1119,15 @@ def handle(h,connect,method):
     if path=='/api/admin/crm/saas-subscriptions':
         return saas_subscriptions(h,connect,method)
     if method=="GET" and path=="/api/admin/crm/catalogue":
-        return h.json_response(200,{"items":CATALOGUE})
+        query=parse_qs(urlsplit(h.path).query,keep_blank_values=True)
+        if set(query)-{"q","status"} or any(len(v)!=1 for v in query.values()):
+            return h.json_response(400,{"error":"Filtre catalogue invalide."})
+        q=query.get("q",[""])[0].strip().casefold()
+        status=query.get("status",[""])[0]
+        if len(q)>120 or (status and status not in CATALOGUE_STATUSES):
+            return h.json_response(400,{"error":"Filtre catalogue invalide."})
+        items=[p for p in CATALOGUE if (not status or p["status"]==status) and q in " ".join(p[k] for k in ("name","sector","scope")).casefold()]
+        return h.json_response(200,{"items":items})
     if method=='POST' and path=='/api/admin/crm/saas-simulation':
         try:
             length=int(h.headers.get('Content-Length','0'))
