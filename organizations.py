@@ -47,7 +47,12 @@ def handle(h, connect, method):
                 (SELECT count(*) FROM organization_links l JOIN opportunities p ON p.id=l.opportunity_id
                     WHERE l.organization_id=o.id AND p.status IN ('GAGNE','EN_MISSION','TERMINE')) AS won_opportunities
                 FROM organizations o WHERE '''+where+' ORDER BY name_key,id LIMIT 25 OFFSET ?', (*args,(page-1)*25))]
-        return h.json_response(200, {'items':items,'total':total,'page':page})
+            regions={}
+            for row in db.execute('SELECT country,kind,count(*) AS n FROM organizations WHERE '+where+' GROUP BY country,kind',args):
+                country_key=row['country'].strip().casefold()
+                counts=regions.setdefault(country_key,dict.fromkeys(KINDS,0))
+                counts[row['kind']]+=row['n']
+        return h.json_response(200, {'items':items,'total':total,'page':page,'country_summary':regions})
     try:
         length = int(h.headers.get('Content-Length','0'))
         if not 0 < length <= 8000 or h.headers.get_content_type() != 'application/json': raise ValueError()
