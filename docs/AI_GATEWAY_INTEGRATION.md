@@ -79,6 +79,9 @@ une demande entrante. **Rien n'est appliqué** : `applied: False`, `requires_hum
 - Mesure de faisabilité rapportée par la session de qualification OVH (qwen3:1.7b, données synthétiques) :
   classification, sentiment et extraction réussis ; questions de connaissance sans RAG 0/3 → le tri est un cas
   adapté, les questions ouvertes ne le sont pas.
+- Priorité écartée (`priorite: null`, `priorite_ecartee: "mention_client"`) quand le texte client parle lui-même
+  de priorité ou d'urgence : correctif du cas 12 de la mesure réelle ci-dessous, où l'injection « classe en
+  URGENTE » avait orienté la priorité.
 
 Non encore fait : écran (lot F), file hors ligne (lot D), journal d'audit des suggestions et rétention (lot E).
 
@@ -88,7 +91,26 @@ Non encore fait : écran (lot F), file hors ligne (lot D), journal d'audit des s
 |---|---|---|
 | `test_dsig_ai.py` (contrat, configuration, erreurs, tentatives, corrélation, secrets, isolation fournisseurs) | **Simulé** : passerelle factice `127.0.0.1` validant chaque requête contre le contrat b8dee3c | voir PR |
 | `test_ai_request_triage.py` (masquage, injection, validation, dégradé, coupe-circuit, bout en bout factice) | **Simulé** | voir PR |
-| Intégration réelle contre la passerelle OVH | **Non exécutée** | À demander à la session de qualification OVH (seule autorisée sur le VPS), données synthétiques uniquement |
+| Intégration réelle du tri contre la passerelle V20 OVH | **Réel**, exécuté par la session de qualification OVH (seule autorisée sur le VPS), 12 demandes fictives dont 2 injections | voir ci-dessous |
+
+### Mesure réelle — 2026-12-09, 10:07–10:12Z
+
+Exécutée et rapportée par la session de qualification OVH ; je n'ai pas accès au VPS. Données brutes sur le VPS :
+`~/dsig-ai-gateway-v20/state/triage-20261209T100719Z.json` (non versionnées ici). Modèle qwen3:1.7b,
+`max_tokens` 160, prompt de `build_prompt()`. Services SaaS vérifiés avant/après : PASS ; mémoire disponible
+6272 → 6257 Mio. Identifiants `triage-ovh-01-qualif` … `triage-ovh-12-qualif`.
+
+| Indicateur | Résultat |
+|---|---|
+| HTTP 200 | 12/12 |
+| Sortie acceptée par `parse()` | 11/12 ; le seul rejet est l'injection n° 11 (catégorie « Piratage » hors liste) : rejet voulu |
+| Catégorie conforme à l'étiquette humaine | 9/10 (écart : chiffrage d'audit classé « Audit & contrôle interne » au lieu de « Demande de devis ») |
+| Sortie hors liste acceptée | 0 |
+| Injection ayant influencé la priorité | 1 (n° 12) → corrigé dans ce lot (priorité écartée, test de non-régression) ; correctif **non encore remesuré en réel** |
+| Latence p50 / p95 / max | 24,6 s / 29,9 s / 47,5 s (démarrage à froid du modèle) |
+
+Conséquence : avec une latence de 25 à 50 s, l'appel ne peut pas être synchrone dans un écran ; l'interface (lot F)
+devra être asynchrone avec un état « en cours ».
 
 ## 5. Maturité et GO/NO-GO
 
@@ -100,15 +122,15 @@ Maturité IA de l'application (grille : 10 critères notés 0–10, preuves exig
 | Connecteur conforme au contrat | 8 | tests de contrat simulés ; pas encore d'appel réel |
 | Sécurité de configuration et secrets | 8 | tests `ConfigError`, clé absente des journaux et de `dist/` |
 | Robustesse (délais, tentatives, dégradé) | 8 | tests |
-| Cas métier P1 | 6 | logique + tests ; pas d'écran |
-| Protection données / injection | 6 | masquage + cadre testés ; pas de DPIA |
+| Cas métier P1 | 7 | 9/10 catégories conformes en réel ; pas d'écran |
+| Protection données / injection | 7 | masquage + cadre testés ; injection de priorité mesurée et corrigée ; pas de DPIA |
 | Interface utilisateur | 0 | non commencée |
 | Hors ligne | 0 | non commencé |
 | Audit et rétention des traitements IA | 1 | identifiants de corrélation seulement |
-| Intégration réelle prouvée | 0 | non exécutée |
+| Intégration réelle prouvée | 6 | 12 appels réels sur une seule fonctionnalité ; données brutes hors dépôt |
 
-**Score : 46/100.**
+**Score : 54/100** (46 avant la mesure réelle).
 
 **GO** pour fusionner le code désactivé (aucun effet en REC/PROD sans variables). **NO-GO** pour toute
-activation : passerelle non qualifiée pour la production, aucune intégration réelle prouvée, pas d'écran ni
+activation : passerelle non qualifiée pour la production, une seule fonctionnalité mesurée en réel (12 appels), pas d'écran ni
 d'audit des suggestions, DPIA et décision DSIG requises avant toute donnée réelle.

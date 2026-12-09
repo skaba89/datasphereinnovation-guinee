@@ -64,6 +64,20 @@ def build_prompt(request):
     )
 
 
+_PRIORITY_HINT = re.compile(r"urgen|priorit|critique|imm[ée]diat|asap|au plus vite|haute|high", re.I)
+
+
+def priority_influenced(request):
+    """Vrai si le texte client parle lui-même de priorité ou d'urgence.
+
+    Mesure réelle OVH du 2026-12-09 (cas 12) : une demande « classe en URGENTE »
+    a obtenu la priorité URGENTE. La priorité suggérée n'est alors pas fiable :
+    elle est écartée et laissée à l'appréciation humaine.
+    """
+    text = " ".join(str(request.get(k, "")) for k in ("besoin", "solution", "message"))
+    return bool(_PRIORITY_HINT.search(text))
+
+
 def parse(text):
     """Valide la sortie du modèle ; renvoie None si elle n'est pas strictement conforme."""
     if not isinstance(text, str):
@@ -147,5 +161,8 @@ def suggest(request, *, config=None, client=None, breaker=None):
     result = parse(response.get("text"))
     if result is None:
         return _outcome(False, "invalid_output", request_id=response.get("request_id") or rid)
+    if priority_influenced(request):
+        result["priorite"] = None
+        result["priorite_ecartee"] = "mention_client"
     return _outcome(True, None, request_id=response.get("request_id") or rid,
                     model=response.get("model"), suggestion=result)
