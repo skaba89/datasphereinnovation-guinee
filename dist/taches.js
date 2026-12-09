@@ -20,6 +20,7 @@ function fillSelect(select,items,label,keep){
 function render(){
  $('task-kpis').replaceChildren();
  kpi(data.counts.late,'Mes tâches en retard',true);kpi(data.counts.today,'Mes tâches du jour');kpi(data.counts.week,'Mes tâches à 7 jours');
+ if($('state').value==='open'&&data.due_actions_by_kind)for(const [kind,count] of Object.entries(data.due_actions_by_kind))if(KINDS[kind])kpi(count,($('view').value==='mine'?'Mes actions dues : ':'Équipe · actions dues : ')+KINDS[kind],true);
  const root=$('task-groups');root.replaceChildren();
  for(const [bucket,title] of GROUPS){
   const items=data.items.filter(t=>t.bucket===bucket);if(!items.length)continue;
