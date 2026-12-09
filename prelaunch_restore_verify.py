@@ -1,8 +1,11 @@
-"""Verify downloaded V240 Fernet archive in memory. No remote writes or live DB access."""
+"""Verify downloaded V240 Fernet archive in an isolated temporary database. No remote writes or live DB access."""
 import hashlib
 import hmac
 import re
 import sqlite3
+import os
+import tempfile
+from pathlib import Path
 from contextlib import closing
 from cryptography.fernet import Fernet
 
@@ -16,12 +19,18 @@ def verify(blob, key, expected_sha, expected_tables):
     raw=Fernet(key).decrypt(blob)
     if not raw.startswith(b"SQLite format 3\x00"):
         raise ValueError("not a SQLite archive")
-    with closing(sqlite3.connect(":memory:")) as db:
-        db.deserialize(raw)
-        db.execute("PRAGMA query_only=ON")
-        if db.execute("PRAGMA integrity_check").fetchall()!=[("ok",)] or db.execute("PRAGMA foreign_key_check").fetchone() is not None:
-            raise ValueError("database integrity failed")
-        count=db.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
-        if count!=expected_tables:
-            raise ValueError("unexpected table count")
+    # Python 3.10 does not expose sqlite3.Connection.deserialize.
+    # The private directory and file are removed on exit, even on failure.
+    with tempfile.TemporaryDirectory(prefix="dsig-restore-") as directory:
+        path=Path(directory)/"restore.sqlite3"
+        fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+        with os.fdopen(fd,"wb") as stream:
+            stream.write(raw)
+        with closing(sqlite3.connect(path.as_uri()+"?mode=ro&immutable=1",uri=True)) as db:
+            db.execute("PRAGMA query_only=ON")
+            if db.execute("PRAGMA integrity_check").fetchall()!=[("ok",)] or db.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                raise ValueError("database integrity failed")
+            count=db.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
+            if count!=expected_tables:
+                raise ValueError("unexpected table count")
     return {"status":"PASS","sha256":expected_sha,"table_count":count,"remote_provenance_verified":False,"business_backup_qualified":False,"production_authorized":False}
