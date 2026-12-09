@@ -30,9 +30,18 @@ def valid_date(value, now):
     except (ValueError, TypeError):
         return False
 
+def unique_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('duplicate evidence key')
+        result[key] = value
+    return result
+
+
 def evaluate(data, sha, now=None):
     now = now or datetime.now(timezone.utc)
-    valid = isinstance(data,dict) and type(data.get('schema')) is int and data.get('schema') == 2 and data.get('commit') == sha and data.get('environment') == 'REC'
+    valid = isinstance(sha,str) and re.fullmatch(r'[0-9a-f]{40}',sha) is not None and isinstance(data,dict) and type(data.get('schema')) is int and data.get('schema') == 2 and data.get('commit') == sha and data.get('environment') == 'REC'
     checks = data.get('checks') if valid else None
     exact = isinstance(checks,dict) and set(checks) == set(GATES)
     results = {}
@@ -74,7 +83,7 @@ def main():
         result=template(args.sha)
     else:
         try:
-            result=evaluate(json.load(sys.stdin),args.sha)
+            result=evaluate(json.load(sys.stdin,object_pairs_hook=unique_pairs),args.sha)
         except (ValueError,OSError):
             result=evaluate(None,args.sha)
     if args.summary:
