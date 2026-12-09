@@ -22,3 +22,36 @@ def match_candidate(candidate, receivable):
     matches=(currency==receivable["currency"] and candidate["invoice_reference"]==receivable["reference"] and amount<=balance)
     return dict(status="REVIEW_REQUIRED" if matches else "UNMATCHED",
                 provider_verified=False,payment_recorded=False,transfer_executed=False)
+
+def reconcile_batch(candidates, receivables):
+    """Review candidates without mutating balances or recording payments."""
+    if not isinstance(candidates,list) or not isinstance(receivables,list) or len(candidates)>10000 or len(receivables)>10000:
+        raise ValueError("invalid batch")
+    index={}
+    for row in receivables:
+        if not isinstance(row,dict) or not all(isinstance(row.get(k),str) for k in ("currency","reference","balance")):
+            raise ValueError("invalid receivable")
+        key=(row["currency"],row["reference"])
+        if key in index:
+            raise ValueError("ambiguous invoice reference")
+        if row["currency"] not in ("GNF","XOF","EUR","USD") or not re.fullmatch(r"[0-9]{1,20}(?:\.[0-9]{1,2})?",row["balance"]):
+            raise ValueError("invalid balance")
+        index[key]=dict(row)
+    seen=set()
+    results=[]
+    for candidate in candidates:
+        if not isinstance(candidate,dict):
+            raise ValueError("invalid candidate")
+        key=(candidate.get("currency"),candidate.get("invoice_reference"))
+        # Validate even when no matching invoice exists.
+        placeholder=dict(currency=candidate.get("currency"),reference="",balance="0")
+        row=index.get(key,placeholder) if all(isinstance(x,str) for x in key) else placeholder
+        result=match_candidate(candidate,row)
+        identity=(candidate["provider"],candidate["reference"])
+        if identity in seen:
+            result["status"]="DUPLICATE"
+        elif result["status"]=="REVIEW_REQUIRED":
+            row["balance"]=str(Decimal(row["balance"])-Decimal(candidate["amount"]))
+        seen.add(identity)
+        results.append(dict(provider=identity[0],reference=identity[1],**result))
+    return dict(items=results,provider_verified=False,payment_recorded=False,transfer_executed=False)
