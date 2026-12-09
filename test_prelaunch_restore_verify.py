@@ -1,15 +1,21 @@
 import hashlib
 import sqlite3
 import unittest
+import tempfile
+from pathlib import Path
+from contextlib import closing
 from cryptography.fernet import Fernet
 from prelaunch_restore_verify import verify
 
 class RestoreTests(unittest.TestCase):
     def test_real_encrypted_sqlite(self):
-        with sqlite3.connect(":memory:") as db:
-            db.execute("CREATE TABLE sample(id INTEGER PRIMARY KEY)")
-            db.execute("INSERT INTO sample VALUES (1)")
-            raw=db.serialize()
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/"sample.sqlite3"
+            with closing(sqlite3.connect(path)) as db:
+                db.execute("CREATE TABLE sample(id INTEGER PRIMARY KEY)")
+                db.execute("INSERT INTO sample VALUES (1)")
+                db.commit()
+            raw=path.read_bytes()
         key=Fernet.generate_key()
         blob=Fernet(key).encrypt(raw)
         digest=hashlib.sha256(blob).hexdigest()
