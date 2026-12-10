@@ -25,6 +25,7 @@ def export_receivables(db):
     report=dict(schema_version=1,source="DSIG",destination="KORA_PROPOSED",items=rows,
                 statutory_invoice=False,transfer_executed=False,import_authorized=False)
     report["sha256"]=hashlib.sha256(json.dumps(report,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+    verify_export(report)
     return report
 
 def verify_export(report):
