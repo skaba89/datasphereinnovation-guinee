@@ -16,6 +16,8 @@ def match_candidate(candidate, receivable):
     amount=Decimal(candidate["amount"])
     if amount<=0 or (currency in ("GNF","XOF") and amount!=amount.to_integral_value()):
         raise ValueError("invalid amount")
+    if not isinstance(candidate["invoice_reference"],str) or not 0<len(candidate["invoice_reference"].strip())<=180 or any(ord(c)<32 for c in candidate["invoice_reference"]):
+        raise ValueError("invalid invoice reference")
     balance=Decimal(receivable["balance"])
     if not balance.is_finite() or balance<0:
         raise ValueError("invalid balance")
@@ -36,8 +38,20 @@ def reconcile_batch(candidates, receivables):
             raise ValueError("ambiguous invoice reference")
         if row["currency"] not in ("GNF","XOF","EUR","USD") or not re.fullmatch(r"[0-9]{1,20}(?:\.[0-9]{1,2})?",row["balance"]):
             raise ValueError("invalid balance")
+        if not 0<len(row["reference"].strip())<=180 or any(ord(c)<32 for c in row["reference"]):
+            raise ValueError("invalid invoice reference")
+        if row["currency"] in ("GNF","XOF") and Decimal(row["balance"])!=Decimal(row["balance"]).to_integral_value():
+            raise ValueError("fractional local currency balance")
         index[key]=dict(row)
     seen=set()
+    identities={}
+    for candidate in candidates:
+        if not isinstance(candidate,dict) or not all(isinstance(candidate.get(k),str) for k in ("provider","reference")):
+            raise ValueError("invalid candidate identity")
+        identity=(candidate["provider"],candidate["reference"])
+        if identity in identities and identities[identity]!=candidate:
+            raise ValueError("conflicting duplicate payment")
+        identities[identity]=candidate
     results=[]
     for candidate in candidates:
         if not isinstance(candidate,dict):
