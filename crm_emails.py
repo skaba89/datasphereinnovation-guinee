@@ -61,7 +61,8 @@ def _text(value, limit, multiline=False):
 
 def check_placeholders(text):
     unknown = set(PLACEHOLDER.findall(text)) - set(FIELDS)
-    if unknown or text.count('{') != text.count('}'):
+    remaining = PLACEHOLDER.sub('', text)
+    if unknown or '{' in remaining or '}' in remaining:
         raise ValueError()
     return text
 
