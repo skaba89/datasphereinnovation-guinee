@@ -14,7 +14,7 @@ REMINDER_SECONDS = 3600
 
 
 def parse_report(report):
-    if not isinstance(report, dict) or set(report.get("checks", {})) != CHECKS:
+    if not isinstance(report, dict) or not isinstance(report.get("checks"), dict) or set(report["checks"]) != CHECKS:
         raise ValueError("incomplete monitor report")
     checks = report["checks"]
     if any(value not in ("PASS", "FAIL") for value in checks.values()):
@@ -28,11 +28,14 @@ def parse_report(report):
 def transition(previous, failed, now, known=CHECKS):
     if type(now) is not int or now < 0:
         raise ValueError("invalid timestamp")
+    if (not isinstance(failed, list) or any(not isinstance(k, str) for k in failed)
+            or failed != sorted(set(failed)) or not set(failed) <= known):
+        raise ValueError("invalid failed checks")
     if previous is not None:
         if not isinstance(previous, dict) or set(previous) != {"failed", "opened", "last_event", "observed"}:
             raise ValueError("invalid incident state")
         old = previous["failed"]
-        if not isinstance(old, list) or old != sorted(set(old)) or not set(old) <= known:
+        if not isinstance(old, list) or any(not isinstance(k, str) for k in old) or old != sorted(set(old)) or not set(old) <= known:
             raise ValueError("invalid previous checks")
         if any(type(previous[k]) is not int for k in ("opened", "last_event", "observed")):
             raise ValueError("invalid state timestamps")
@@ -55,16 +58,25 @@ def transition(previous, failed, now, known=CHECKS):
     return {"failed": failed, "opened": opened, "last_event": last, "observed": now}, event
 
 
+def unique_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate incident JSON key")
+        result[key] = value
+    return result
+
+
 def secure_read(path):
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as source:
         info = os.fstat(source.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600:
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != 0o600:
             raise ValueError("private file required")
         data = source.read(65537)
         if len(data) > 65536:
             raise ValueError("input exceeds limit")
-        return json.loads(data)
+        return json.loads(data, object_pairs_hook=unique_pairs)
 
 
 def record(directory, report, now):
