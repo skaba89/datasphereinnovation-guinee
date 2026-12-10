@@ -66,7 +66,7 @@ def main():
         if rec:
             args+=['--label','com.docker.compose.project=dsig-rec',
                    '--label','com.docker.compose.service=dsig']
-        cid=docker(*args,'--entrypoint','/usr/local/bin/python',image,'-c','import time; time.sleep(600)')
+        cid=docker(*args,'--entrypoint','/usr/local/bin/python',image,'-c','import signal, time; signal.signal(signal.SIGTERM, lambda *_: exit(0)); time.sleep(600)')
         obj=inspect(cid,command)
         if obj['Id']!=cid or obj['Config']['Labels'].get(LABEL)!=nonce or obj['Image']!=image:
             raise ValueError('container ownership')
@@ -104,7 +104,9 @@ def main():
         if compare_resources(b,y,expected_old=old,expected_new=new)['status']!='PASS':
             raise ValueError('protected resources changed')
         # Deliberate change to the synthetic protected fixture must be detected.
-        docker('container','restart',other)
+        if inspect(other,command)['Config']['Labels'].get(LABEL)!=nonce:
+            raise ValueError('restart ownership')
+        docker('container','restart','--timeout','5',other)
         changed,_=sample(new)
         if compare_containers(x,changed,expected_old=new,expected_new=new)['status']!='BLOCKED':
             raise ValueError('protected restart not detected')
