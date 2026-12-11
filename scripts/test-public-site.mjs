@@ -163,7 +163,11 @@ try{
      const en=url.startsWith('/expertise-en-');
      assert(html.includes(en?'Illustrative compliance matrix — fictional data':'Exemple de matrice de conformité — données fictives'));
      for(const label of en?['Technical architecture','Training plan','Delivery schedule']:['Architecture technique','Plan de formation','Planning de livraison'])assert(html.includes('<dt>'+label+'</dt>'));
-     assert(html.includes('href="'+(en?'/en.html':'/')+'#contact">'+(en?'Discuss your tender':'Parler de mon dossier')+'</a>'));
+     const links=[...html.matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)];
+     const label=en?'Discuss your tender':'Parler de mon dossier';
+     const cta=links.filter(m=>m[2].trim()===label);
+     assert.equal(cta.length,1,url+' tender CTA count');
+     assert.equal(cta[0][1].match(/\bhref="([^"]+)"/)?.[1],(en?'/en.html':'/')+'#contact',url+' tender CTA destination');
     }else assert(!html.includes('Illustrative compliance matrix — fictional data')&&!html.includes('Exemple de matrice de conformité — données fictives'));
    const service=graph.find(n=>n['@type']==='Service');
    assert.equal(service.provider['@id'],org['@id']);
