@@ -864,10 +864,11 @@ def renewal_queue(db,today):
 
 def saas_renewal_queue(h,connect):
     try:
-        query=parse_qs(urlsplit(h.path).query)
-        page=int(query.get('page',['1'])[0]);q=query.get('q',[''])[0][:120].casefold()
+        query=parse_qs(urlsplit(h.path).query,keep_blank_values=True)
+        if set(query)-{'page','q','risk'} or any(len(values)!=1 for values in query.values()):raise ValueError()
+        page=int(query.get('page',['1'])[0]);q=query.get('q',[''])[0].strip().casefold()
         risk=query.get('risk',[''])[0]
-        if not 1<=page<=10000 or risk not in ('','1'):raise ValueError()
+        if not 1<=page<=10000 or len(q)>120 or risk not in ('','1'):raise ValueError()
     except ValueError:return h.json_response(400,{'error':'Filtre invalide.'})
     today=date.today().isoformat()
     with connect() as db:
