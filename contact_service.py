@@ -235,12 +235,19 @@ class Handler(BaseHTTPRequestHandler):
         if not LIMITER.allow(client_address(self)):
             return self.reply(429, {'error': 'Trop de demandes. Réessayez dans quelques minutes.'})
         try:
-            payload = json.loads(raw)
+            def unique_pairs(pairs):
+                result = {}
+                for key, value in pairs:
+                    if key in result:
+                        raise ValueError("Demande invalide.")
+                    result[key] = value
+                return result
+            payload = json.loads(raw, object_pairs_hook=unique_pairs)
             if isinstance(payload, dict) and payload.get('website'):
                 # Honeypot: answer like a success, store nothing.
                 return self.reply(201, {'id': str(uuid.uuid4()), 'message': ACK['fr']})
             values = contact_form.validate(payload, needs=contact_form.PUBLIC_NEEDS, demo_requires_solution=False)
-        except (ValueError, TypeError, UnicodeDecodeError) as error:
+        except (ValueError, TypeError, UnicodeDecodeError, RecursionError) as error:
             message = str(error) if isinstance(error, ValueError) and not isinstance(error, json.JSONDecodeError) else 'Demande invalide.'
             return self.reply(400, {'error': message})
         language = payload.get('language', 'fr')
