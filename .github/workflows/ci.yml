@@ -60,6 +60,7 @@ jobs:
           node scripts/test-public-institution-content.mjs
           node scripts/test-public-leadership-content.mjs
           node scripts/test-public-offer-editorial.mjs
+          node scripts/test-public-product-drafts.mjs
           node scripts/test-public-expertise-editorial.mjs
           node scripts/test-public-sector-editorial.mjs
           node scripts/test-public-solution-editorial.mjs
