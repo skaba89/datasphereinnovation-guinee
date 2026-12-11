@@ -325,7 +325,7 @@ export function build(out,contact,options={}){
      .replace('</main>','<p class="career-note">'+(english?'Service area: Conakry, Guinea and France, depending on the project.':'Zone d’intervention : Conakry, Guinée et France, selon le projet.')+'</p><p><a href="mailto:'+esc(contact)+'">'+esc(contact)+'</a></p></main>');
     if(slug==='appels-d-offres-marches'){
      const matrix=english?['Illustrative compliance matrix — fictional data','Requirement','Status','Evidence','Technical architecture','Compliant','Annex A','Training plan','To complete','Annex B','Delivery schedule','Under review','Annex C','Discuss your tender']:['Exemple de matrice de conformité — données fictives','Exigence','Statut','Justificatif','Architecture technique','Conforme','Annexe A','Plan de formation','À compléter','Annexe B','Planning de livraison','En cours de revue','Parler de mon dossier'];
-     const table='<section class="sector-insight"><h2>'+esc(matrix[0])+'</h2><dl>'+[4,7,10].map(n=>'<dt>'+esc(matrix[n])+'</dt><dd>'+esc(matrix[n+1])+' — '+esc(matrix[n+2])+'</dd>').join('')+'</dl><p><a class="btn" href="'+home(lang)+'#contact">'+esc(matrix[13])+'</a></p></section>';
+     const table='<section class="sector-insight"><h2>'+esc(matrix[0])+'</h2><dl>'+[4,7,10].map(n=>'<dt>'+esc(matrix[n])+'</dt><dd>'+esc(matrix[n+1])+' — '+esc(matrix[n+2])+'</dd>').join('')+'</dl><p><a class="btn" href="'+home(lang)+'#contact">'+esc(english?'Discuss your tender':'Parler de mon dossier')+'</a></p></section>';
      html=html.replace('</main>',()=>table+'</main>');
     }
     html=structuredData(html,lang,url,seoTitle,desc,contact,title);
