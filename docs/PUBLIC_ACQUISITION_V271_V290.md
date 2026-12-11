@@ -1,0 +1,5 @@
+# Public acquisition qualification V271–V290
+Status: NOT_RUN on the live site. Base 92ae6a351c8379b4f47343d1a42c13ad5acd7657.
+Compare public artifact SHA and deployed image identity with the approved release, separately from REC. Record enabled/disabled contact mode, legal readiness, public routes, French/English navigation, mobile keyboard tests and performance measurements. No submission on the live site without explicit approval.
+P0: legal fields applicable_law and supervisory_authority require documented human legal review. Do not bypass the form gate. Validate dedicated contact storage, notification and authorized CRM transfer separately. A successful public acknowledgement does not establish CRM import or mail delivery.
+Require exact commit, CI runs, artifact hashes, independent review, rollback and public smoke before any publication. Preserve private routes and prohibit public demos. No production authorization.
