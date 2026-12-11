@@ -28,7 +28,9 @@ def strategic_snapshot(db,today,counts):
     tender_kpis={'overdue':count('SELECT count(*) FROM tenders WHERE '+tender_open+' AND deadline<?',(now,)),
                  'due_next_7_days':count('SELECT count(*) FROM tenders WHERE '+tender_open+' AND deadline BETWEEN ? AND ?',(now,horizon)),
                  'missing_owner':count('SELECT count(*) FROM tenders WHERE '+tender_open+" AND trim(owner)=''")}
-    return {'tender_kpis':tender_kpis,'pipeline_open':pipeline,'won':won,'lost':lost,
+    commercial_kpis={'overdue_followups':count("SELECT count(*) FROM opportunities WHERE status IN ('PROSPECT','QUALIFIE','PROPOSITION','NEGOCIATION') AND followup<>'' AND followup<?",(now,)),
+                     'due_next_7_days':count("SELECT count(*) FROM opportunities WHERE status IN ('PROSPECT','QUALIFIE','PROPOSITION','NEGOCIATION') AND followup BETWEEN ? AND ?",(now,horizon))}
+    return {'commercial_kpis':commercial_kpis,'tender_kpis':tender_kpis,'pipeline_open':pipeline,'won':won,'lost':lost,
             'win_rate':str((Decimal(won)*100/Decimal(won+lost)).quantize(Decimal('0.1'))) if won+lost else None,
             'followup_missing':count("SELECT count(*) FROM opportunities WHERE status IN ('PROSPECT','QUALIFIE','PROPOSITION','NEGOCIATION') AND followup=''"),
             'active_missions':count("SELECT count(*) FROM missions WHERE status='ACTIVE' AND start_date<=? AND end_date>=?",(now,now)),
