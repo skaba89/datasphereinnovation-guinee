@@ -147,7 +147,7 @@ function buildOffers(out,contact,offerEditorial,solutionEditorial){
    const body='<nav class="sector-breadcrumb" aria-label="'+(en?'Breadcrumb':'Fil d’Ariane')+'"><a href="'+index+'">'+(en?'Offers':'Offres')+'</a> / <span aria-current="page">'+esc(name)+'</span></nav><article class="policy sector-detail offer-detail"><div class="sector-intro"><span class="tag">'+(en?'DSIG SERVICES':'LES OFFRES DSIG')+'</span><h1>'+esc(name)+'</h1><p>'+esc(desc)+'</p></div><section class="sector-insight"><h2>'+(en?'Possible deliverables':'Livrables possibles')+'</h2><p>'+esc(deliverables)+'</p></section><section class="sector-insight public-offer-use-cases"><h2>'+(en?'Illustrative use cases':'Exemples de besoins')+'</h2><ul>'+examples.map(example=>'<li>'+esc(example)+'</li>').join('')+'</ul><p>'+(en?'Examples are indicative and subject to assessment.':'Exemples indicatifs, sous réserve d’étude.')+'</p></section>'+solutionCatalogue+'<section class="sector-insight"><h2>'+(en?'Discuss your requirements':'Parlons de votre besoin')+'</h2><p>'+esc(note)+'</p><p>'+request(en?'Request a quote':'Demander un devis',(en?'Quote request: ':'Demande de devis : ')+name)+'</p>'+(offer.slug==='saas'?'<p>'+request(en?'Request a demonstration':'Demander une démonstration',(en?'Demonstration request: ':'Demande de démonstration : ')+name)+'</p>':'')+'</section></article>';
    save(offer.slug,name+' | DSIG',desc,body);
   }
-  save('',title,description,'<div class="sector-intro"><span class="tag">'+(en?'OUR SERVICES':'NOS PRESTATIONS')+'</span><h1>'+(en?'Expertise for every stage of your project':'Un accompagnement adapté à chaque étape de votre projet')+'</h1><p>'+esc(description)+'</p></div><div class="expertise-grid sector-directory offer-directory">'+offers.map((o,i)=>'<article><span class="tag">0'+(i+1)+'</span><h2><a href="'+offerPath(lang,o.slug)+'">'+esc(o[lang][0])+'</a></h2><p>'+esc(resolveOfferEditorial(o,lang,offerEditorial).description)+'</p><a class="service-link" href="'+offerPath(lang,o.slug)+'">'+(en?'Explore this service':'Découvrir cette offre')+'</a></article>').join('')+'</div><p>'+esc(note)+'</p><p>'+request(en?'Discuss your project':'Parlons de votre projet',en?'Project enquiry':'Demande de projet')+'</p>');
+  save('',title,description,'<div class="sector-intro"><span class="tag">'+(en?'OUR SERVICES':'NOS PRESTATIONS')+'</span><h1>'+(en?'Expertise for every stage of your project':'Un accompagnement adapté à chaque étape de votre projet')+'</h1><p>'+esc(description)+'</p></div><div class="expertise-grid sector-directory offer-directory">'+offers.map((o,i)=>'<article><span class="tag">0'+(i+1)+'</span><h2><a href="'+offerPath(lang,o.slug)+'">'+esc(o[lang][0])+'</a></h2><p>'+esc(resolveOfferEditorial(o,lang,offerEditorial).description)+'</p><a class="service-link" href="'+offerPath(lang,o.slug)+'">'+esc((en?'Explore: ':'Découvrir : ')+o[lang][0])+'</a></article>').join('')+'</div><p>'+esc(note)+'</p><p>'+request(en?'Discuss your project':'Parlons de votre projet',en?'Project enquiry':'Demande de projet')+'</p>');
  }
 }
 function blogTemplate(lang,body,alternate){
@@ -239,7 +239,7 @@ function publicForm(lang,contact){
   '<label class="consent-label"><input type="checkbox" name="consent" required> '+t('J’ai lu la notice de confidentialité.','I have read the privacy notice.')+'</label>'+
   '<label class="request-honeypot" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>'+
   '<button class="btn" type="submit">'+t('Envoyer ma demande','Send my request')+'</button>'+
-  '<p id="request-status" role="status" aria-live="polite"></p></form>';
+  '<p id="request-status" role="status" aria-live="polite" tabindex="-1"></p></form><p><a href="mailto:'+esc(contact)+'">'+esc(contact)+'</a></p>';
 }
 const publicContactScript=`// Public contact form: same-origin API only, double-submit protection, accessible status messages.
 (()=>{const form=document.getElementById('request');if(!form)return;
@@ -252,8 +252,8 @@ form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;
  const data=Object.fromEntries(new FormData(form).entries());data.consent=data.consent==='on';data.language=en?'en':'fr';
  try{const response=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),credentials:'omit'});
   const body=await response.json().catch(()=>({}));
-  if(response.ok){form.reset();status.textContent=body.message||(en?'Your request has been received.':'Votre demande a bien été reçue.')}
-  else status.textContent=response.status>=500||!body.error?fallback:body.error;
+  if((response.status===200||response.status===201)&&typeof body?.id==='string'&&body.id.length>0&&typeof body.message==='string'&&body.message.includes(body.id)){form.reset();status.textContent=body.message}
+  else status.textContent=response.status>=500||typeof body?.error!=='string'?fallback:body.error;
  }catch{status.textContent=fallback}
  finally{busy=false;button.disabled=false;status.focus?.()}
 });})();
@@ -323,9 +323,14 @@ export function build(out,contact,options={}){
     html=html.replace(/<main id="expertise-detail"[^>]*>/,match=>match+
      '<nav aria-label="'+(english?'Breadcrumb':'Fil d’Ariane')+'"><a href="'+home(lang)+'">'+(english?'Home':'Accueil')+'</a> / <span aria-current="page">'+esc(title)+'</span></nav>')
      .replace('</main>','<p class="career-note">'+(english?'Service area: Conakry, Guinea and France, depending on the project.':'Zone d’intervention : Conakry, Guinée et France, selon le projet.')+'</p><p><a href="mailto:'+esc(contact)+'">'+esc(contact)+'</a></p></main>');
+    if(slug==='appels-d-offres-marches'){
+     const matrix=english?['Illustrative compliance matrix — fictional data','Requirement','Status','Evidence','Technical architecture','Compliant','Annex A','Training plan','To complete','Annex B','Delivery schedule','Under review','Annex C','Discuss your tender']:['Exemple de matrice de conformité — données fictives','Exigence','Statut','Justificatif','Architecture technique','Conforme','Annexe A','Plan de formation','À compléter','Annexe B','Planning de livraison','En cours de revue','Parler de mon dossier'];
+     const table='<section class="sector-insight"><h2>'+esc(matrix[0])+'</h2><dl>'+[4,7,10].map(n=>'<dt>'+esc(matrix[n])+'</dt><dd>'+esc(matrix[n+1])+' — '+esc(matrix[n+2])+'</dd>').join('')+'</dl><p><a class="btn" href="'+home(lang)+'#contact">'+esc(english?'Discuss your tender':'Parler de mon dossier')+'</a></p></section>';
+     html=html.replace('</main>',()=>table+'</main>');
+    }
     html=structuredData(html,lang,url,seoTitle,desc,contact,title);
     put(out,url.slice(1),html);pages.push(url);
-    cards[lang].push('<article><div class="expertise-icon" data-icon="'+esc(icon)+'"></div><h4>'+esc(title)+'</h4><p>'+esc(desc)+'</p><a class="service-link" href="'+url+'">'+(english?'Explore this expertise':'Découvrir cette expertise')+'</a></article>');
+    cards[lang].push('<article><div class="expertise-icon" data-icon="'+esc(icon)+'"></div><h4>'+esc(title)+'</h4><p>'+esc(desc)+'</p><a class="service-link" href="'+url+'">'+esc((english?'Explore: ':'Découvrir : ')+title)+'</a></article>');
    }
    i++;
   }
@@ -419,7 +424,7 @@ export function build(out,contact,options={}){
   // Public-only editorial enhancement: do not alter the shared application templates.
   html=html.replace(/<section class="section references" id="references">[\s\S]*?<\/section>/,section=>{
    const heading=english?'Expertise built in the field.':'Une expertise forgée sur le terrain.';
-   const intro=english?'Explore the declared professional experience behind DSIG: analytics platforms, data integration, migrations and business intelligence.':'Découvrez les expériences professionnelles déclarées à l’origine de DSIG : plateformes analytiques, intégration de données, migrations et informatique décisionnelle.';
+   const intro=english?'The names below illustrate the founder’s professional experience, not contracts awarded to DSIG.':'Les noms ci-dessous illustrent le parcours professionnel du fondateur, et non des contrats réalisés par DSIG.';
    const cta=english?'Discuss a similar challenge':'Échanger sur un enjeu similaire';
    return section.replace('<h2>'+heading+'</h2>','<h2>'+heading+'</h2><p class="public-reference-intro">'+esc(intro)+'</p>')
     .replace('</section>','<p class="public-reference-action"><a class="btn" href="#contact">'+esc(cta)+'</a></p></section>');

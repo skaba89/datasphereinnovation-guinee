@@ -157,7 +157,18 @@ try{
    assert(html.includes('class="corporate-expertise"'));
    assert(html.includes('class="expertise-grid corporate-expertise-grid"'));
    for(const id of ['benefit','scope','deliverables'])assert(new RegExp('id="'+id+'">[^<]+').test(html));
-   assert.equal([...html.matchAll(/<h2>/g)].length,3);
+   const tender=/^\/expertise-(?:en-)?appels-d-offres-marches\.html$/.test(url);
+    assert.equal([...html.matchAll(/<h2>/g)].length,tender?4:3);
+    if(tender){
+     const en=url.startsWith('/expertise-en-');
+     assert(html.includes(en?'Illustrative compliance matrix — fictional data':'Exemple de matrice de conformité — données fictives'));
+     for(const label of en?['Technical architecture','Training plan','Delivery schedule']:['Architecture technique','Plan de formation','Planning de livraison'])assert(html.includes('<dt>'+label+'</dt>'));
+     const links=[...html.matchAll(/<a\b([^>]*)>([^<]*)<\/a>/g)];
+     const label=en?'Discuss your tender':'Parler de mon dossier';
+     const cta=links.filter(m=>m[2].trim()===label);
+     assert.equal(cta.length,1,url+' tender CTA count');
+     assert.equal(cta[0][1].match(/\bhref="([^"]+)"/)?.[1],(en?'/en.html':'/')+'#contact',url+' tender CTA destination');
+    }else assert(!html.includes('Illustrative compliance matrix — fictional data')&&!html.includes('Exemple de matrice de conformité — données fictives'));
    const service=graph.find(n=>n['@type']==='Service');
    assert.equal(service.provider['@id'],org['@id']);
    assert.equal(page.mainEntity['@id'],service['@id']);
