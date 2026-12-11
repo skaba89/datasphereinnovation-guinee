@@ -94,6 +94,11 @@ class ContactServiceTests(unittest.TestCase):
         # Another visitor (different first hop) is not affected.
         self.assertEqual(self.post(FORM | {'message': 'Autre visiteur'}, {'X-Forwarded-For': '198.51.100.9, 10.0.0.2'})[0], 201)
 
+    def test_duplicate_json_fields_rejected(self):
+        raw = json.dumps(FORM)[:-1] + ', "consent": true}'
+        self.assertEqual(self.post(None, raw=raw)[0], 400)
+        self.assertEqual(self.rows(), [])
+
     def test_client_address_uses_trusted_hops_only(self):
         class H:
             client_address = ('10.0.0.3', 1)
