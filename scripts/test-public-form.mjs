@@ -31,6 +31,8 @@ try{
  for(const [page,lang] of [['index.html','fr'],['en.html','en']]){
   const html=read(page),form=html.match(/<form id="request"[\s\S]*?<\/form>/)?.[0];
   assert(form,page+': form rendered');
+  assert(html.includes('href="mailto:'+email+'"'),page+': fallback mailbox');
+  assert(form.includes('tabindex="-1"'));
   for(const name of ['nom','org','email','telephone','besoin','message','consent','website'])assert(form.includes('name="'+name+'"'),page+': '+name);
   assert.deepEqual([...form.matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]),needs);
   assert(form.includes('pattern="\\+?[0-9][0-9 \\(\\)\\.\\-]{5,28}"'),page+': phone pattern');
@@ -42,6 +44,7 @@ try{
  }
  const script=read('public-contact.js');
  assert(script.includes("fetch('/api/contact'")&&script.includes("credentials:'omit'"));
+ assert(script.includes('body.message.includes(body.id)'));
  assert(!/https?:\/\//.test(script),'same-origin only');
  assert(read('confidentialite.html').includes('Formulaire de contact')&&read('confidentialite.html').includes('Valeur validée email_retention'));
  assert(read('privacy-en.html').includes('Contact form')&&read('privacy-en.html').includes('Valeur validée data_controller'));
