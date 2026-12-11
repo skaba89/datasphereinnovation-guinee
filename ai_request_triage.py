@@ -82,20 +82,26 @@ def parse(text):
     """Valide la sortie du modèle ; renvoie None si elle n'est pas strictement conforme."""
     if not isinstance(text, str):
         return None
-    match = re.search(r"\{[^{}]*\}", text)
-    if not match:
+    if len(text) > 4096:
         return None
+    def unique_pairs(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate AI field")
+            result[key] = value
+        return result
     try:
-        data = json.loads(match.group(0))
-    except ValueError:
+        data = json.loads(text, object_pairs_hook=unique_pairs)
+    except (ValueError, RecursionError):
         return None
-    if not isinstance(data, dict):
+    if not isinstance(data, dict) or set(data) != {"categorie", "priorite", "resume"}:
         return None
     category, priority, summary = data.get("categorie"), data.get("priorite"), data.get("resume")
-    if category not in NEEDS or priority not in PRIORITIES or not isinstance(summary, str):
+    if not isinstance(category, str) or not isinstance(priority, str) or category not in NEEDS or priority not in PRIORITIES or not isinstance(summary, str):
         return None
     summary = " ".join(mask(summary).split())
-    if not summary or len(summary) > MAX_SUMMARY_CHARS:
+    if not summary or len(summary) > MAX_SUMMARY_CHARS or len(summary.split()) > 30:
         return None
     return {"categorie": category, "priorite": priority, "resume": summary}
 
