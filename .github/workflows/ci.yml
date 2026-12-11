@@ -57,6 +57,7 @@ jobs:
           node scripts/test-public-navigation.mjs
           node scripts/test-public-submenus.mjs
           node scripts/test-public-hero-content.mjs
+          node scripts/test-public-campaign-drafts.mjs
           node scripts/test-public-institution-content.mjs
           node scripts/test-public-leadership-content.mjs
           node scripts/test-public-offer-editorial.mjs
