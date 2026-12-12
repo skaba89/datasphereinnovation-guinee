@@ -27,9 +27,12 @@ Before any host mutation, the next integration must provide:
 registry per key generation, with its single-entry revision chain anchored on the
 configuration it was derived from. Migration of schema-1 entries is a copy; the
 historical entries stay untouched. Because every release of a generation carries
-the same key, an image rollback inside it cannot restore an older key. The signed
-authorization, attempt journal, atomic exchange, container replacement and fault
-injection listed above are not implemented.
+the same key, an image rollback inside it cannot restore the same key, an image rollback inside it cannot restore an older key.
+
+`rec_key_rotation.py` implements the transition itself: signed single-use
+authorization, attempt journal, atomic registry exchange, container replacement at
+identical image, verification and signed rollback before commit. Fault injection runs
+in `scripts/rec_transaction_lab.py` (`key_*`). It has never been run on REC.
 
 A configuration hash is not a key identifier or a secret store. Keep private
 configuration bytes root-only. Do not edit historical manifests or active.json.
