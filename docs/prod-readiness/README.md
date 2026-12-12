@@ -8,6 +8,8 @@ Mesures du 12 décembre 2026 sur `main` `f592bdce6def87d3388a783f73ab22b66224051
 | `QUALIFICATION.md` | image, vulnérabilités, données, charge, rollback, sauvegardes |
 | `PROD-02_AUDIT_FONCTIONNEL.md` | 21 modules, décisions et anomalies |
 | `GO_NO_GO.md` | dossiers D1 à D4, décisions attendues, commandes |
+| `LOTS.md` | par lot : PR, commit, fichiers, tests, preuves, blocages, décision |
+| `OBSERVATION_72H.md` | plan d'observation de la REC, non commencée |
 
 ## Suivi des lots
 

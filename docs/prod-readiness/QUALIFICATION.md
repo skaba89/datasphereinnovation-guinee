@@ -81,6 +81,19 @@ Intégrité `ok`, aucun redémarrage.
 
 Sur trois essais à 100 avec #887, le seuil de 2 s est tenu deux fois : **non fiable**. WAL garde l'audit complet et tient le seuil, mais reste une expérience : les contrôles de démarrage PROD privés refusent ses fichiers annexes. Adoption soumise au responsable, avec essais d'arrêt brutal, de sauvegarde et de retour arrière.
 
+## Répétition sur l'ensemble des PR de stabilisation
+
+17:34 UTC, image construite localement depuis `main` `6a45e82` avec #877, #882, #885, #886, #887, #889, #890 et #892. Ce n'est pas un candidat : il servira à prévoir le résultat des fusions.
+
+| Utilisateurs | Req/s | Erreurs | p50 | p95 | p99 |
+|---:|---:|---:|---:|---:|---:|
+| 50 | 47,8 | 0 | 27 ms | 111 ms | 213 ms |
+| 100 | 71,5 | 0 | 211 ms | 1 441 ms | 2 327 ms |
+| 250 | 74,3 | 0 | 2 208 ms | 4 529 ms | 6 001 ms |
+
+- Limite de connexion : un visiteur qui falsifie son adresse est bloqué après 10 essais ; un autre visiteur n'est pas bloqué.
+- Arrêt brutal du conteneur après la charge : service prêt en 1 s, intégrité `ok`.
+
 ## Sauvegardes (PROD-06)
 
 | Contrôle | Résultat |
