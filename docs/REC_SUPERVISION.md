@@ -40,6 +40,10 @@ Format : `contrôle:niveau`, niveaux `warn`, `fail`, `unknown`. Période : 60 s 
 | `observation` | — | — (`unknown` : registre, verrou ou Docker illisible) | E |
 | `supervision_gap` | plus de 10 min depuis le cycle précédent | — | G |
 
+`drift.candidate_prod_locked` : la PROD ne doit pas pouvoir servir. Le contrôle réussit si aucun conteneur du projet
+`dsig-prod` (ni du nom réservé `dsig-prod-app-1`) n'existe, absence confirmée par Docker avant et après la mesure, ou si
+tous sont approuvés et jamais démarrés. Une erreur de lecture, un conteneur démarré, arrêté ou étranger échoue.
+
 Pendant un déploiement de moins de 5 minutes, service, observation et dérive valent `IN_DEPLOYMENT` : ni nouvelle alerte,
 ni faux rétablissement. MANUAL_REQUIRED et les contrôles hôte alertent toujours. Au-delà, tout est de nouveau évalué.
 
