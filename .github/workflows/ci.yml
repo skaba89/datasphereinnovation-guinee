@@ -325,6 +325,7 @@ jobs:
           test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'Origin: https://dsig-consulting.com' -d '{}' http://127.0.0.1:8090/api/contact)" = 503
           test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/api/admin/requests)" = 404
           docker run --rm -v dsig-contact-ci:/data -e DSIG_CONTACT_KEY="$key" dsig-contact:ci python contact_service.py --purge
+          docker run --rm -v dsig-contact-ci:/data dsig-contact:ci python contact_service.py --metrics | grep '"recorded": 0'
           DSIG_CONTACT_IMAGE=dsig-contact:ci DSIG_CONTACT_ENV_FILE=/dev/null docker compose -f compose.contact.yaml config --quiet
       - name: Cleanup contact container
         if: always()
