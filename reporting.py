@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 from urllib.parse import parse_qs,urlsplit
+import credit_notes
 import missions
 import reconciliation
 
@@ -90,6 +91,10 @@ def report(db,start,end):
         bucket(r['day'],r['currency'])['validated_revenue']+=Decimal(r['amount'])
     for key,sql in [('invoiced',"SELECT q.currency,i.amount,date(i.created_at) AS day FROM invoices i JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id WHERE date(i.created_at) BETWEEN ? AND ?"),('received',"SELECT q.currency,p.amount,p.paid_date AS day FROM payments p JOIN invoices i ON i.id=p.invoice_id JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id WHERE p.paid_date BETWEEN ? AND ?"),('outflows',"SELECT currency,amount,paid_date AS day FROM expenses WHERE paid_date BETWEEN ? AND ?")]:
         for r in db.execute(sql,(start,end)):bucket(r['day'],r['currency'])[key]+=Decimal(r['amount'])
+    # A credit note reduces the invoiced total of the month it is issued in; past months are not rewritten.
+    for r in db.execute('''SELECT q.currency,c.amount,c.issued_date AS day FROM credit_notes c JOIN invoices i ON i.id=c.invoice_id
+        JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id WHERE c.issued_date BETWEEN ? AND ?''',(start,end)):
+        bucket(r['day'],r['currency'])['invoiced']-=Decimal(r['amount'])
     rows=[]
     for (period,currency),b in sorted(buckets.items()):
         b['margin']=b['validated_revenue']-b['validated_cost'];b['net_flow']=b['received']-b['outflows'];rows.append({'period':period,'currency':currency,**{k:str(v) for k,v in b.items()}})
