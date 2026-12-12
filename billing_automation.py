@@ -13,6 +13,7 @@ from decimal import Decimal
 from html import escape
 
 import accounts
+import credit_notes
 
 ACTOR = 'SYSTEME:recouvrement'
 LEVELS = ((1, 7), (2, 21))  # (level, minimum days overdue)
@@ -32,11 +33,6 @@ def kind(invoice_id, level):
     return f'dunning-{invoice_id}-n{level}'
 
 
-def _balance(db, invoice_id, amount):
-    paid = sum((Decimal(r[0]) for r in db.execute('SELECT amount FROM payments WHERE invoice_id=?', (invoice_id,))), Decimal(0))
-    return Decimal(amount) - paid
-
-
 def reminders(db, today):
     """Internal notification items (no customer contact data)."""
     now, horizon = today.isoformat(), (today + timedelta(days=7)).isoformat()
@@ -53,7 +49,8 @@ def reminders(db, today):
             FROM missions m JOIN quotes q ON q.id=m.quote_id WHERE q.mode='FORFAIT' '''):
         if not validated:
             continue
-        invoiced = sum((Decimal(r[0]) for r in db.execute('SELECT amount FROM invoices WHERE mission_id=?', (mid,))), Decimal(0))
+        invoiced = sum((Decimal(r[0]) for r in db.execute('SELECT amount FROM invoices WHERE mission_id=?', (mid,))), Decimal(0)) \
+            - credit_notes.mission_credited(db, mid)
         remaining = sum((Decimal(x) for x in validated.split('|')), Decimal(0)) - invoiced
         if remaining > 0:
             # Stable key: the last validation date, so a new notification appears only after a new validation.
@@ -78,7 +75,7 @@ def schedule(db, today):
     for iid, reference, amount, due, opportunity in db.execute('''SELECT i.id,i.reference,i.amount,i.due_date,m.opportunity_id
             FROM invoices i JOIN missions m ON m.id=i.mission_id WHERE i.due_date<? ORDER BY i.due_date,i.id''',
                                                                (today.isoformat(),)).fetchall():
-        if _balance(db, iid, amount) <= 0:
+        if credit_notes.balance(db, iid, amount) <= 0:
             continue
         if db.execute("SELECT 1 FROM billing_reminders WHERE invoice_id=? AND date(created_at)>=? AND note NOT LIKE ?",
                       (iid, quiet, AUTO_NOTE + '%')).fetchone():

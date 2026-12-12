@@ -46,6 +46,7 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 | Activité consultant | `my-activity` | my-activity | T | T | — | — | T | consultant_scope | test_rec_object_isolation |
 | Créances, jalons, échéancier | `billing/*` | billing | SRV end_to_end_prospect_to_paid | SRV mission_lifecycle | P | K | T | fixed_price_milestones | test_rec_billing_payment |
 | Paiements | `billing/payments` | billing | id. | X (référence) | P | K (double, partiel, référence) | T | browser_prospect_to_paid | B finance |
+| Avoirs sur créances | `billing/credit-notes` | billing, client-portal | test_credit_notes | test_credit_notes (dépassement, devise, référence) | — | test_credit_notes (avoirs simultanés) | test_credit_notes | — | test_credit_notes |
 | Relances | `billing/reminders` | billing | SRV | test_billing_automation | — | — | n/a | — | test_quote_followups |
 | Décaissements, trésorerie | `billing/expenses`, `planned-expenses` | billing | SRV finance_page_sizes | SRV mission_lifecycle | — | — | n/a | fixed_price_milestones | B finance |
 | Rapprochement | `billing/reconciliation` | billing, direction | test_rec_reconciliation (handler) | id. (quatre yeux) | — | — | n/a | — | B finance |
@@ -69,7 +70,7 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 | Paramètres | Aucun écran ni route : configuration par variables d'environnement. |
 | Paiement en ligne, banque | Absents : encaissements saisis manuellement, sans connecteur. |
 | Facture légale | Absente : registre interne de créances ; aucun PDF de facture. |
-| Avoir, remboursement, suppression de facture ou de paiement | Absents. |
+| Remboursement, suppression de facture ou de paiement | Absents. Les avoirs existent pour les créances de mission, dans la limite du solde dû ; ils sont absents pour les factures SaaS. |
 | Signature électronique | Absente : enregistrement d'une preuve de signature. |
 | Envoi d'e-mails commerciaux | Absent : message préparé puis ouvert dans la messagerie du commercial. |
 | RH : congés, paie | Absents. |

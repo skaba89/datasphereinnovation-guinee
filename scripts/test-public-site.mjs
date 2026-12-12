@@ -9,6 +9,8 @@ import {posts} from './blog-content.mjs';
 import {sectors} from './sector-content.mjs';
 import {offers} from './offer-content.mjs';
 import {publicSolutionFamilies} from './public-solution-families.mjs';
+import {products} from './product-content.mjs';
+import {productApprovals} from './product-approvals.mjs';
 import {loadReferenceLogos,renderReferenceLogos,referenceBrands} from './reference-logos.mjs';
 
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-public-test-'));
@@ -250,7 +252,9 @@ try{
    if(offer.slug==='saas')assert.equal([...html.matchAll(/mailto:contact@dsig-consulting.com\?subject=/g)].length,2);
   }
  }
- for(const name of files.filter(n=>n.endsWith('.html')))assert(!/MineFleet360|MakitiPlus|Gestion Scolaire Pro|Kora Finance|Guinée Logistique|Rights360 Africa|CodeRoute Guinée/.test(read(name)),name+' exposes internal catalogue');
+ // Names outside the catalogue are never public; catalogue names only once approved (product-approvals.mjs).
+ const internal=['MineFleet360','Guinée Logistique',...products.filter(p=>!productApprovals[p.slug].approved).flatMap(p=>[p.name,...(p.nameEn?[p.nameEn]:[])])];
+ for(const name of files.filter(n=>n.endsWith('.html')))for(const label of internal)assert(!read(name).includes(label),name+' exposes internal catalogue: '+label);
  assert(fs.readFileSync(new URL('../dist/robots.txt',import.meta.url),'utf8').includes('Disallow: /'));
  assert(fs.readFileSync(new URL('../dist/index.html',import.meta.url),'utf8').includes('noindex,nofollow'));
  const publication=path.join(tmp,'publication');

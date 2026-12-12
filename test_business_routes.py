@@ -68,7 +68,7 @@ for line in textwrap.dedent('''
     POST A requests/ID/erase accounts documents
     POST AR consultants recruitment
     POST AP missions missions/ID/activity missions/ID/team missions/ID/renewals
-    POST AF billing/milestones billing/invoices billing/payments billing/schedule billing/reminders billing/planned-expenses
+    POST AF billing/milestones billing/invoices billing/payments billing/credit-notes billing/schedule billing/reminders billing/planned-expenses
     POST AF billing/saas-profitability billing/saas-budget billing/reconciliation billing/expenses
     POST AF billing/saas-receivables/1/receipt billing/saas-receivables/1/reminder
     POST AF billing/partner-commissions billing/partner-targets billing/partner-costs
