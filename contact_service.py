@@ -17,6 +17,7 @@ Safety gates
 
 Operator commands (inside the container, no network exposure):
   --list | --show ID | --set-status ID STATUS | --erase ID | --purge [--apply] | --notify (JSON config on stdin)
+  --metrics | --export-crm (encrypted bundle on stdout) | --confirm-crm (encrypted receipt on stdin)
 """
 import argparse
 import hashlib
@@ -65,6 +66,10 @@ def connect():
     db.execute('''CREATE TABLE IF NOT EXISTS contact_audit (
         id INTEGER PRIMARY KEY, at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, actor TEXT NOT NULL,
         action TEXT NOT NULL, request_id TEXT NOT NULL)''')
+    db.execute('''CREATE TABLE IF NOT EXISTS contact_transfers (
+        request_id TEXT PRIMARY KEY, state TEXT NOT NULL CHECK (state IN ('EXPORTED','TRANSFERRED','REJECTED')),
+        exports INTEGER NOT NULL DEFAULT 1, exported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        transferred_at TEXT)''')
     if db.in_transaction:
         db.commit()
     return db
@@ -303,6 +308,102 @@ def resend(config, rid, subject, text):
     return identifier
 
 
+# ----- transfer to the CRM (operator-driven, no network link with the CRM) -----
+
+BUNDLE, RECEIPT = 'dsig-contact-bundle/1', 'dsig-contact-receipt/1'
+TRANSFER_TTL = 86400
+OUTCOMES = ('IMPORTED', 'ALREADY_IMPORTED', 'REJECTED')
+
+
+def transfer_cipher():
+    """Key shared with contact_import.py only; it must never be the at-rest key."""
+    key = os.environ.get('DSIG_CONTACT_TRANSFER_KEY', '')
+    if key and key == os.environ.get('DSIG_CONTACT_KEY', ''):
+        raise SystemExit('DSIG_CONTACT_TRANSFER_KEY doit être différente de DSIG_CONTACT_KEY.')
+    try:
+        return Fernet(key.encode())
+    except (ValueError, TypeError):
+        raise SystemExit('DSIG_CONTACT_TRANSFER_KEY manquante ou invalide (clé Fernet requise).')
+
+
+def export_crm(fernet, transfer, limit=100):
+    """Encrypted bundle of every request the CRM has not acknowledged yet.
+
+    A request stays exportable until its receipt is confirmed, so a lost bundle or receipt is
+    recovered by exporting again: the CRM import is idempotent on the request reference.
+    """
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        rows = db.execute('''SELECT r.id,r.created_at,r.besoin,r.language,r.payload FROM contact_requests r
+            LEFT JOIN contact_transfers t ON t.request_id=r.id
+            WHERE r.erased_at IS NULL AND COALESCE(t.state,'')<>'TRANSFERRED'
+            ORDER BY COALESCE(t.exports,0),r.created_at,r.id LIMIT ?''', (limit,)).fetchall()
+        items = []
+        for rid, created, besoin, language, payload in rows:
+            try:
+                personal = json.loads(fernet.decrypt(payload))
+            except InvalidToken:
+                raise SystemExit('Clé de déchiffrement incorrecte.')
+            items.append(personal | {'id': rid, 'created_at': created, 'besoin': besoin, 'language': language})
+            db.execute('''INSERT INTO contact_transfers(request_id,state) VALUES (?,'EXPORTED')
+                ON CONFLICT(request_id) DO UPDATE SET state='EXPORTED',exports=exports+1,exported_at=CURRENT_TIMESTAMP''', (rid,))
+            audit(db, 'operateur', 'EXPORTEE_CRM', rid)
+    return transfer.encrypt(json.dumps({'kind': BUNDLE, 'items': items}).encode())
+
+
+def confirm_crm(token, transfer):
+    """Record the CRM receipt. Only requests the CRM reports as stored become TRANSFERRED."""
+    try:
+        receipt = json.loads(transfer.decrypt(token.strip(), ttl=TRANSFER_TTL))
+    except InvalidToken:
+        raise ValueError('accusé illisible, falsifié ou expiré')
+    results = receipt.get('results') if isinstance(receipt, dict) and receipt.get('kind') == RECEIPT else None
+    if not isinstance(results, dict) or any(value not in OUTCOMES for value in results.values()):
+        raise ValueError('accusé invalide')
+    counts = {'transferred': 0, 'already_confirmed': 0, 'rejected': 0}
+    with connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        for rid, outcome in results.items():
+            row = db.execute('SELECT state FROM contact_transfers WHERE request_id=?', (rid,)).fetchone()
+            if not row:
+                raise ValueError('accusé pour une demande jamais exportée')
+            if row[0] == 'TRANSFERRED':
+                counts['already_confirmed'] += 1
+            elif outcome == 'REJECTED':
+                db.execute("UPDATE contact_transfers SET state='REJECTED' WHERE request_id=?", (rid,))
+                audit(db, 'operateur', 'REFUSEE_CRM', rid)
+                counts['rejected'] += 1
+            else:
+                db.execute("UPDATE contact_transfers SET state='TRANSFERRED',transferred_at=CURRENT_TIMESTAMP WHERE request_id=?", (rid,))
+                audit(db, 'operateur', 'TRANSFEREE_CRM', rid)
+                counts['transferred'] += 1
+    return counts
+
+
+def metrics(db):
+    """Aggregate counts, one per distinct stage. No personal data and no reference."""
+    def count(sql):
+        return db.execute('SELECT count(*) FROM ' + sql).fetchone()[0]
+    notified = dict(db.execute('SELECT state,count(*) FROM contact_notifications GROUP BY state'))
+    transfers = dict(db.execute('SELECT state,count(*) FROM contact_transfers GROUP BY state'))
+    live = db.execute('''SELECT status,language,count(*) FROM contact_requests WHERE erased_at IS NULL
+        GROUP BY status,language ORDER BY status,language''')
+    return {
+        'recorded': count('contact_requests'),
+        'erased': count('contact_requests WHERE erased_at IS NOT NULL'),
+        'by_status_language': [{'status': s, 'language': l, 'count': n} for s, l, n in live],
+        'notification': {'pending': notified.get('PENDING', 0), 'accepted_by_provider': notified.get('SENT', 0),
+                         'failed': notified.get('FAILED', 0),
+                         'delivered': None},  # the provider acceptance is not a delivery proof
+        'crm_transfer': {'awaiting_receipt': transfers.get('EXPORTED', 0), 'transferred': transfers.get('TRANSFERRED', 0),
+                         'rejected': transfers.get('REJECTED', 0),
+                         'never_exported': count('''contact_requests r WHERE r.erased_at IS NULL
+                             AND NOT EXISTS(SELECT 1 FROM contact_transfers t WHERE t.request_id=r.id)''')},
+        'qualified_by_sales': None,  # known only by the CRM
+        'visitor_conversion': None,  # visits are not measured on the public site
+    }
+
+
 # ----- operator commands -----
 
 def show(rid, fernet, actor='operateur'):
@@ -360,6 +461,9 @@ def main(argv=None):
     group.add_argument('--erase')
     group.add_argument('--purge', action='store_true')
     group.add_argument('--notify', action='store_true')
+    group.add_argument('--metrics', action='store_true')
+    group.add_argument('--export-crm', action='store_true')
+    group.add_argument('--confirm-crm', action='store_true')
     parser.add_argument('--apply', action='store_true')
     parser.add_argument('--port', type=int, default=8090)
     args = parser.parse_args(argv)
@@ -378,10 +482,20 @@ def main(argv=None):
             print('OK')
         elif args.erase:
             print('EFFACEE' if erase(args.erase) else 'DEJA_EFFACEE')
+            with connect() as db:
+                if db.execute('SELECT 1 FROM contact_transfers WHERE request_id=?', (args.erase,)).fetchone():
+                    print('Demande déjà exportée : effacer aussi la copie du CRM (même référence).', file=sys.stderr)
         elif args.purge:
             print(json.dumps(purge(apply=args.apply)))
         elif args.notify:
             print(json.dumps(notify(json.loads(sys.stdin.read(4096)))))
+        elif args.metrics:
+            with connect() as db:
+                print(json.dumps(metrics(db), ensure_ascii=False))
+        elif args.export_crm:
+            print(export_crm(cipher(), transfer_cipher()).decode())
+        elif args.confirm_crm:
+            print(json.dumps(confirm_crm(sys.stdin.read(1 << 20).encode(), transfer_cipher())))
         else:
             cipher()  # refuse to start without a valid key
             connect().close()

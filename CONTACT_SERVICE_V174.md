@@ -42,6 +42,26 @@ python contact_service.py --purge [--apply]
 python contact_service.py --notify < config.json    # {"api_key","sender","recipients":[...]} (max 5)
 ```
 
+## Transfert vers le CRM (V273)
+
+Aucun lien réseau, base ou clé de stockage n'est partagé avec le CRM. Un opérateur transporte un lot chiffré puis rapporte l'accusé :
+
+```bash
+python contact_service.py --export-crm > lot           # service public
+python contact_import.py < lot                         # CRM : contrôle seul, aucune écriture, aucun accusé
+python contact_import.py --apply < lot > accuse        # CRM : enregistrement
+python contact_service.py --confirm-crm < accuse       # service public : seul ce retour marque TRANSFERRED
+```
+
+- Clé dédiée `DSIG_CONTACT_TRANSFER_KEY` (Fernet), présente des deux côtés et obligatoirement différente de `DSIG_CONTACT_KEY`. Sans elle, les commandes refusent de s'exécuter. Lots et accusés expirent après 24 h.
+- Idempotent : la référence publique est la clé de la demande CRM. Lot rejoué, import interrompu ou accusé perdu : relancer `--export-crm` puis l'import, sans doublon de demande ni de prospect.
+- Une demande refusée par le CRM reste `REJECTED`, visible et réexportable ; elle ne bloque pas les autres.
+- Aucun e-mail n'est mis en file par l'import. La qualification reste humaine.
+- Effacement : `--erase` avertit si la demande a déjà été exportée ; la copie CRM s'efface séparément (même référence). Une donnée anonymisée dans le CRM n'est jamais restaurée par un nouvel import.
+- Schéma : table additive `contact_transfers` dans la base du service public ; aucun changement de schéma du CRM.
+
+`python contact_service.py --metrics` donne des compteurs anonymes par étape : demandes enregistrées, notifications acceptées par le prestataire, transferts confirmés. La délivrance des notifications, la qualification commerciale et les visites y valent `null` : ce service ne les mesure pas.
+
 ## Mise en service (plus tard, avec approbation explicite)
 
 1. Générer la clé Fernet hors Git ; la **sauvegarder séparément** de la base (sans elle, les demandes sont illisibles).
@@ -54,6 +74,6 @@ python contact_service.py --notify < config.json    # {"api_key","sender","recip
 ## Vérification
 
 ```bash
-python -m unittest test_contact_service
+python -m unittest test_contact_service test_contact_import
 ```
 CI : construction de l'image, absence du code REC, santé, refus 503 tant que fermé, 404 hors `/api/contact`, composition validée.
