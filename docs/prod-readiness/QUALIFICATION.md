@@ -71,7 +71,15 @@ Le test utilise un jeton d'administration : coût de connexion, de MFA et taille
 | 100 | 53,9 | 0 | 647 ms | **2 534 ms** | 3 652 ms | **FAIL** (p95 ≥ 2 s) |
 | 250 | 62,4 | 0 | 2 925 ms | 5 771 ms | 7 532 ms | hors seuil défini, aucune coupure ni 503 |
 
-Intégrité `ok`, aucun redémarrage. Le débit plafonne autour de 55 à 60 requêtes par seconde sur cet hôte chargé.
+Intégrité `ok`, aucun redémarrage. 
+**Cause du plafond** (12:50 UTC, 100 utilisateurs, 0 erreur partout) : chaque accès privé écrit un événement d'audit, validé sur disque un par un.
+
+| Variante de `d974ea8` | Req/s | p95 | p99 |
+|---|---:|---:|---:|
+| Journal actuel, deux essais | 70 à 72 | 1 564 et 1 422 ms | 2 730 et 2 360 ms |
+| Journal WAL, deux essais | 89 | 407 et 533 ms | 907 et 1 220 ms |
+
+Sur trois essais à 100 avec #887, le seuil de 2 s est tenu deux fois : **non fiable**. WAL garde l'audit complet et tient le seuil, mais reste une expérience : les contrôles de démarrage PROD privés refusent ses fichiers annexes. Adoption soumise au responsable, avec essais d'arrêt brutal, de sauvegarde et de retour arrière.
 
 ## Sauvegardes (PROD-06)
 
