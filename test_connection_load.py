@@ -95,6 +95,9 @@ class BusyServerTests(unittest.TestCase):
                 self.assertEqual(json.loads(body), {'error': 'Service momentanément indisponible.'})
             self.release.set()
             self.assertIn(b' 200 ', self.read(first))
+            # The client sees the end of the answer just before its handler is counted as free.
+            self.assertTrue(self.http.slots.acquire(timeout=5))
+            self.http.slots.release()
             self.assertIn(b' 200 ', self.read(self.open()))
         self.assertEqual(log.getvalue().count('server_busy'), 1)
 
