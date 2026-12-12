@@ -24,3 +24,7 @@ Non vérifié par défaut ; développement ; recette privée ; pilote autorisé 
 ## Recette
 
 Vérifier FR/EN, navigation clavier, responsive 320 à 1440 px, liens, accessibilité, absence de secrets et de données clients dans les captures, prévisualisation privée, versionnement et rollback CMS. Préserver les barrières légales et formulaires désactivés tant que requis. Aucune publication automatique.
+
+## Enregistrement des décisions
+
+Les décisions écrites sont reportées par le responsable dans `scripts/product-approvals.mjs` (un enregistrement par produit : approbation, approbateur nommé, date, état). Sans enregistrement complet, la fiche n'est pas exportée et son état reste « non vérifié ».

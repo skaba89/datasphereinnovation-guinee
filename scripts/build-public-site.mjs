@@ -25,6 +25,9 @@ import {requireOfferEditorial,resolveOfferEditorial} from './public-offer-editor
 import {requireExpertiseEditorial,resolveExpertiseEditorial} from './public-expertise-editorial.mjs';
 import {publicSolutionFamilies} from './public-solution-families.mjs';
 import {requireSolutionEditorial,resolveSolutionEditorial} from './public-solution-editorial.mjs';
+import {products} from './product-content.mjs';
+import {productApprovals,requireProductApprovals,availabilityLabels} from './product-approvals.mjs';
+import {renderTenderMatrix,tenderMatrixCss} from './tender-matrix.mjs';
 import {loadReferenceLogos,renderReferenceLogos} from './reference-logos.mjs';
 import {renderLegalMain,renderPrivacyMain,legalPaths,legalFields,legalReadiness,approvedContact} from './legal-content.mjs';
 
@@ -58,7 +61,7 @@ function optimizePublicPages(out,palette,typography,spacing){
  for(const name of fs.readdirSync(out).filter(n=>n.endsWith('.html'))){
   const file=path.join(out,name);let html=fs.readFileSync(file,'utf8');
   // Harmonize generated editorial pages only; never alter the REC templates or legal notices.
-  const editorial=/^(expertise-|blog(?:-|\.)|secteurs(?:-|\.)|sectors(?:-|\.)|offres(?:-|\.)|offers(?:-|\.))/.test(name);
+  const editorial=/^(expertise-|blog(?:-|\.)|secteurs(?:-|\.)|sectors(?:-|\.)|offres(?:-|\.)|offers(?:-|\.)|produits(?:-|\.)|products(?:-|\.))/.test(name);
   if(editorial){
    const lang=html.match(/<html lang="(fr|en)"/)?.[1];
    if(!lang)throw Error('Missing editorial language: '+name);
@@ -74,12 +77,14 @@ function optimizePublicPages(out,palette,typography,spacing){
   const styles=[...html.matchAll(/<link rel="stylesheet" href="\/?([a-z-]+\.css)">/g)];
   if(!styles.length)throw Error('Missing public styles: '+name);
   let css=styles.map(m=>read(m[1])).join('\n')+(['index.html','en.html'].includes(name)?'\n.corporate-premium .public-reference-intro{max-width:72ch;color:#42566e;font-size:16px;line-height:1.7}.corporate-premium .public-reference-action{margin-top:24px}.corporate-premium .references .footnote{border-left:3px solid #1249a0;padding:12px 16px;background:#f3f6fa;color:#42566e}.public-commercial-journey{margin-bottom:32px}.public-commercial-journey h3{font-size:20px;color:#08182f;margin:0 0 12px}.public-commercial-journey .expertise-grid{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:580px){.public-commercial-journey .expertise-grid{grid-template-columns:1fr}}':'');
-  if(/^(secteurs|sectors)(?:-[a-z-]+)?\.html$/.test(name))css+='\n.sector-directory{gap:18px}.sector-intro{padding:24px;background:#f3f6fa;border-radius:12px;border-left:4px solid #008f8a;margin-bottom:24px}.sector-intro h1{color:#08182f;line-height:1.2;overflow-wrap:anywhere}.sector-intro p,.sector-insight p{color:#42566e;line-height:1.7}.sector-detail .sector-insight{background:#fff;border:1px solid #dce5ef;border-radius:12px;padding:24px;margin:16px 0}.sector-insight h2{color:#08182f;line-height:1.35}.sector-insight .tag{color:#006e69}.sector-directory article{min-width:0;display:flex;flex-direction:column;border:1px solid #dce5ef;border-top:3px solid #008f8a;border-radius:12px;padding:20px;overflow-wrap:anywhere}.sector-directory article h3{font-size:19px;line-height:1.4;color:#08182f}.sector-directory .service-link{margin-top:auto;min-height:44px;display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:3px;color:#1249a0}.sector-directory .service-link:focus-visible,.sector-detail a:focus-visible{outline:2px solid #1249a0;outline-offset:3px}.sector-breadcrumb{overflow-wrap:anywhere;line-height:1.7}.sector-contact{margin-top:24px}@media(max-width:640px){.sector-directory{grid-template-columns:1fr}.sector-intro,.sector-detail .sector-insight{padding:16px}.sector-directory article{padding:16px}}';
+  if(/^(secteurs|sectors|produits|products)(?:-[a-z0-9-]+)?\.html$/.test(name))css+='\n.sector-directory{gap:18px}.sector-intro{padding:24px;background:#f3f6fa;border-radius:12px;border-left:4px solid #008f8a;margin-bottom:24px}.sector-intro h1{color:#08182f;line-height:1.2;overflow-wrap:anywhere}.sector-intro p,.sector-insight p{color:#42566e;line-height:1.7}.sector-detail .sector-insight{background:#fff;border:1px solid #dce5ef;border-radius:12px;padding:24px;margin:16px 0}.sector-insight h2{color:#08182f;line-height:1.35}.sector-insight .tag{color:#006e69}.sector-directory article{min-width:0;display:flex;flex-direction:column;border:1px solid #dce5ef;border-top:3px solid #008f8a;border-radius:12px;padding:20px;overflow-wrap:anywhere}.sector-directory article h3{font-size:19px;line-height:1.4;color:#08182f}.sector-directory .service-link{margin-top:auto;min-height:44px;display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:3px;color:#1249a0}.sector-directory .service-link:focus-visible,.sector-detail a:focus-visible{outline:2px solid #1249a0;outline-offset:3px}.sector-breadcrumb{overflow-wrap:anywhere;line-height:1.7}.sector-contact{margin-top:24px}@media(max-width:640px){.sector-directory{grid-template-columns:1fr}.sector-intro,.sector-detail .sector-insight{padding:16px}.sector-directory article{padding:16px}}';
   if(editorial)css+='\n.public-editorial-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;padding:16px 5%;background:#08182f;color:white}.public-editorial-header nav{position:static;display:flex;flex-wrap:wrap;gap:12px 20px;background:transparent;padding:0;border:0;color:white;flex:1;justify-content:flex-end}.public-editorial-header nav a{color:white;padding:8px 0;line-height:1.5}.public-editorial-header nav a:hover{color:#83e4d8}.public-editorial-footer{background:#08182f;color:#d4dfec}.public-editorial-footer a{color:white;text-decoration:underline}@media(max-width:700px){.public-editorial-header nav{flex-basis:100%;justify-content:flex-start;gap:4px 16px}.public-editorial-header nav a{min-height:44px;display:flex;align-items:center}}';
   if(/^(offres|offers)-saas\.html$/.test(name))css+='\n.public-solution-catalogue{margin:36px 0;padding:24px;background:#f3f6fa;border:1px solid #dce5ef;border-radius:16px}.public-solution-catalogue>h2{color:#08182f;margin:0 0 12px}.public-solution-catalogue .expertise-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:24px}.public-solution-catalogue article{display:flex;flex-direction:column;min-width:0;padding:24px;background:#fff;border:1px solid #dce5ef;border-top:3px solid #008f8a;border-radius:12px;overflow-wrap:anywhere}.public-solution-catalogue article h3{color:#08182f;font-size:20px;line-height:1.35;margin:0 0 12px}.public-solution-catalogue article p{color:#42566e;line-height:1.65;margin:0 0 12px}.public-solution-catalogue article .service-link{margin-top:auto;display:inline-flex;align-items:center;min-height:44px;color:#1249a0;text-decoration:underline;text-underline-offset:3px}.public-solution-catalogue article .service-link:focus-visible{outline:2px solid #1249a0;outline-offset:3px}@media(max-width:640px){.public-solution-catalogue{padding:12px}.public-solution-catalogue .expertise-grid{grid-template-columns:1fr}.public-solution-catalogue article{padding:18px}}';
   if(['index.html','en.html'].includes(name))css+='\n.corporate-premium .references .ref-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.corporate-premium .references .ref-grid article{display:flex;flex-direction:column;justify-content:center;gap:10px;min-width:0;min-height:120px;padding:20px;background:#fff;border:1px solid #dce5ef;border-radius:12px;overflow-wrap:anywhere}.corporate-premium .references .ref-grid.recent article{border-top:3px solid #008f8a}.corporate-premium .references .ref-grid article strong{color:#08182f;font-size:17px;line-height:1.35}.corporate-premium .references .ref-grid article span{color:#42566e;font-size:14px;line-height:1.6}.corporate-premium .references .reference-logo{width:100%;height:64px;display:flex;align-items:center;justify-content:flex-start}.corporate-premium .references .reference-logo img{width:160px;max-width:100%;height:64px;object-fit:contain;object-position:left center}.corporate-premium .references .ref-heading{color:#08182f;margin-top:28px}@media(max-width:900px){.corporate-premium .references .ref-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.corporate-premium .references .ref-grid{grid-template-columns:1fr}.corporate-premium .references .ref-grid article{min-height:0;padding:16px}}';
   if(/^expertise-(?:en-)?[a-z0-9-]+\.html$/.test(name))css+='\n.corporate-expertise #expertise-detail{max-width:1200px;margin-inline:auto}.corporate-expertise .expertise-detail-hero{padding:clamp(20px,4vw,40px);background:#f3f6fa;border:1px solid #dce5ef;border-left:4px solid #008f8a;border-radius:16px}.corporate-expertise .expertise-detail-hero h1{color:#08182f;overflow-wrap:anywhere}.corporate-expertise .expertise-detail-hero p,.corporate-expertise .career-note{color:#42566e;line-height:1.7}.corporate-expertise .expertise-icon{background:#e5f3f2;color:#006e69}.corporate-expertise .corporate-expertise-grid article{border:1px solid #dce5ef;border-top:3px solid #008f8a;border-radius:12px;overflow-wrap:anywhere}.corporate-expertise .corporate-expertise-grid h2{color:#08182f;font-size:20px;line-height:1.35}.corporate-expertise .corporate-expertise-grid p{color:#42566e;line-height:1.7}.corporate-expertise #expertise-detail a:focus-visible{outline:2px solid #1249a0;outline-offset:3px}.corporate-expertise #expertise-contact{min-height:44px}.corporate-expertise #expertise-detail nav{line-height:1.7;overflow-wrap:anywhere}@media(max-width:580px){.corporate-expertise .expertise-detail-hero{margin:24px 0}.corporate-expertise .expertise-detail-hero .expertise-icon{width:64px;height:64px}.corporate-expertise .expertise-detail-hero .expertise-icon .dsig-icon{width:36px;height:36px}}';
   if(['index.html','en.html'].includes(name))css+='\n.corporate-premium .corporate-institution,.corporate-premium .corporate-leadership{min-width:0;grid-column:1/-1;padding:clamp(20px,4vw,36px);border:1px solid #dce5ef;border-radius:16px;background:#f3f6fa;color:#08182f}.corporate-premium .corporate-institution h3,.corporate-premium .corporate-leadership h3{color:#08182f;line-height:1.3}.corporate-premium .corporate-institution .tag,.corporate-premium .corporate-leadership .tag{color:#006e69}.corporate-premium .corporate-institution-grid,.corporate-premium .corporate-leadership-grid{display:grid;gap:16px;margin:20px 0}.corporate-premium .corporate-institution-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.corporate-premium .corporate-leadership-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.corporate-premium .corporate-institution-grid article,.corporate-premium .corporate-leadership-grid article{min-width:0;padding:20px;background:#fff;border:1px solid #dce5ef;border-radius:12px;overflow-wrap:anywhere}.corporate-premium .corporate-institution-grid article{border-top:3px solid #008f8a}.corporate-premium .corporate-institution-grid h4,.corporate-premium .corporate-leadership-grid h4{color:#08182f;font-size:19px;line-height:1.35}.corporate-premium .corporate-institution-grid p,.corporate-premium .corporate-leadership-grid p{color:#42566e;line-height:1.65}.corporate-premium .corporate-leadership-grid article{display:flex;align-items:center;gap:16px}.corporate-premium .leadership-monogram{display:grid;place-items:center;flex-shrink:0;width:60px;height:60px;background:#08182f;color:#fff;border:2px solid #c6a467;border-radius:12px;font-weight:700}.corporate-premium .corporate-institution .btn:focus-visible{outline:2px solid #1249a0;outline-offset:3px}@media(max-width:760px){.corporate-premium .corporate-institution-grid,.corporate-premium .corporate-leadership-grid{grid-template-columns:1fr}.corporate-premium .corporate-institution-grid article,.corporate-premium .corporate-leadership-grid article{padding:16px}}';
+  if(/^expertise-(?:en-)?appels-d-offres-marches\.html$/.test(name))css+='\n'+tenderMatrixCss;
+  if(/^(produits|products)(?:-[a-z0-9-]+)?\.html$/.test(name))css+='\n'+productCss;
   css+='\n'+typographyCss(typography);
   if(['index.html','en.html'].includes(name))css+='\n.corporate-premium .public-expertise-disclosure{margin:12px 0;border:1px solid #dce5ef;border-radius:12px;background:#fff}.corporate-premium .public-expertise-disclosure>summary{display:flex;align-items:center;gap:12px;min-height:56px;padding:14px 18px;cursor:pointer;list-style:none}.corporate-premium .public-expertise-disclosure>summary::-webkit-details-marker{display:none}.corporate-premium .public-expertise-disclosure>summary h3{font-size:clamp(18px,1.5vw,20px);line-height:1.35;color:#08182f;margin:0;flex:1}.public-expertise-count{font-size:13px;color:#42566e}.public-expertise-disclosure>summary:after{content:"+";font-size:22px;color:#006e69;flex-shrink:0}.public-expertise-disclosure[open]>summary:after{content:"−"}.public-expertise-disclosure>summary:focus-visible{outline:2px solid #1249a0;outline-offset:3px}.public-expertise-disclosure>.expertise-grid{padding:0 16px 16px}@media(max-width:580px){.public-expertise-disclosure>summary{flex-wrap:wrap;padding:12px}.public-expertise-count{font-size:12px}}';
   if(spacing!==null)css+='\n'+spacingCss(spacing);
@@ -103,7 +108,7 @@ function optimizePublicPages(out,palette,typography,spacing){
 function publicPath(lang,slug){return '/expertise-'+(lang==='en'?'en-':'')+slug+'.html'}
 function home(lang){return lang==='fr'?'/':'/en.html'}
 const orgId=origin+'/#organization',siteId=origin+'/#website';
-function structuredData(html,lang,url,title,description,contact,service=null,article=null){
+function structuredData(html,lang,url,title,description,contact,service=null,article=null,catalogue=null){
  const en=lang==='en',canonical=origin+url;
  const areaServed=[{'@type':'City',name:'Conakry',containedInPlace:{'@type':'Country',name:en?'Guinea':'Guinée'}},
   {'@type':'Country',name:en?'Guinea':'Guinée'},{'@type':'Country',name:'France'}];
@@ -131,6 +136,16 @@ function structuredData(html,lang,url,title,description,contact,service=null,art
    {'@type':'ListItem',position:3,name:article.title,item:canonical}
   ]});
  }
+ if(catalogue){
+  // No Offer, price, availability or rating: nothing commercial is asserted to search engines.
+  const breadcrumbId=canonical+'#breadcrumb',index=origin+productPath(lang),trail=[[en?'Home':'Accueil',origin+home(lang)],[en?'Products':'Produits',index]];
+  page.breadcrumb={'@id':breadcrumbId};
+  if(catalogue.product){
+   const productId=canonical+'#product';page.mainEntity={'@id':productId};trail.push([catalogue.product,canonical]);
+   graph.push({'@type':'SoftwareApplication','@id':productId,name:catalogue.product,description,url:canonical,applicationCategory:catalogue.sector,inLanguage:lang});
+  }else page.mainEntity={'@type':'ItemList',itemListElement:catalogue.items.map(([name,item],i)=>({'@type':'ListItem',position:i+1,name,url:origin+item}))};
+  graph.push({'@type':'BreadcrumbList','@id':breadcrumbId,itemListElement:trail.map(([name,item],i)=>({'@type':'ListItem',position:i+1,name,item}))});
+ }
  // Escape markup-breaking characters so JSON can never terminate its script tag.
  const json=JSON.stringify({'@context':'https://schema.org','@graph':graph}).replaceAll('<','\\u003c');
  return html.replace('</head>',()=>'<script type="application/ld+json">'+json+'</script>\n</head>');
@@ -138,7 +153,9 @@ function structuredData(html,lang,url,title,description,contact,service=null,art
 const blogPath=(lang,slug='')=>'/blog'+(lang==='en'?'-en':'')+(slug?'-'+slug:'')+'.html';
 const sectorPath=(lang,slug='')=>(lang==='en'?'/sectors':'/secteurs')+(slug?'-'+slug:'')+'.html';
 const offerPath=(lang,slug='')=>(lang==='en'?'/offers':'/offres')+(slug?'-'+slug:'')+'.html';
-function buildOffers(out,contact,offerEditorial,solutionEditorial){
+const productPath=(lang,slug='')=>(lang==='en'?'/products':'/produits')+(slug?'-'+slug:'')+'.html';
+const productName=(product,lang)=>lang==='en'&&product.nameEn?product.nameEn:product.name;
+function buildOffers(out,contact,offerEditorial,solutionEditorial,catalogue){
  for(const lang of ['fr','en']){
   const en=lang==='en',index=offerPath(lang),title=en?'Digital consulting and SaaS offers | DSIG':'Offres de conseil et SaaS en Guinée | DSIG',description=en?'Explore consulting, project delivery, training and business application options.':'Découvrez nos prestations de conseil, régie, forfait, formation et solutions métiers.';
   const request=(label,subject)=>'<a class="btn" href="mailto:'+esc(contact)+'?subject='+encodeURIComponent(subject)+'">'+esc(label)+'</a>';
@@ -147,10 +164,49 @@ function buildOffers(out,contact,offerEditorial,solutionEditorial){
   for(const offer of offers){const {name,description:desc,deliverables,examples}=resolveOfferEditorial(offer,lang,offerEditorial);
    if(!examples||examples.length!==3)throw Error('Missing public offer use cases: '+offer.slug);
    const solutionCatalogue=offer.slug==='saas'?'<div class="public-solution-catalogue"><h2>'+(en?'Business solution families':'Familles de solutions métiers')+'</h2><p>'+(en?'Indicative areas for assessment, not a list of available products.':'Domaines à étudier avec vous, et non un inventaire de produits disponibles.')+'</p><div class="expertise-grid sector-directory">'+publicSolutionFamilies.map(f=>{if(!sectors.some(sector=>sector.slug===f.sector))throw Error('Unknown solution sector: '+f.sector);const item=resolveSolutionEditorial(f,lang,solutionEditorial);return '<article><h3>'+esc(item.title)+'</h3><p><strong>'+(en?'For: ':'Pour : ')+ '</strong>'+esc(item.audience)+'</p><p>'+esc(item.benefit)+'</p><a class="service-link" href="'+sectorPath(lang,f.sector)+'">'+(en?'Explore the sector':'Découvrir le secteur')+'</a></article>';}).join('')+'</div></div>':'';
-   const body='<nav class="sector-breadcrumb" aria-label="'+(en?'Breadcrumb':'Fil d’Ariane')+'"><a href="'+index+'">'+(en?'Offers':'Offres')+'</a> / <span aria-current="page">'+esc(name)+'</span></nav><article class="policy sector-detail offer-detail"><div class="sector-intro"><span class="tag">'+(en?'DSIG SERVICES':'LES OFFRES DSIG')+'</span><h1>'+esc(name)+'</h1><p>'+esc(desc)+'</p></div><section class="sector-insight"><h2>'+(en?'Possible deliverables':'Livrables possibles')+'</h2><p>'+esc(deliverables)+'</p></section><section class="sector-insight public-offer-use-cases"><h2>'+(en?'Illustrative use cases':'Exemples de besoins')+'</h2><ul>'+examples.map(example=>'<li>'+esc(example)+'</li>').join('')+'</ul><p>'+(en?'Examples are indicative and subject to assessment.':'Exemples indicatifs, sous réserve d’étude.')+'</p></section>'+solutionCatalogue+'<section class="sector-insight"><h2>'+(en?'Discuss your requirements':'Parlons de votre besoin')+'</h2><p>'+esc(note)+'</p><p>'+request(en?'Request a quote':'Demander un devis',(en?'Quote request: ':'Demande de devis : ')+name)+'</p>'+(offer.slug==='saas'?'<p>'+request(en?'Request a demonstration':'Demander une démonstration',(en?'Demonstration request: ':'Demande de démonstration : ')+name)+'</p>':'')+'</section></article>';
+   const productLinks=offer.slug==='saas'&&catalogue.products.length?'<div class="public-solution-catalogue public-product-links"><h2>'+(en?'Product sheets':'Fiches produits')+'</h2>'+(catalogue.preview?'<p><strong>'+esc(previewNotice[lang])+'</strong></p>':'')+'<p>'+(en?'Scopes to be confirmed in a private presentation.':'Périmètres à confirmer lors d’une présentation privée.')+'</p><ul>'+catalogue.products.map(product=>'<li><a href="'+productPath(lang,product.slug)+'">'+esc(productName(product,lang))+'</a></li>').join('')+'</ul><p><a class="service-link" href="'+productPath(lang)+'">'+(en?'View the product catalogue':'Voir le catalogue des produits')+'</a></p></div>':'';
+   const body='<nav class="sector-breadcrumb" aria-label="'+(en?'Breadcrumb':'Fil d’Ariane')+'"><a href="'+index+'">'+(en?'Offers':'Offres')+'</a> / <span aria-current="page">'+esc(name)+'</span></nav><article class="policy sector-detail offer-detail"><div class="sector-intro"><span class="tag">'+(en?'DSIG SERVICES':'LES OFFRES DSIG')+'</span><h1>'+esc(name)+'</h1><p>'+esc(desc)+'</p></div><section class="sector-insight"><h2>'+(en?'Possible deliverables':'Livrables possibles')+'</h2><p>'+esc(deliverables)+'</p></section><section class="sector-insight public-offer-use-cases"><h2>'+(en?'Illustrative use cases':'Exemples de besoins')+'</h2><ul>'+examples.map(example=>'<li>'+esc(example)+'</li>').join('')+'</ul><p>'+(en?'Examples are indicative and subject to assessment.':'Exemples indicatifs, sous réserve d’étude.')+'</p></section>'+solutionCatalogue+productLinks+'<section class="sector-insight"><h2>'+(en?'Discuss your requirements':'Parlons de votre besoin')+'</h2><p>'+esc(note)+'</p><p>'+request(en?'Request a quote':'Demander un devis',(en?'Quote request: ':'Demande de devis : ')+name)+'</p>'+(offer.slug==='saas'?'<p>'+request(en?'Request a demonstration':'Demander une démonstration',(en?'Demonstration request: ':'Demande de démonstration : ')+name)+'</p>':'')+'</section></article>';
    save(offer.slug,name+' | DSIG',desc,body);
   }
   save('',title,description,'<div class="sector-intro"><span class="tag">'+(en?'OUR SERVICES':'NOS PRESTATIONS')+'</span><h1>'+(en?'Expertise for every stage of your project':'Un accompagnement adapté à chaque étape de votre projet')+'</h1><p>'+esc(description)+'</p></div><div class="expertise-grid sector-directory offer-directory">'+offers.map((o,i)=>'<article><span class="tag">0'+(i+1)+'</span><h2><a href="'+offerPath(lang,o.slug)+'">'+esc(o[lang][0])+'</a></h2><p>'+esc(resolveOfferEditorial(o,lang,offerEditorial).description)+'</p><a class="service-link" href="'+offerPath(lang,o.slug)+'">'+esc((en?'Explore: ':'Découvrir : ')+o[lang][0])+'</a></article>').join('')+'</div><p>'+esc(note)+'</p><p>'+request(en?'Discuss your project':'Parlons de votre projet',en?'Project enquiry':'Demande de projet')+'</p>');
+ }
+}
+const previewNotice={fr:'Aperçu interne, non publié',en:'Internal preview, not published'};
+const productCss='.sector-intro .tag,.sector-detail .sector-intro .tag{color:#006e69}.sector-detail .sector-intro p{color:#42566e}.product-detail .sector-insight a:not(.btn){color:#1249a0;text-decoration:underline;text-underline-offset:3px}.public-preview-banner{margin:0 0 24px;padding:14px 18px;background:#fff4d6;border:2px solid #8a5a00;border-radius:12px;color:#4a3000;line-height:1.6}.sector-detail .product-status{border-left:4px solid #8a5a00}.sector-detail .sector-insight ul{margin:12px 0 0;padding-left:22px;color:#42566e;line-height:1.7}.sector-directory article h2{font-size:20px;line-height:1.35;color:#08182f;margin:8px 0 12px}.sector-directory article p{color:#42566e;line-height:1.65}';
+// Standard export: approved products only. Preview: every sheet, noindex and outside the sitemap.
+function buildProducts(out,contact,catalogue){
+ const {preview,records}=catalogue;
+ if(!catalogue.products.length)return;
+ for(const lang of ['fr','en']){
+  const en=lang==='en',t=(fr,english)=>en?english:fr,index=productPath(lang);
+  const banner=preview?'<div class="public-preview-banner" role="note"><strong>'+esc(previewNotice[lang])+'.</strong> '+t('Ces fiches attendent une validation humaine et ne doivent pas être diffusées.','These sheets await human approval and must not be distributed.')+'</div>':'';
+  const status=product=>esc(availabilityLabels[records[product.slug].availability][lang]);
+  const save=(slug,title,description,body,schema)=>{
+   const url=productPath(lang,slug),fr=productPath('fr',slug),english=productPath('en',slug);
+   let html=structuredData(metadata(blogTemplate(lang,banner+body,en?fr:english),title,description,fr,english,lang),lang,url,title,description,contact,null,null,schema);
+   if(preview)html=html.replace('content="index,follow,max-image-preview:large"','content="noindex,nofollow"');
+   else pages.push(url);
+   put(out,url.slice(1),html);
+  };
+  const trail='<nav class="sector-breadcrumb" aria-label="'+t('Fil d’Ariane','Breadcrumb')+'"><a href="'+home(lang)+'">'+t('Accueil','Home')+'</a> / ';
+  for(const product of catalogue.products){
+   const copy=product[lang],name=productName(product,lang),sector=sectors.find(item=>item.slug===product.sector),expertise=product.expertise?publicPath(lang,product.expertise):null;
+   if(!sector)throw Error('Unknown product sector: '+product.sector);
+   if(expertise&&!pages.includes(expertise))throw Error('Unknown product expertise: '+expertise);
+   const section=(title,content,extra='')=>'<section class="sector-insight'+extra+'"><h2>'+title+'</h2>'+content+'</section>',list=items=>'<ul>'+items.map(item=>'<li>'+esc(item)+'</li>').join('')+'</ul>';
+   const body=trail+'<a href="'+index+'">'+t('Produits','Products')+'</a> / <span aria-current="page">'+esc(name)+'</span></nav><article class="policy sector-detail product-detail"><div class="sector-intro"><span class="tag">'+esc(copy.sector)+'</span><h1>'+esc(name)+'</h1><p>'+esc(copy.value)+'</p></div>'+
+    section(t('Statut de disponibilité','Availability status'),'<p><strong>'+status(product)+'</strong></p><p>'+t('Aucune capture d’écran ni démonstration publique n’est autorisée à ce jour.','No screenshot or public demonstration is authorised to date.')+'</p>',' product-status')+
+    section(t('Utilisateurs visés','Target users'),list(copy.users))+
+    section(t('Problèmes traités','Problems addressed'),list(copy.problems))+
+    section(t('Périmètre à présenter et à confirmer','Scope to be presented and confirmed'),'<p>'+t('Ces sujets seront abordés en présentation privée. Ils ne constituent pas une liste de fonctionnalités vérifiées.','These topics will be covered in a private presentation. They are not a list of verified features.')+'</p>'+list(copy.scope))+
+    section(t('Bénéfices recherchés','Expected benefits'),'<p>'+t('Objectifs à évaluer selon votre contexte, sans engagement de résultat.','Objectives to be assessed in your context, without any commitment on results.')+'</p>'+list(copy.benefits))+
+    section(t('Conditions d’hébergement','Hosting conditions'),'<p>'+esc(copy.hosting)+'</p>')+
+    section(t('Pour aller plus loin','Further reading'),'<ul><li><a href="'+sectorPath(lang,product.sector)+'">'+esc(sector[lang].title)+'</a></li>'+(expertise?'<li><a href="'+expertise+'">'+t('Accompagnement aux appels d’offres','Tender support')+'</a></li>':'')+'<li><a href="'+offerPath(lang,'saas')+'">'+t('Solutions SaaS et applications métiers','SaaS and business applications')+'</a></li></ul>')+
+    section(t('Demander une présentation privée','Request a private presentation'),'<p>'+t('Périmètre, disponibilité et conditions sont confirmés après étude. Ne transmettez aucune donnée personnelle ou sensible.','Scope, availability and terms are confirmed after review. Please do not send personal or sensitive data.')+'</p><p><a class="btn" href="mailto:'+esc(contact)+'?subject='+encodeURIComponent(t('Présentation privée : ','Private presentation: ')+name)+'">'+t('Demander une présentation privée','Request a private presentation')+'</a></p>')+'</article>';
+   save(product.slug,name+' — '+copy.sector+' | DSIG',copy.value,body,{product:name,sector:copy.sector});
+  }
+  const title=t('Catalogue des produits métiers | DSIG','Business product catalogue | DSIG'),description=t('Fiches de présentation des produits métiers DSIG, dont le périmètre est à confirmer lors d’une présentation privée.','Presentation sheets for DSIG business products, with scopes to be confirmed in a private presentation.');
+  save('',title,description,trail+'<span aria-current="page">'+t('Produits','Products')+'</span></nav><div class="sector-intro"><span class="tag">'+t('LES PRODUITS DSIG','DSIG PRODUCTS')+'</span><h1>'+t('Catalogue des produits métiers','Business product catalogue')+'</h1><p>'+esc(description)+'</p></div><div class="expertise-grid sector-directory product-directory">'+catalogue.products.map(product=>'<article><span class="tag">'+esc(product[lang].sector)+'</span><h2><a href="'+productPath(lang,product.slug)+'">'+esc(productName(product,lang))+'</a></h2><p>'+esc(product[lang].value)+'</p><p><strong>'+t('Disponibilité : ','Availability: ')+'</strong>'+status(product)+'</p><a class="service-link" href="'+productPath(lang,product.slug)+'">'+esc(t('Voir la fiche : ','View the sheet: ')+productName(product,lang))+'</a></article>').join('')+'</div>',{items:catalogue.products.map(product=>[productName(product,lang),productPath(lang,product.slug)])});
  }
 }
 function blogTemplate(lang,body,alternate){
@@ -286,6 +342,11 @@ export function build(out,contact,options={}){
  const blogEditorial=options.blogEditorial===undefined?null:requireBlogEditorial(options.blogEditorial);
  const expertiseEditorial=options.expertiseEditorial===undefined?null:requireExpertiseEditorial(options.expertiseEditorial,Array.from(data.expertiseGroups.flatMap(group=>group.items.map(item=>data.expertiseId(item[1])))));
  const homeEditorial=options.homeEditorial===undefined?null:requireHomeEditorial(options.homeEditorial);
+ const preview=options.cataloguePreview??false;
+ if(typeof preview!=='boolean')throw Error('Invalid catalogue preview mode');
+ // Publication gate: without a named and dated human approval, a product is never exported.
+ const records=requireProductApprovals(options.productApprovals??productApprovals);
+ const catalogue={preview,records,products:products.filter(product=>preview||records[product.slug].approved)};
  // The public form can only be published once every legal field is officially validated (V161).
  if(form&&!legalReadiness(fields).complete)throw Error('Public contact form refused: legal information is incomplete ('+legalReadiness(fields).missing.length+' missing).');
  const logos=loadReferenceLogos(source);
@@ -327,9 +388,7 @@ export function build(out,contact,options={}){
      '<nav aria-label="'+(english?'Breadcrumb':'Fil d’Ariane')+'"><a href="'+home(lang)+'">'+(english?'Home':'Accueil')+'</a> / <span aria-current="page">'+esc(title)+'</span></nav>')
      .replace('</main>','<p class="career-note">'+(english?'Service area: Conakry, Guinea and France, depending on the project.':'Zone d’intervention : Conakry, Guinée et France, selon le projet.')+'</p><p><a href="mailto:'+esc(contact)+'">'+esc(contact)+'</a></p></main>');
     if(slug==='appels-d-offres-marches'){
-     const matrix=english?['Illustrative compliance matrix — fictional data','Requirement','Status','Evidence','Technical architecture','Compliant','Annex A','Training plan','To complete','Annex B','Delivery schedule','Under review','Annex C','Discuss your tender']:['Exemple de matrice de conformité — données fictives','Exigence','Statut','Justificatif','Architecture technique','Conforme','Annexe A','Plan de formation','À compléter','Annexe B','Planning de livraison','En cours de revue','Parler de mon dossier'];
-     const table='<section class="sector-insight"><h2>'+esc(matrix[0])+'</h2><dl>'+[4,7,10].map(n=>'<dt>'+esc(matrix[n])+'</dt><dd>'+esc(matrix[n+1])+' — '+esc(matrix[n+2])+'</dd>').join('')+'</dl><p><a class="btn" href="'+home(lang)+'#contact">'+esc(english?'Discuss your tender':'Parler de mon dossier')+'</a></p></section>';
-     html=html.replace('</main>',()=>table+'</main>');
+     html=html.replace('</main>',()=>renderTenderMatrix(lang,home(lang)+'#contact',esc)+'</main>');
     }
     html=structuredData(html,lang,url,seoTitle,desc,contact,title);
     put(out,url.slice(1),html);pages.push(url);
@@ -466,7 +525,8 @@ export function build(out,contact,options={}){
  }
  if(publishBlog)buildBlog(out,contact,blogEditorial);
  buildSectors(out,contact,sectorEditorial);
- buildOffers(out,contact,offerEditorial,solutionEditorial);
+ buildOffers(out,contact,offerEditorial,solutionEditorial,catalogue);
+ buildProducts(out,contact,catalogue);
  if(seoEditorial!==null)for(const [route,copy] of Object.entries(seoEditorial)){
   if(!publishBlog&&/^\/blog(?:-[a-z0-9-]+)?\.html$/.test(route))continue;
   if(!pages.includes(route))throw Error('SEO route not generated');
@@ -484,13 +544,15 @@ export function build(out,contact,options={}){
  }
  put(out,'public-menu.js',`const menu=document.querySelector('#menu'),nav=document.querySelector('#links');function closeMenu(){nav.classList.remove('open');menu.setAttribute('aria-expanded','false')}menu.onclick=()=>menu.setAttribute('aria-expanded',String(nav.classList.toggle('open')));nav.addEventListener('click',e=>{if(e.target.closest('a'))closeMenu()});document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();menu.focus()}});document.querySelectorAll('.corporate-mega').forEach(d=>{d.addEventListener('click',e=>{if(e.target.closest('a'))d.open=false});document.addEventListener('click',e=>{if(!d.contains(e.target))d.open=false});d.addEventListener('keydown',e=>{if(e.key==='Escape'&&d.open){e.preventDefault();e.stopPropagation();d.open=false;d.querySelector('summary').focus()}})});`);
  if(form)put(out,'public-contact.js',publicContactScript);
- put(out,'robots.txt','User-agent: *\nAllow: /\nSitemap: '+origin+'/sitemap.xml\n');
+ put(out,'robots.txt','User-agent: *\n'+(preview?'Disallow':'Allow')+': /\nSitemap: '+origin+'/sitemap.xml\n');
  put(out,'sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+pages.sort().map(u=>'<url><loc>'+origin+u+'</loc></url>').join('\n')+'\n</urlset>\n');
  return pages.length;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const flags=process.argv.slice(4),form=flags.includes('--form');
- if(process.argv.length<4||new Set(flags).size!==flags.length||flags.some(f=>!['--form','--without-blog'].includes(f)))throw Error('Usage: node scripts/build-public-site.mjs NEW_DIRECTORY APPROVED_EMAIL [--form] [--without-blog]');
+ if(process.argv.length<4||new Set(flags).size!==flags.length||flags.some(f=>!['--form','--without-blog','--catalogue-preview'].includes(f)))throw Error('Usage: node scripts/build-public-site.mjs NEW_DIRECTORY APPROVED_EMAIL [--form] [--without-blog] [--catalogue-preview]');
+ const cataloguePreview=flags.includes('--catalogue-preview');
  // --form always uses the real legal data: it fails until every legal field is validated.
- console.log('Indexable public pages: '+build(path.resolve(process.argv[2]),process.argv[3],{form,publishBlog:!flags.includes('--without-blog')}));
+ console.log('Indexable public pages: '+build(path.resolve(process.argv[2]),process.argv[3],{form,publishBlog:!flags.includes('--without-blog'),cataloguePreview}));
+ if(cataloguePreview)console.log('PREVIEW ONLY: unapproved product sheets included, do not deploy this export.');
 }

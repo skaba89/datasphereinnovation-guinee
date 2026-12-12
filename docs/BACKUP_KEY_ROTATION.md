@@ -94,12 +94,48 @@ supervision active.
    fusionnée avec les mêmes garanties : journal, comparaison-échange sur le fichier installé, rollback
    signé, Release Gate. Ne jamais éditer à la main `compose.rec.approved.json` ni un
    `compose.approved.json` scellé.
+   **Préparation disponible, activation toujours absente** : voir §5 bis.
 7. **Première sauvegarde sous la nouvelle clé** : `scripts/backup-rec.sh`, puis `verify` sur l'archive
    produite ; elle doit être refusée par l'ancienne clé.
 8. **Hors site** : exporter les copies rechiffrées vers B2 sous un préfixe distinct
    (`scripts/export-rec-b2.py`), retélécharger une copie et la restaurer de façon isolée.
 9. **Invalider les sessions** REC existantes (les archives exposées en contiennent les empreintes),
    et constater qu'aucun compte n'a été créé ou modifié de façon inattendue depuis l'exposition.
+
+## 5 bis. Préparer le registre sous la nouvelle clé (étape 6, première moitié)
+
+`scripts/rec-key-generation.py` (module `rec_key_generation.py`) construit un **registre complet** scellé avec la nouvelle
+clé, dans `/etc/dsig-rec/key-generations/gen-000001/`. Chaque release enregistrée y est reprise à l'identique, seule la
+valeur de `DSIG_BACKUP_KEY` et l'empreinte de configuration changent. Un rollback résolu dans ce registre garde donc la
+nouvelle clé ; aucune release ne peut y ramener la clé exposée.
+
+Rien n'est activé : le registre en service, `active.json`, le Compose installé, les conteneurs et les archives sont
+seulement lus. Après l'accord du responsable des clés, en root, depuis un checkout du commit approuvé :
+
+```bash
+test -e /etc/dsig-rec/key-generations || install -d -m 700 /etc/dsig-rec/key-generations
+python3 -B scripts/rec-key-generation.py prepare      # nouvelle clé saisie deux fois, sans écho
+python3 -B scripts/rec-key-generation.py verify 1 --anchor ANCHOR_SHA256 --revision REVISION_ID
+```
+
+Noter `anchor_sha256` et `revision_id` **hors du VPS** dès la sortie de `prepare` : `verify` les exige.
+
+| Refus | Signification |
+|---|---|
+| `transaction_not_archived` | une transaction REC n'est pas close : `docs/ROLLBACK_RUNBOOK.md` |
+| `installed_configuration_differs` | le Compose installé n'est pas celui de la release active |
+| `mixed_key_generation` | une release enregistrée porte une autre clé |
+| `ambiguous_key_reference` | la clé apparaît ailleurs dans la configuration (ancienne ou nouvelle) |
+| `generation_already_prepared` | une génération existe déjà ; elle n'est jamais remplacée |
+| `registry_changed`, `pointer_differs`, `release_differs` | le registre a changé, ou la génération a été modifiée |
+
+Limites : une seule génération en attente ; tout nouvel enregistrement de release après `prepare` rend `verify` bloquant,
+et la génération est à refaire après revue et retrait par nom exact. Le répertoire contient la nouvelle clé en clair, en
+`root 0600`, comme le registre actuel. Un `PASS` n'est ni une autorisation, ni une preuve d'exécution.
+
+Restent à développer et à qualifier sur le banc Docker isolé, avant toute rotation : l'autorisation signée à usage unique,
+le journal de tentative, l'échange atomique du registre et du Compose, le remplacement du conteneur à image identique,
+les contrôles après remplacement et le retour arrière avant clôture.
 
 ## 6. Rollback de la rotation
 
