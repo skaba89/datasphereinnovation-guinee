@@ -531,17 +531,18 @@ class Rotation:
                         rename_new(name, name, source_fd=s.root, target_fd=retired)
                         os.fsync(retired)
                         os.fsync(s.root)
-            with directory(self.p.archive, self.owner) as archive:
-                try:
-                    os.mkdir(record['transaction_id'], 0o700, dir_fd=archive)
-                except FileExistsError:
-                    need(not os.listdir(self.p.archive / record['transaction_id']), 'archive_not_empty')
-                with directory(self.p.archive / record['transaction_id'], self.owner) as destination, \
-                        directory(self.p.journal.parent, self.owner) as parent:
-                    os.rename(self.p.journal.name, 'key-rotation', src_dir_fd=parent, dst_dir_fd=destination)
-                    os.mkdir(self.p.journal.name, 0o700, dir_fd=parent)
-                    for fd in (destination, archive, parent):
-                        os.fsync(fd)
+            folder = self.p.archive / record['transaction_id']
+            for path in (folder, folder / 'key-rotation'):
+                # Present and empty after an interrupted archive; the exchange below is the only transfer.
+                with contextlib.suppress(FileExistsError):
+                    os.mkdir(path, 0o700)
+            with directory(folder, self.owner) as destination, directory(self.p.archive, self.owner) as archive, \
+                    directory(self.p.journal.parent, self.owner) as parent:
+                need(os.listdir(destination) == ['key-rotation'] and not os.listdir(folder / 'key-rotation'),
+                     'archive_not_empty')
+                os.fsync(archive)
+                # Atomic: an empty journal directory takes the place of the closed one, which is never missing.
+                exchange(self.p.journal.name, 'key-rotation', first_fd=parent, second_fd=destination)
             result.update(archived_state=state, transaction_id=record['transaction_id'], key_in_service=side)
         return self.phase('archive', body)
 

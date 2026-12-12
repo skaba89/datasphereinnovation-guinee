@@ -517,6 +517,20 @@ class InterruptionTests(Host):
         self.ok(self.r.archive())
         self.assertEqual(self.tree('releases', 'compose'), self.original)
 
+    def test_archive_killed_around_the_journal_transfer(self):
+        for after in (False, True):
+            with self.subTest(after=after):
+                self.r = self.rotation()
+                begun = self.begin()
+                self.ok(self.r.abort())
+                self.killed('exchange', self.r.archive, after=after)
+                if not after:
+                    self.assertEqual(self.state(), 'ABORTED')
+                    self.ok(self.r.archive())
+                self.assertEqual(os.listdir(self.paths.journal), [])
+                kept = self.paths.archive / begun['transaction_id'] / 'key-rotation' / rotation.NAME
+                self.assertEqual(rotation.state_of(json.loads(kept.read_bytes())), 'ABORTED')
+
     def test_archive_killed_after_retiring_the_registry(self):
         self.ok(self.r.commit(self.keys.business(self.activated())))
         real = rotation.rename_new
