@@ -1525,6 +1525,47 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(self.context.request.get('/api/admin/client-portal',headers={'Authorization':'Bearer session'}).status,401)
         self.assertEqual(self.errors,[])
 
+    def test_ai_request_triage(self):
+        """SIMULATED gateway and synthetic request: the suggestion prefills the follow-up, a person saves it."""
+        import ai_request_triage
+        from test_ai_request_triage import CATEGORY, answer
+        from test_business_routes import BusinessServer
+        from test_dsig_ai import FakeGateway, env as ai_env
+        api, gateway = BusinessServer(self), FakeGateway()
+        self.addCleanup(gateway.close)
+        with api.db() as db, db:
+            db.execute("INSERT INTO requests(id,nom,org,email,besoin,solution,message) VALUES(?,?,?,?,?,?,?)",
+                       ('0' * 8 + '-0000-4000-8000-' + '0' * 12, 'Awa Exemple', 'Société Fictive', 'awa@fictive.test', CATEGORY, '', 'Audit fictif'))
+
+        def login():
+            self.page.goto(api.origin + '/admin.html')
+            self.page.locator('#token').fill(api.admin_token)
+            self.page.locator('#login-form button').click()
+            expect(self.page.locator('#rows')).to_contain_text('Société Fictive')
+        login()
+        expect(self.page.get_by_text('Aide au tri par IA')).to_have_count(0)
+        gateway.responses.append((200, {'model': 'qwen3:1.7b', 'text': answer(priorite='HAUTE'), 'request_id': 'gw-1'}, {}))
+        with patch.dict(os.environ, ai_env(DSIG_AI_GATEWAY_URL=gateway.url, DSIG_AI_FEATURES='request_triage', DSIG_ENV='REC')), \
+                patch.object(ai_request_triage, 'BREAKER', ai_request_triage._Breaker()):
+            login()
+            self.page.get_by_text('Aide au tri par IA').click()
+            self.page.get_by_role('button', name='Demander une suggestion').click()
+            expect(self.page.locator('#rows')).to_contain_text('Suggestion générée par IA, à vérifier.', timeout=15000)
+            for width in (360, 1440):
+                self.page.set_viewport_size({'width': width, 'height': 900})
+                self.assertFalse(self.page.evaluate('document.documentElement.scrollWidth>innerWidth+1'), width)
+                if os.environ.get('DSIG_SHOTS'):
+                    self.page.screenshot(path=f"{os.environ['DSIG_SHOTS']}/triage-{width}.png", full_page=True)
+            self.page.get_by_role('button', name='Valider et préremplir le suivi').click()
+            expect(self.page.locator('#notice')).to_contain_text('Suivi prérempli')
+            with api.db() as db:
+                self.assertEqual(db.execute('SELECT count(*) FROM request_workflow').fetchone()[0], 0)
+            self.page.get_by_role('button', name='Enregistrer le suivi').click()
+            expect(self.page.locator('#notice')).to_contain_text('Suivi enregistré')
+        with api.db() as db:
+            self.assertEqual(db.execute('SELECT priority FROM request_workflow').fetchone()[0], 'HAUTE')
+        self.assertEqual(self.errors, [])
+
     def test_anonymous_private_routes_and_crm_workspace(self):
         # A public static shell must not grant access to private records.
         paths = (
