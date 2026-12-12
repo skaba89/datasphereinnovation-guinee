@@ -6,6 +6,7 @@ import re
 import uuid
 from decimal import Decimal
 from datetime import date
+import credit_notes
 
 def export_receivables(db):
     rows=[]
@@ -18,11 +19,12 @@ def export_receivables(db):
         if not value.is_finite() or value<=0 or date.fromisoformat(due).isoformat()!=due:
             raise ValueError("invalid receivable")
         paid=sum((Decimal(r[0]) for r in db.execute("SELECT amount FROM payments WHERE invoice_id=?",(ident,))),Decimal(0))
-        if not paid.is_finite() or not 0<=paid<=value:
+        credit=credit_notes.credited(db,ident)
+        if not paid.is_finite() or not credit.is_finite() or paid<0 or credit<0 or paid+credit>value:
             raise ValueError("invalid balance")
         rows.append(dict(source_id=ident,reference=reference,currency=currency,
-                         amount=str(value),paid=str(paid),balance=str(value-paid),due_date=due))
-    report=dict(schema_version=1,source="DSIG",destination="KORA_PROPOSED",items=rows,
+                         amount=str(value),paid=str(paid),credited=str(credit),balance=str(value-paid-credit),due_date=due))
+    report=dict(schema_version=2,source="DSIG",destination="KORA_PROPOSED",items=rows,
                 statutory_invoice=False,transfer_executed=False,import_authorized=False)
     report["sha256"]=hashlib.sha256(json.dumps(report,sort_keys=True,separators=(",",":")).encode()).hexdigest()
     verify_export(report)
@@ -30,7 +32,7 @@ def export_receivables(db):
 
 def verify_export(report):
     """Validate the proposed handoff locally; a digest is not a signature."""
-    expected={"schema_version":1,"source":"DSIG","destination":"KORA_PROPOSED",
+    expected={"schema_version":2,"source":"DSIG","destination":"KORA_PROPOSED",
               "statutory_invoice":False,"transfer_executed":False,"import_authorized":False}
     if not isinstance(report,dict) or set(report)!=set(expected)|{"items","sha256"}:
         raise ValueError("invalid envelope")
@@ -41,7 +43,7 @@ def verify_export(report):
         raise ValueError("invalid items")
     seen=set()
     for row in rows:
-        if not isinstance(row,dict) or set(row)!={"source_id","reference","currency","amount","paid","balance","due_date"} or any(not isinstance(v,str) for v in row.values()):
+        if not isinstance(row,dict) or set(row)!={"source_id","reference","currency","amount","paid","credited","balance","due_date"} or any(not isinstance(v,str) for v in row.values()):
             raise ValueError("invalid row")
         ident=row["source_id"]
         if str(uuid.UUID(ident))!=ident or ident in seen:
@@ -53,15 +55,15 @@ def verify_export(report):
         if currency not in ("GNF","XOF","EUR","USD") or date.fromisoformat(row["due_date"]).isoformat()!=row["due_date"]:
             raise ValueError("invalid currency or date")
         values=[]
-        for key in ("amount","paid","balance"):
+        for key in ("amount","paid","credited","balance"):
             if not re.fullmatch(r"[0-9]{1,20}(?:\.[0-9]{1,2})?",row[key]):
                 raise ValueError("invalid money")
             value=Decimal(row[key])
             if currency in ("GNF","XOF") and value!=value.to_integral_value():
                 raise ValueError("fractional local currency")
             values.append(value)
-        amount,paid,balance=values
-        if amount<=0 or amount!=paid+balance:
+        amount,paid,credit,balance=values
+        if amount<=0 or amount!=paid+credit+balance:
             raise ValueError("unbalanced receivable")
     digest=report["sha256"]
     if not isinstance(digest,str) or not re.fullmatch(r"[0-9a-f]{64}",digest):
