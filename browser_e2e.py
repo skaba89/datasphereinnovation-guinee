@@ -1519,6 +1519,35 @@ class BrowserTests(unittest.TestCase):
         self.page.locator('#ticket button').click()
         expect(self.page.locator('#rows')).to_contain_text('Demande fictive navigateur')
         self.assert_responsive('client-portal.html')
+        # Documents: invisible until an administrator publishes one exact version.
+        import base64
+        pdf=b'%PDF-1.4\nportal fictive\n%%EOF'
+        opportunity=self.seed('/api/admin/crm',{'company':'Client navigateur fictif','contact':'','email':'portail@example.invalid','title':'Dossier portail','mode':'REGIE','skills':'','consultant_id':'','next_action':'','followup':'','notes':'','status':'QUALIFIE','organization_id':org['id']})
+        quote=self.seed('/api/admin/quotes',{'opportunity_id':opportunity['id'],'title':'Devis portail','scope':'S','mode':'REGIE','currency':'EUR','days':'1','rate':'500','daily_cost':'300','expenses':'0','fixed_price':'0','status':'PROPOSE','valid_until':'2099-12-31','terms':'T'})
+        with patch.dict(os.environ,{'DSIG_DOCUMENT_KEY':Fernet.generate_key().decode()}),patch('antivirus.scan'):
+            document=self.seed('/api/admin/documents',{'category':'DEVIS','entity_id':quote['id'],'title':'Devis signé fictif','content':base64.b64encode(pdf).decode()})
+            self.page.locator('#kind').select_option('documents')
+            expect(self.page.locator('#rows')).to_contain_text('Aucun document publié')
+            staff=self.context.browser.new_context(base_url=self.url)
+            try:
+                page=staff.new_page();page.goto('/documents.html')
+                page.locator('#token').fill(server.ADMIN_TOKEN);page.locator('#login-form button').click()
+                row=page.locator('#rows tr').filter(has_text='Devis signé fictif')
+                row.locator('.row-actions summary').click()
+                row.get_by_role('button',name='Publication client').click()
+                page.get_by_role('button',name='Publier cette version pour Client navigateur fictif').click()
+                expect(page.locator('#publication-body')).to_contain_text('Visible par Client navigateur fictif')
+                self.page.locator('#kind').select_option('contracts')
+                self.page.locator('#kind').select_option('documents')
+                expect(self.page.locator('#rows')).to_contain_text('Devis signé fictif')
+                with self.page.expect_download() as download:
+                    self.page.get_by_role('button',name='Télécharger Devis signé fictif').click()
+                self.assertEqual(Path(download.value.path()).read_bytes(),pdf)
+                self.assert_responsive('client-portal.html')
+                page.get_by_role('button',name='Retirer l’accès de Client navigateur fictif').click()
+                expect(page.locator('#publication-body')).to_contain_text('Non visible')
+            finally:staff.close()
+            self.assertEqual(self.context.request.get('/api/admin/client-portal/documents/'+document['id'],headers={'Authorization':'Bearer session'}).status,404)
         self.page.locator('#logout').click()
         self.page.wait_for_url('**/connexion.html')
         expect(self.page.locator('#login')).to_be_visible()

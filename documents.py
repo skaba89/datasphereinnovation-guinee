@@ -41,6 +41,16 @@ def safe_scan(h,connect,data,resource):
         h.json_response(422 if infected else 503,{'error':'Document refusé par le contrôle antivirus.' if infected else 'Contrôle antivirus indisponible. Réessayez ultérieurement.'})
         return False
 
+def send(h,connect,row,action):
+    """Decrypt, verify, scan, audit, then send one stored document the caller has already authorised."""
+    try:data=cipher().decrypt(row['ciphertext'])
+    except (ValueError,TypeError):return h.json_response(503,{'error':'Clé documentaire non configurée.'})
+    except InvalidToken:return h.json_response(503,{'error':'Document illisible.'})
+    if hashlib.sha256(data).hexdigest()!=row['sha256'] or len(data)!=row['size']:return h.json_response(503,{'error':'Intégrité documentaire invalide.'})
+    if not safe_scan(h,connect,data,row['id']):return
+    with connect() as db:accounts.event(db,h.actor,action,row['id'])
+    h.send_response(200);h.send_header('Content-Type','application/octet-stream');h.send_header('Content-Disposition',f'attachment; filename="{row["id"]}.pdf"');h.send_header('Cache-Control','no-store');h.send_header('Content-Length',str(len(data)));h.end_headers();h.wfile.write(data);return
+
 def handle(h,connect,method):
     if not h.admin_authorized():return
     if h.headers.get('Sec-Fetch-Site')=='cross-site' or (h.headers.get('Origin') and h.headers['Origin']!=h.expected_origin()):return h.json_response(403,{'error':'Origine non autorisée.'})
@@ -67,12 +77,7 @@ def handle(h,connect,method):
         with connect() as db:
             db.row_factory=sqlite3.Row;r=db.execute('SELECT * FROM documents WHERE id=?',(oid,)).fetchone()
             if not r:return h.json_response(404,{'error':'Document introuvable.'})
-            try:data=key.decrypt(r['ciphertext'])
-            except InvalidToken:return h.json_response(503,{'error':'Document illisible.'})
-            if hashlib.sha256(data).hexdigest()!=r['sha256'] or len(data)!=r['size']:return h.json_response(503,{'error':'Intégrité documentaire invalide.'})
-        if not safe_scan(h,connect,data,oid):return
-        with connect() as db:accounts.event(db,h.actor,'DOCUMENT_TELECHARGE',oid)
-        h.send_response(200);h.send_header('Content-Type','application/octet-stream');h.send_header('Content-Disposition',f'attachment; filename="{oid}.pdf"');h.send_header('Cache-Control','no-store');h.send_header('Content-Length',str(len(data)));h.end_headers();h.wfile.write(data);return
+        return send(h,connect,r,'DOCUMENT_TELECHARGE')
     try:
         n=int(h.headers.get('Content-Length','0'))
         if not 0<n<=MAX_FILE*4//3+4096 or h.headers.get_content_type()!='application/json':raise ValueError()
