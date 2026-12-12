@@ -8,11 +8,12 @@ import sqlite3
 from decimal import Decimal
 
 import accounts
+import credit_notes
 import crm_emails
 import quotes
 
 TIMELINE_LIMIT = 60
-ORDER = ('DEMANDE', 'OPPORTUNITE', 'RENDEZ_VOUS', 'EMAIL', 'DEVIS', 'MISSION', 'FACTURE', 'PAIEMENT')
+ORDER = ('DEMANDE', 'OPPORTUNITE', 'RENDEZ_VOUS', 'EMAIL', 'DEVIS', 'MISSION', 'FACTURE', 'AVOIR', 'PAIEMENT')
 
 
 def _rows(db, sql, args=()):
@@ -75,13 +76,17 @@ def overview(db, oid, can):
                 WHERE i.mission_id IN ({mmarks}) ORDER BY i.due_date DESC''', mids):
             payments = _rows(db, 'SELECT reference,amount,paid_date FROM payments WHERE invoice_id=?', (i['id'],))
             paid = sum((Decimal(p['amount']) for p in payments), Decimal(0))
-            balance = Decimal(i['amount']) - paid
+            credits = credit_notes.listed(db, i['id'])
+            net = Decimal(i['amount']) - sum((Decimal(c['amount']) for c in credits), Decimal(0))
+            balance = net - paid
             invoices.append({'reference': i['reference'], 'amount': i['amount'], 'currency': i['currency'],
                              'due_date': i['due_date'], 'balance': str(balance)})
             t = totals.setdefault(i['currency'], {'invoiced': Decimal(0), 'balance': Decimal(0)})
-            t['invoiced'] += Decimal(i['amount'])
+            t['invoiced'] += net
             t['balance'] += balance
             timeline.append({'at': i['created_at'], 'kind': 'FACTURE', 'label': 'Facture ' + i['reference'] + ' · ' + i['amount'] + ' ' + i['currency']})
+            for c in credits:
+                timeline.append({'at': c['issued_on'], 'kind': 'AVOIR', 'label': 'Avoir ' + c['reference'] + ' · ' + c['amount'] + ' ' + i['currency'] + ' · ' + c['reason']})
             for p in payments:
                 timeline.append({'at': p['paid_date'], 'kind': 'PAIEMENT', 'label': 'Encaissement ' + p['reference'] + ' · ' + p['amount'] + ' ' + i['currency']})
         result['invoices'] = invoices

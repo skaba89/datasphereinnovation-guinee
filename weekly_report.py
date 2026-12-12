@@ -11,6 +11,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import contact_mail
+import credit_notes
 
 STAGES = (('PROSPECT', 'Prospect'), ('QUALIFIE', 'Qualifié'), ('PROPOSITION', 'Proposition'),
           ('NEGOCIATION', 'Négociation'), ('GAGNE', 'Gagné'), ('EN_MISSION', 'En mission'),
@@ -56,8 +57,7 @@ def compute(db, today):
     receivables = {}
     for iid, amount, currency in db.execute('''SELECT i.id,i.amount,q.currency FROM invoices i JOIN missions m ON m.id=i.mission_id
             JOIN quotes q ON q.id=m.quote_id WHERE i.due_date<?''', (end,)):
-        paid = sum((Decimal(p[0]) for p in db.execute('SELECT amount FROM payments WHERE invoice_id=?', (iid,))), Decimal(0))
-        balance = Decimal(amount) - paid
+        balance = credit_notes.balance(db, iid, amount)
         if balance > 0:
             receivables[currency] = receivables.get(currency, Decimal(0)) + balance
     report['overdue_receivables'] = {c: str(v) for c, v in sorted(receivables.items())}
