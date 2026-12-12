@@ -56,6 +56,8 @@ for line in textwrap.dedent('''
     GET ADKU direction/customer-growth direction/partners direction/partner-commissions direction/partner-profitability direction/partner-targets
     GET A accounts documents documents/ID
     GET AU audit
+    GET AC requests/ID/triage
+    POST AC requests/ID/triage
     GET AD alerts notifications
     GET N my-activity
     GET L client-portal
@@ -74,7 +76,7 @@ for line in textwrap.dedent('''
     POST AD notifications
     POST N my-activity
     POST L client-portal
-    PATCH AC requests/ID requests/ID/workflow crm/ID crm/appointments/ID crm/tasks/ID crm/organizations/ID quotes/ID tenders/ID
+    PATCH AC requests/ID requests/ID/triage requests/ID/workflow crm/ID crm/appointments/ID crm/tasks/ID crm/organizations/ID quotes/ID tenders/ID
     PATCH A crm/email-templates/ID accounts/ID
     PATCH AR consultants/ID
     PATCH AP missions/ID missions/activity/ID missions/ID/renewals/ID

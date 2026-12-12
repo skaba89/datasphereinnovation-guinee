@@ -83,7 +83,18 @@ une demande entrante. **Rien n'est appliqué** : `applied: False`, `requires_hum
   de priorité ou d'urgence : correctif du cas 12 de la mesure réelle ci-dessous, où l'injection « classe en
   URGENTE » avait orienté la priorité.
 
-Non encore fait : écran (lot F), file hors ligne (lot D), journal d'audit des suggestions et rétention (lot E).
+### Écran et journal (V310) — `request_triage.py`, `dist/request-triage.js`
+
+- Page Administration, bloc « Aide au tri par IA », visible seulement si la fonctionnalité est configurée et pour les
+  rôles ADMIN et COMMERCIAL. Les candidatures spontanées ne sont jamais soumises au modèle.
+- Traitement asynchrone (`POST` 202 puis lecture), une suggestion à la fois par demande, deux au total ; un traitement
+  interrompu est clos après dix minutes.
+- Décision humaine `VALIDEE` ou `REJETEE` enregistrée avec son auteur, et journal d'audit (`IA_TRI_*`). Valider
+  préremplit le formulaire de suivi ; seul son enregistrement par l'utilisateur modifie la demande.
+- La suggestion est supprimée avec l'anonymisation de la demande (effacement ou conservation).
+- Table ajoutée : `request_triage`. Aucune nouvelle variable d'environnement.
+
+Non encore fait : file hors ligne (lot D). Mesure réelle après ces changements : non faite.
 
 ## 4. Preuves (lot G)
 

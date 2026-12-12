@@ -15,6 +15,7 @@ import re
 from datetime import date, timedelta
 
 import accounts
+import request_triage
 
 ERASED = '[supprimé]'
 DEFAULT_DAYS = 1095
@@ -45,6 +46,7 @@ def anonymize(db, rid, actor, reason):
         return False
     db.execute("UPDATE requests SET nom=?,org=?,email='',message=?,solution='',telephone='' WHERE id=?", (ERASED, ERASED, ERASED, rid))
     db.execute("UPDATE request_workflow_events SET note=? WHERE request_id=? AND note<>''", (ERASED, rid))
+    request_triage.forget(db, rid)
     db.execute('DELETE FROM contact_mail_recipient WHERE request_id=?', (rid,))
     db.execute("UPDATE contact_mail SET state='FAILED' WHERE request_id=? AND state='PENDING'", (rid,))
     # Auto-created prospect still untouched: drop the copied contact details too.

@@ -32,6 +32,7 @@ import alerts
 import notifications
 import contact_mail
 import request_workflow
+import request_triage
 import request_conversion
 import lead_automation
 import client_overview
@@ -109,6 +110,7 @@ def connect(path=None):
     notifications.schema(db)
     contact_mail.schema(db)
     request_workflow.schema(db)
+    request_triage.schema(db)
     request_conversion.schema(db)
     lead_automation.schema(db)
     billing_automation.schema(db)
@@ -252,6 +254,8 @@ class Handler(SimpleHTTPRequestHandler):
         if overview_match:return client_overview.handle(self,connect,overview_match.group(1))
         if urlsplit(self.path).path == '/api/admin/crm/organizations':
             return organizations.handle(self,connect,'GET')
+        triage_match = re.fullmatch(r'/api/admin/requests/([0-9a-f-]{36})/triage', urlsplit(self.path).path)
+        if triage_match:return request_triage.handle(self,connect,'GET',triage_match.group(1))
         if self.path=='/api/ready':
             ready=operations.ready(DB)
             return self.json_response(200 if ready else 503,{'status':'ready' if ready else 'unavailable'})
@@ -363,11 +367,13 @@ class Handler(SimpleHTTPRequestHandler):
                     GROUP BY COALESCE(w.owner_id,''),COALESCE(a.username,'') ORDER BY owner
                     """,args)] if can_manage else []
                 owners = request_workflow.owners(db) if can_manage else []
+                ai_triage = can_manage and request_triage.available()
                 history = contact_delivery.for_requests(db, [row["id"] for row in rows])
                 for row in rows:
                     row["communications"] = history[row["id"]]
                     if can_manage:
                         row["workflow"] = request_workflow.read(db, row["id"])
+                        row["ai_triage"] = ai_triage and bool(row["email"]) and row["besoin"] not in request_triage.EXCLUDED_NEEDS
                         row["conversion"] = request_conversion.read(db, row["id"])
                         row["lead"] = lead_automation.read(db, row["id"])
             self.json_response(200, {"items": rows, "total": total, "page": page, "counts": counts, "commercial_metrics": metrics, "workflow_owners": owners, "workload": workload, "can_manage_workflow": can_manage, "can_filter_mine": self.role == "COMMERCIAL"})
@@ -381,6 +387,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     @guarded
     def do_PATCH(self):
+        triage_match = re.fullmatch(r'/api/admin/requests/([0-9a-f-]{36})/triage', self.path)
+        if triage_match:return request_triage.handle(self,connect,'PATCH',triage_match.group(1))
         workflow_match = re.fullmatch(r"/api/admin/requests/([0-9a-f-]{36})/workflow", self.path)
         if workflow_match:
             return request_workflow.handle(self,connect,workflow_match.group(1))
@@ -441,6 +449,8 @@ class Handler(SimpleHTTPRequestHandler):
             return quotes.record_transmission(self,connect,transmission.group(1))
         erasure = re.fullmatch(r'/api/admin/requests/([0-9a-f-]{36})/erase', self.path)
         if erasure:return retention.handle_erasure(self,connect,erasure.group(1))
+        triage_match = re.fullmatch(r'/api/admin/requests/([0-9a-f-]{36})/triage', self.path)
+        if triage_match:return request_triage.handle(self,connect,'POST',triage_match.group(1))
         conversion = re.fullmatch(r'/api/admin/requests/([0-9a-f-]{36})/convert', self.path)
         if conversion:
             return request_conversion.handle(self,connect,conversion.group(1))
