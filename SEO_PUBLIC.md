@@ -225,3 +225,24 @@ client ne sont publiés. Toute démonstration ou pilote est qualifié au préala
 ## V161 — Mentions légales et confidentialité
 
 `/mentions-legales.html`, `/legal-en.html` et les notices de confidentialité restent `noindex,nofollow` et hors sitemap : le total reste de 96 pages indexables. Identité juridique non validée : publication bloquée par le contrôle `legal_identity`. Voir `LEGAL_COMPLIANCE_V161.md`.
+
+## V277–V294 — Catalogue produits, appels d'offres et campagnes LinkedIn
+
+Les fiches FR/EN des onze produits sont dans `scripts/product-content.mjs`. La
+publication se décide produit par produit dans `scripts/product-approvals.mjs` :
+`approved: true` exige le nom de l'approbateur et la date de décision
+(`AAAA-MM-JJ`), sinon l'export échoue. Toutes les validations sont vides
+aujourd'hui : l'export standard ne contient ni fiche, ni lien, ni nom de produit.
+La décision revient au responsable DSIG, après collecte des preuves listées dans
+`docs/SAAS_CATALOG_EVIDENCE_MATRIX.md`.
+
+```bash
+# Aperçu interne de toutes les fiches (noindex, hors sitemap, bandeau visible). Ne jamais déployer.
+node scripts/build-public-site.mjs /chemin/apercu contact@dsig-consulting.com --catalogue-preview
+# Liens LinkedIn contrôlés (fr ou en). N'envoie et ne publie rien.
+node scripts/public-campaigns.mjs fr
+```
+
+La matrice de conformité de la page Appels d'offres est entièrement fictive
+(`scripts/tender-matrix.mjs`). Le site ne pose aucun cookie ni traceur : les
+paramètres UTM des liens LinkedIn ne sont pas mesurés par la vitrine.

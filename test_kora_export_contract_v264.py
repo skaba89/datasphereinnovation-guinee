@@ -11,6 +11,7 @@ class ExportContractTests(unittest.TestCase):
         CREATE TABLE missions(id,quote_id);
         CREATE TABLE quotes(id,currency);
         CREATE TABLE payments(invoice_id,amount);
+        CREATE TABLE credit_notes(invoice_id,amount);
         INSERT INTO missions VALUES ('m','q');
         INSERT INTO quotes VALUES ('q','GNF');
         INSERT INTO invoices VALUES ('00000000-0000-4000-8000-000000000001','INV','m','100.5','2026-12-10');

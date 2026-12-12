@@ -7,6 +7,7 @@ from datetime import date,timedelta
 from decimal import Decimal
 from urllib.parse import parse_qs,urlsplit
 import accounts
+import credit_notes
 import crm
 
 
@@ -55,6 +56,7 @@ def records(db,org,kind):
             item=dict(r);iid=item.pop('id')
             item['kind']='PRESTATION'
             item['payments']=[dict(p) for p in db.execute('SELECT reference,amount,paid_date AS paid_on FROM payments WHERE invoice_id=? ORDER BY paid_date,id',(iid,))]
+            item['credits']=[{k:c[k] for k in ('reference','amount','issued_on')} for c in credit_notes.listed(db,iid)]
             rows.append(item)
         for r in db.execute("""SELECT i.id,i.reference,f.title,p.currency,p.recurring,p.one_off,i.tax,i.due_on AS due_date
             FROM saas_invoice_register i JOIN saas_billing_preparations p ON p.subscription_id=i.subscription_id AND p.period_start=i.period_start
@@ -68,7 +70,8 @@ def records(db,org,kind):
             rows.append(item)
         for item in rows:
             paid=sum((Decimal(p['amount']) for p in item['payments']),Decimal(0))
-            item.update(paid=str(paid),balance=str(Decimal(item['amount'])-paid))
+            credit=sum((Decimal(c['amount']) for c in item.setdefault('credits',[])),Decimal(0))
+            item.update(paid=str(paid),credited=str(credit),balance=str(Decimal(item['amount'])-paid-credit))
         return sorted(rows,key=lambda x:(x['due_date'],x['reference'],x['kind']),reverse=True)
     return [dict(r) for r in db.execute("""SELECT t.id,t.title,t.status,t.opened_on,t.closed_on,p.request_text
         FROM customer_tickets t JOIN client_portal_tickets p ON p.ticket_id=t.id
@@ -110,7 +113,7 @@ def handle(h,connect,method):
             if kind=='invoices':
                 totals={}
                 for item in items:
-                    values=totals.setdefault(item['currency'],dict(amount=Decimal(0),paid=Decimal(0),balance=Decimal(0)))
+                    values=totals.setdefault(item['currency'],dict(amount=Decimal(0),credited=Decimal(0),paid=Decimal(0),balance=Decimal(0)))
                     for key in values:values[key]+=Decimal(item[key])
                 result['invoice_totals']={currency:{key:str(value) for key,value in values.items()} for currency,values in sorted(totals.items())}
             return h.json_response(200,result)

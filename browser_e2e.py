@@ -474,11 +474,11 @@ class BrowserTests(unittest.TestCase):
         expect(invoice).to_contain_text('600')
         expect(invoice).to_contain_text('En retard')
         totals = self.page.locator('#totals tr').filter(has_text='EUR')
-        amounts(totals,{1:'600',2:'0',3:'600'})
+        amounts(totals,{1:'600',2:'0',3:'0',4:'600'})
         self.page.get_by_role('searchbox',name='Rechercher une créance',exact=True).fill('inexistante')
         self.page.get_by_role('form',name='Filtres des créances').get_by_role('button',name='Rechercher').click()
         expect(self.page.locator('#rows tr')).to_have_count(0)
-        amounts(totals,{1:'600',2:'0',3:'600'})
+        amounts(totals,{1:'600',2:'0',3:'0',4:'600'})
         self.page.get_by_role('searchbox',name='Rechercher une créance',exact=True).fill('v82-creance')
         self.page.get_by_label('Statut des créances').select_option('')
         self.page.get_by_role('form',name='Filtres des créances').get_by_role('button',name='Rechercher').click()
@@ -498,13 +498,13 @@ class BrowserTests(unittest.TestCase):
 
         payment('V82-PAY1','200')
         expect(invoice.locator('td').nth(2)).to_contain_text('200')
-        amounts(totals,{1:'600',2:'200',3:'400'})
+        amounts(totals,{1:'600',3:'200',4:'400'})
         payment('V82-OVERPAY','401')
         expect(self.page.locator('#notice')).to_contain_text('Paiement supérieur au solde')
-        amounts(totals,{2:'200',3:'400'})
+        amounts(totals,{3:'200',4:'400'})
         payment('V82-PAY2','400')
         expect(invoice).to_contain_text('Soldée')
-        amounts(totals,{1:'600',2:'600',3:'0'})
+        amounts(totals,{1:'600',3:'600',4:'0'})
         expect(self.page.locator('#payment-invoice option')).to_have_count(1)
         self.page.locator('#expense [name=currency]').select_option('EUR')
         self.page.locator('#expense-mission').select_option(label='Client V81 fictif / Audit navigateur V81 (EUR)')
@@ -1525,38 +1525,40 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(self.context.request.get('/api/admin/client-portal',headers={'Authorization':'Bearer session'}).status,401)
         self.assertEqual(self.errors,[])
 
-    def test_price_grid_journey(self):
+    def test_credit_note_journey(self):
         from test_business_routes import BusinessServer
         api = BusinessServer(self)
-        self.page.goto(api.origin + '/crm.html')
+        api.chain('avoir')
+        self.page.goto(api.origin + '/billing.html')
         self.page.locator('#token').fill(api.admin_token)
         self.page.locator('#login-form button').click()
-        expect(self.page.locator('#price-rows')).to_contain_text('Aucun tarif enregistré')
-        form = self.page.locator('#price-form')
-        form.locator('[name=product_id]').select_option('makitiplus')
-        form.locator('[name=currency]').select_option('EUR')
-        for name, value in {'label': 'Standard', 'unit_price': '20', 'valid_from': '2020-01-01', 'valid_until': '2099-12-31'}.items():
-            form.locator(f'[name={name}]').fill(value)
-        form.get_by_role('button').click()
-        rows = self.page.locator('#price-rows')
-        expect(rows).to_contain_text('Proposé, à valider')
-        rows.locator('summary').click()
-        expect(rows.get_by_role('button', name='Utiliser dans la simulation')).to_have_count(0)
-        rows.get_by_label('Motif de la décision').fill('Tarif fictif de recette')
-        rows.get_by_role('button', name='Enregistrer la décision').click()
-        expect(rows.locator('summary')).to_contain_text('Validé')
-        rows.locator('summary').click()
+        expect(self.page.locator('#rows')).to_contain_text('I-avoir')
+
+        def credit(reference, amount):
+            self.page.locator('#credit-invoice').select_option(index=1)
+            for name, value in {'reference': reference, 'amount': amount, 'issued_date': '2020-03-01', 'reason': 'Remise fictive'}.items():
+                self.page.locator(f'#credit [name={name}]').fill(value)
+            self.page.locator('#credit button').click()
+
+        credit('AV-TROP', '401')
+        expect(self.page.locator('#notice')).to_contain_text('Avoir supérieur au solde restant dû')
+        expect(self.page.locator('#rows')).not_to_contain_text('avoirs')
+        credit('AV-PARTIEL', '150')
+        expect(self.page.locator('#rows')).to_contain_text('avoirs 150')
+        expect(self.page.locator('#totals tr').first.locator('td')).to_have_text(['EUR', '400', '150', '0', '250', '250'])
+        self.shots('credit', '#avoirs')
+        credit('AV-SOLDE', '250')
+        expect(self.page.locator('#rows')).to_contain_text('Soldée')
+        expect(self.page.locator('#credit-invoice option')).to_have_count(1)
+        self.assertEqual(self.errors, [])
+
+    def shots(self, name, target):
+        """No page overflow at phone and desktop widths; screenshots only when DSIG_SHOTS names a directory."""
         for width in (360, 1440):
             self.page.set_viewport_size({'width': width, 'height': 900})
-            self.assertFalse(self.page.evaluate('document.documentElement.scrollWidth>innerWidth+1'), width)
+            self.assertFalse(self.page.evaluate('document.documentElement.scrollWidth>innerWidth+1'), (name, width))
             if os.environ.get('DSIG_SHOTS'):
-                self.page.locator('#grille-tarifaire').screenshot(path=f"{os.environ['DSIG_SHOTS']}/price-{width}.png")
-        rows.get_by_role('button', name='Utiliser dans la simulation').click()
-        expect(self.page.locator('#saas-form [name=unit_price]')).to_have_value('20.00')
-        self.page.locator('#saas-form [name=quantity]').fill('3')
-        self.page.locator('#saas-form').get_by_role('button', name='Simuler les revenus').click()
-        expect(self.page.locator('#saas-results')).to_contain_text('60.00 EUR')
-        self.assertEqual(self.errors, [])
+                self.page.locator(target).screenshot(path=f"{os.environ['DSIG_SHOTS']}/{name}-{width}.png")
 
     def test_anonymous_private_routes_and_crm_workspace(self):
         # A public static shell must not grant access to private records.
@@ -1792,6 +1794,39 @@ class BrowserTests(unittest.TestCase):
         expect(self.page.locator('h1')).to_have_text('Énergie Recherche fictive')
         expect(self.page.get_by_role('searchbox',name='Recherche globale')).to_be_visible()
         self.assert_responsive('/client.html topbar')
+        self.assertEqual(self.errors, [])
+
+    def test_price_grid_journey(self):
+        from test_business_routes import BusinessServer
+        api = BusinessServer(self)
+        self.page.goto(api.origin + '/crm.html')
+        self.page.locator('#token').fill(api.admin_token)
+        self.page.locator('#login-form button').click()
+        expect(self.page.locator('#price-rows')).to_contain_text('Aucun tarif enregistré')
+        form = self.page.locator('#price-form')
+        form.locator('[name=product_id]').select_option('makitiplus')
+        form.locator('[name=currency]').select_option('EUR')
+        for name, value in {'label': 'Standard', 'unit_price': '20', 'valid_from': '2020-01-01', 'valid_until': '2099-12-31'}.items():
+            form.locator(f'[name={name}]').fill(value)
+        form.get_by_role('button').click()
+        rows = self.page.locator('#price-rows')
+        expect(rows).to_contain_text('Proposé, à valider')
+        rows.locator('summary').click()
+        expect(rows.get_by_role('button', name='Utiliser dans la simulation')).to_have_count(0)
+        rows.get_by_label('Motif de la décision').fill('Tarif fictif de recette')
+        rows.get_by_role('button', name='Enregistrer la décision').click()
+        expect(rows.locator('summary')).to_contain_text('Validé')
+        rows.locator('summary').click()
+        for width in (360, 1440):
+            self.page.set_viewport_size({'width': width, 'height': 900})
+            self.assertFalse(self.page.evaluate('document.documentElement.scrollWidth>innerWidth+1'), width)
+            if os.environ.get('DSIG_SHOTS'):
+                self.page.locator('#grille-tarifaire').screenshot(path=f"{os.environ['DSIG_SHOTS']}/price-{width}.png")
+        rows.get_by_role('button', name='Utiliser dans la simulation').click()
+        expect(self.page.locator('#saas-form [name=unit_price]')).to_have_value('20.00')
+        self.page.locator('#saas-form [name=quantity]').fill('3')
+        self.page.locator('#saas-form').get_by_role('button', name='Simuler les revenus').click()
+        expect(self.page.locator('#saas-results')).to_contain_text('60.00 EUR')
         self.assertEqual(self.errors, [])
 
     def test_crm_kanban_pipeline(self):

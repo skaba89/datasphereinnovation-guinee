@@ -3,6 +3,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from urllib.parse import urlsplit,parse_qs
 import sqlite3
+import credit_notes
 
 KINDS=('CONTRAT','FACTURE','CRA','RELANCE','RENOUVELLEMENT')
 
@@ -14,7 +15,7 @@ def snapshot(db,today,horizon_days=30):
     for r in db.execute("SELECT id,contract_ref,end_date FROM missions WHERE status='ACTIVE' AND end_date<=?",(horizon,)):
         add('CONTRAT',r['id'],r['contract_ref'],r['end_date'])
     for r in db.execute('SELECT i.id,i.reference,i.amount,i.due_date,q.currency FROM invoices i JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id WHERE i.due_date<=?',(horizon,)):
-        paid=sum((Decimal(p[0]) for p in db.execute('SELECT amount FROM payments WHERE invoice_id=?',(r['id'],))),Decimal(0));balance=Decimal(r['amount'])-paid
+        balance=credit_notes.balance(db,r['id'],r['amount'])
         if balance>0:add('FACTURE',r['id'],r['reference'],r['due_date'],f'{balance} {r["currency"]} restant')
     for r in db.execute("SELECT a.id,a.work_date,m.contract_ref FROM activity a JOIN missions m ON m.id=a.mission_id WHERE a.status='SOUMIS' AND a.work_date<=?",(now,)):
         add('CRA',r['id'],r['contract_ref'],r['work_date'],'CRA soumis à valider')
