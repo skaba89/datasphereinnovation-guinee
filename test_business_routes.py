@@ -45,6 +45,9 @@ for line in textwrap.dedent('''
     GET ACR requests
     GET ADCPK quotes quotes/ID/pdf
     GET ADC tenders
+    GET ADC crm/price-grid
+    POST AC crm/price-grid
+    POST A crm/price-grid/ID/decision
     GET ACRP consultants
     GET AR recruitment
     GET ADPKF missions missions/eligible missions/ID/activity missions/ID/renewals

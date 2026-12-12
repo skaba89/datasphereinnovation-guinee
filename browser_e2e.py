@@ -1525,6 +1525,39 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(self.context.request.get('/api/admin/client-portal',headers={'Authorization':'Bearer session'}).status,401)
         self.assertEqual(self.errors,[])
 
+    def test_price_grid_journey(self):
+        from test_business_routes import BusinessServer
+        api = BusinessServer(self)
+        self.page.goto(api.origin + '/crm.html')
+        self.page.locator('#token').fill(api.admin_token)
+        self.page.locator('#login-form button').click()
+        expect(self.page.locator('#price-rows')).to_contain_text('Aucun tarif enregistré')
+        form = self.page.locator('#price-form')
+        form.locator('[name=product_id]').select_option('makitiplus')
+        form.locator('[name=currency]').select_option('EUR')
+        for name, value in {'label': 'Standard', 'unit_price': '20', 'valid_from': '2020-01-01', 'valid_until': '2099-12-31'}.items():
+            form.locator(f'[name={name}]').fill(value)
+        form.get_by_role('button').click()
+        rows = self.page.locator('#price-rows')
+        expect(rows).to_contain_text('Proposé, à valider')
+        rows.locator('summary').click()
+        expect(rows.get_by_role('button', name='Utiliser dans la simulation')).to_have_count(0)
+        rows.get_by_label('Motif de la décision').fill('Tarif fictif de recette')
+        rows.get_by_role('button', name='Enregistrer la décision').click()
+        expect(rows.locator('summary')).to_contain_text('Validé')
+        rows.locator('summary').click()
+        for width in (360, 1440):
+            self.page.set_viewport_size({'width': width, 'height': 900})
+            self.assertFalse(self.page.evaluate('document.documentElement.scrollWidth>innerWidth+1'), width)
+            if os.environ.get('DSIG_SHOTS'):
+                self.page.locator('#grille-tarifaire').screenshot(path=f"{os.environ['DSIG_SHOTS']}/price-{width}.png")
+        rows.get_by_role('button', name='Utiliser dans la simulation').click()
+        expect(self.page.locator('#saas-form [name=unit_price]')).to_have_value('20.00')
+        self.page.locator('#saas-form [name=quantity]').fill('3')
+        self.page.locator('#saas-form').get_by_role('button', name='Simuler les revenus').click()
+        expect(self.page.locator('#saas-results')).to_contain_text('60.00 EUR')
+        self.assertEqual(self.errors, [])
+
     def test_anonymous_private_routes_and_crm_workspace(self):
         # A public static shell must not grant access to private records.
         paths = (
