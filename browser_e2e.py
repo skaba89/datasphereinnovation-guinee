@@ -1933,6 +1933,35 @@ class BrowserTests(unittest.TestCase):
         logout()
         self.assertEqual(self.errors, [])
 
+    def test_phone_sections_open_one_by_one(self):
+        from test_business_routes import BusinessServer
+        api = BusinessServer(self)
+        api.chain('mobile')
+        for page_name, link, content, limit in (('billing', '#creances', '#invoice', 6000), ('crm', '#saas-simulation', '#saas-form', 6000)):
+            with self.subTest(page=page_name):
+                self.page.set_viewport_size({'width': 360, 'height': 800})
+                self.page.goto(f'{api.origin}/{page_name}.html')
+                self.page.locator('#token').fill(api.admin_token)
+                self.page.locator('#login-form button').click()
+                expect(self.page.locator('#workspace')).to_be_visible()
+                height = self.page.evaluate('document.documentElement.scrollHeight')
+                print(json.dumps({'page': page_name, 'phone_height': height}))
+                self.assertLess(height, limit)
+                expect(self.page.locator(content)).to_be_hidden()
+                self.page.locator(f'.workflow-nav a[href="{link}"]').click()
+                expect(self.page.locator(content)).to_be_visible()
+                toggle = self.page.locator(f'{link} .section-toggle')
+                expect(toggle).to_have_attribute('aria-expanded', 'true')
+                toggle.focus()
+                self.page.keyboard.press('Enter')
+                expect(self.page.locator(content)).to_be_hidden()
+                self.assertFalse(self.page.evaluate('document.documentElement.scrollWidth>innerWidth+1'))
+                if os.environ.get('DSIG_SHOTS'):
+                    self.page.screenshot(path=f"{os.environ['DSIG_SHOTS']}/{page_name}-360.png", full_page=True)
+                self.page.set_viewport_size({'width': 1280, 'height': 900})
+                expect(self.page.locator(content)).to_be_visible()
+        self.assertEqual(self.errors, [])
+
     def test_consultant_live_search_and_server_pagination(self):
         for i in range(12):
             self.seed('/api/admin/consultants', {
