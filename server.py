@@ -68,11 +68,34 @@ def configured_origin():
     return origin
 
 
+# Database file -> (device, inode, SQLite schema version) last left complete by this process.
+SCHEMA_READY = {}
+
+
+def schema_state(db, target):
+    """Changes when the file is replaced or restored, and when any process alters a table or index."""
+    info = os.stat(target)
+    return info.st_dev, info.st_ino, db.execute('PRAGMA schema_version').fetchone()[0]
+
+
 def connect(path=None):
     target = DB if path is None else Path(path)
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     db = sqlite3.connect(target, timeout=10)
-    os.chmod(target, 0o600)
+    try:
+        os.chmod(target, 0o600)
+        key = os.path.abspath(target)
+        if SCHEMA_READY.get(key) != schema_state(db, target):
+            ensure_schema(db)
+            SCHEMA_READY[key] = schema_state(db, target)
+    except BaseException:
+        db.close()
+        raise
+    return db
+
+
+def ensure_schema(db):
+    """Create or complete every table and index. Costly: connect() runs it once per database state."""
     db.execute("""CREATE TABLE IF NOT EXISTS requests (
         id TEXT PRIMARY KEY, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         nom TEXT NOT NULL, org TEXT NOT NULL, email TEXT NOT NULL,
@@ -116,7 +139,6 @@ def connect(path=None):
     # outside any transaction and can open their own (BEGIN IMMEDIATE).
     if db.in_transaction:
         db.commit()
-    return db
 
 
 def guarded(method):
@@ -556,6 +578,9 @@ def backup_database(destination):
 class BoundedHTTPServer(ThreadingHTTPServer):
     """Cap simultaneous handlers; the reverse proxy must provide additional limits."""
     slots=BoundedSemaphore(32)
+    request_queue_size=128  # connections the system holds while every handler is busy
+    wait=0.5                # longest wait for a free handler
+    saturated=False
     def handle_error(self,request,client_address):
         # The default traceback carries the peer address and possibly request data.
         error = sys.exc_info()[1]
@@ -564,9 +589,25 @@ class BoundedHTTPServer(ThreadingHTTPServer):
         else:
             log_event('error', error=type(error).__name__)
     def process_request(self,request,client_address):
-        if not self.slots.acquire(blocking=False):self.shutdown_request(request);return
+        # Once a wait has failed, refuse at once until a handler is free: stuck clients must not stall the queue.
+        if not self.slots.acquire(timeout=0 if self.saturated else self.wait):
+            if not self.saturated:self.saturated=True;log_event('server_busy')
+            self.refuse(request);return
+        self.saturated=False
         try:super().process_request(request,client_address)
         except BaseException:self.slots.release();raise
+    def refuse(self,request):
+        """Explicit 503 instead of a dropped connection."""
+        body=json.dumps({'error':'Service momentanément indisponible.'},ensure_ascii=False).encode()
+        head=('HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: %d\r\n'
+              'Retry-After: 2\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n'%len(body)).encode()
+        try:
+            request.settimeout(0.05)
+            try:request.recv(65536)  # closing with unread input would reset the connection and lose the answer
+            except TimeoutError:pass
+            request.sendall(head+body)
+        except OSError:pass
+        self.shutdown_request(request)
     def process_request_thread(self,request,client_address):
         try:super().process_request_thread(request,client_address)
         finally:self.slots.release()
