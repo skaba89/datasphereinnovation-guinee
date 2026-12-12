@@ -180,7 +180,7 @@ class AcceptanceTests(unittest.TestCase):
             ('crm_read', 'directory', ('organizations.py', 'ORDER BY name_key,id LIMIT 25', 'AND 0 ORDER BY name_key,id LIMIT 25'), True),
             ('finance_reconciliation', 'ledger', ('billing.py', "x.update(paid=str(paid),balance=str(due),", "x.update(paid=str(paid),balance=str(due+1),"), True),
             ('finance_reconciliation', 'cash', ('treasury.py', "bucket(r[0])['received']+=Decimal(r[1])", "bucket(r[0])['received']+=2*Decimal(r[1])"), True),
-            ('finance_reconciliation', 'portal', ('client_portal.py', "balance=str(Decimal(item['amount'])-paid)", "balance=item['amount']"), True),
+            ('finance_reconciliation', 'portal', ('client_portal.py', "balance=str(Decimal(item['amount'])-paid-credit)", "balance=item['amount']"), True),
             ('documents_read', 'download', ('documents.py', 'h.end_headers();h.wfile.write(data);return', "h.end_headers();h.wfile.write(data[:-1]+b'x');return"), True),
             ('documents_read', 'denied', ('accounts.py', "'tenders':'RW','consultants':'R'}", "'tenders':'RW','consultants':'R','documents':'R'}"), False),
             ('rbac_negative', 'roles', ('accounts.py', "{'billing':'RW','missions':'R'}", "{'billing':'RW','missions':'R','requests':'R'}"), True),
