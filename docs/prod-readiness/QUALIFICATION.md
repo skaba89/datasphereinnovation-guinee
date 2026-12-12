@@ -79,7 +79,19 @@ Intégrité `ok`, aucun redémarrage.
 | Journal actuel, deux essais | 70 à 72 | 1 564 et 1 422 ms | 2 730 et 2 360 ms |
 | Journal WAL, deux essais | 89 | 407 et 533 ms | 907 et 1 220 ms |
 
-Sur trois essais à 100 avec #887, le seuil de 2 s est tenu deux fois : **non fiable**. WAL garde l'audit complet et tient le seuil, mais reste une expérience : les contrôles de démarrage PROD privés refusent ses fichiers annexes. Adoption soumise au responsable, avec essais d'arrêt brutal, de sauvegarde et de retour arrière.
+**Ce gain n'a pas été confirmé.** Essais suivants sur l'implémentation proposée (#894, `737ea53`, `synchronous=FULL` dans les deux modes), 18:05 à 18:25 UTC, seuil d'erreurs de 1 % et p95 de 2 s à 100 :
+
+| Mode | Essais à 100 | Erreurs (503) | p95 | p95 à 50 |
+|---|---:|---|---|---|
+| WAL | 4 | 3,1 %, 2,4 %, 0 %, 6,9 % | 2 163, 1 445, 1 181, 1 269 ms | 49 à 66 ms |
+| Journal actuel | 3 | 0 % | 1 450, 1 525, 1 187 ms | 117 à 223 ms |
+
+- WAL accélère nettement jusqu'à 50 utilisateurs. À 100, il échoue trois fois sur quatre.
+- Le journal actuel avec #887 tient le seuil dans ces trois essais ; il l'avait manqué une fois auparavant (2 534 ms).
+- Écarts importants entre essais identiques : hôte partagé, et cause des pics non établie. Le réglage de durabilité n'explique pas l'écart avec les premiers essais.
+- Arrêt brutal après la charge : intégrité `ok`, aucune ligne perdue, dans les deux modes.
+
+Recommandation : ne pas activer WAL. Capacité à retenir aujourd'hui : **50 utilisateurs simultanés**, avec #887.
 
 ## Répétition sur l'ensemble des PR de stabilisation
 
