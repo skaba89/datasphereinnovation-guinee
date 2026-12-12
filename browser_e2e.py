@@ -1208,6 +1208,40 @@ class BrowserTests(unittest.TestCase):
         expect(self.page.locator('#org-notice')).to_contain_text('Historique conservé')
         self.assertEqual(self.errors, [])
 
+    def test_client_ticket_reply_journey(self):
+        from test_business_routes import BusinessServer
+        api = BusinessServer(self)
+        chain = api.chain('reponse')
+        client = api.session('CLIENT', 'client-reponse', organization=chain['organization'])
+        api.ok('POST', '/api/admin/client-portal', {'title': 'Panne fictive', 'description': 'Accès impossible'}, client, 201)
+        self.page.goto(api.origin + '/alerts.html')
+        self.page.locator('#token').fill(api.admin_token)
+        self.page.locator('#login-form button').click()
+        self.page.locator('#kind').select_option('TICKET')
+        self.page.locator('#filter button').first.click()
+        expect(self.page.locator('#rows tr')).to_have_count(1)
+        expect(self.page.locator('#rows')).to_contain_text('Panne fictive')
+        self.page.goto(api.origin + '/crm.html')
+        self.page.locator('#token').fill(api.admin_token)
+        self.page.locator('#login-form button').click()
+        ticket = self.page.locator('#customer-success article').filter(has_text='Panne fictive')
+        ticket.get_by_label('Résolution du ticket (note interne)').fill('Note interne fictive')
+        ticket.get_by_label('Réponse visible par le client').fill('Accès rétabli')
+        for width in (360, 1440):
+            self.page.set_viewport_size({'width': width, 'height': 900})
+            self.assertFalse(self.page.evaluate('document.documentElement.scrollWidth>innerWidth+1'), width)
+        ticket.get_by_role('button', name='Résoudre le ticket client').click()
+        expect(ticket).to_contain_text('Réponse envoyée au client : Accès rétabli')
+        self.context.add_cookies([{'name': 'dsig_session', 'value': client, 'url': api.origin}])
+        self.page.goto(api.origin + '/client-portal.html')
+        self.page.locator('#kind').select_option('tickets')
+        expect(self.page.locator('#rows')).to_contain_text('Accès rétabli')
+        expect(self.page.locator('#rows')).not_to_contain_text('Note interne fictive')
+        if os.environ.get('DSIG_SHOTS'):
+            self.page.set_viewport_size({'width': 360, 'height': 900})
+            self.page.screenshot(path=f"{os.environ['DSIG_SHOTS']}/ticket-360.png", full_page=True)
+        self.assertEqual(self.errors, [])
+
     def test_crm_qualification_editor(self):
         self.page.goto('/crm.html')
         self.page.locator('#token').fill(server.ADMIN_TOKEN)
@@ -1343,7 +1377,7 @@ class BrowserTests(unittest.TestCase):
                     expect(self.page.locator('#report-rows')).to_contain_text('-1000')
                     expect(self.page.locator('#report-export')).to_be_enabled()
                 if module=='alerts':
-                    expect(self.page.locator('#alert-counts .count')).to_have_count(6)
+                    expect(self.page.locator('#alert-counts .count')).to_have_count(7)
                     self.page.locator('#horizon').select_option('60')
                     self.page.locator('#filter button').click()
                     expect(self.page.locator('#summary')).to_contain_text('60 jours')
