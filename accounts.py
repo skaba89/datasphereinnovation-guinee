@@ -1,6 +1,6 @@
 """Local named accounts with hashed random access keys and server-side RBAC."""
 import contact_mail
-import hashlib, secrets, json, re, sqlite3, uuid, time, os
+import hashlib, ipaddress, secrets, json, re, sqlite3, uuid, time, os
 from urllib.parse import urlsplit,parse_qs
 
 ROLES={
@@ -85,6 +85,22 @@ def session_cookie(h):
         cookie=SimpleCookie();cookie.load(h.headers.get('Cookie',''));value=cookie['dsig_session'].value
         return value if re.fullmatch(r'dsig_[A-Za-z0-9_-]{43}',value) else ''
     except (CookieError,KeyError):return ''
+
+def client_address(h):
+    """Visitor address for rate limits. X-Forwarded-For is read from the right, at the number of
+    trusted proxies only: what a visitor puts in front is ignored. The image always runs behind
+    one proxy; elsewhere the header is never read unless DSIG_TRUSTED_HOPS says so."""
+    peer=h.client_address[0]
+    hops=os.environ.get('DSIG_TRUSTED_HOPS','1' if os.environ.get('DSIG_CONTAINER')=='1' else '0')
+    if not re.fullmatch(r'[1-5]',hops):return peer
+    chain=[x.strip() for x in ','.join(h.headers.get_all('X-Forwarded-For') or []).split(',')]
+    try:address=ipaddress.ip_address(chain[-int(hops)])
+    except (ValueError,IndexError):return peer
+    # One IPv6 visitor usually holds a whole /64.
+    if address.version==6 and address.ipv4_mapped is None:
+        return str(ipaddress.ip_network((address,64),strict=False))
+    return str(address.ipv4_mapped if address.version==6 else address)
+
 
 def authorize(h,connect,bootstrap):
     import hmac
