@@ -28,6 +28,8 @@ VERIFIERS=dict(rehearsal=rec_signed_approval,operational=rec_operational_approva
 
 
 def value(name,pattern,letter='a'):
+    if name=='key_generation':
+        return '000001'
     length=int(pattern.split('{')[1].split('}')[0])
     letter='b' if name.startswith('target') else letter
     return ('sha256:' if pattern.startswith('sha256') else '')+letter*length

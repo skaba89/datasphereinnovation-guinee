@@ -50,6 +50,8 @@ class Paths:
     compose: Path = Path('/etc/dsig-rec')
     # Outside the registry (its inventory refuses unknown entries), same filesystem.
     generations: Path = Path('/etc/dsig-rec/key-generations')
+    # Registries replaced by a closed rotation, kept intact under their exposed or expired key.
+    retired: Path = Path('/etc/dsig-rec/key-generations-retired')
     transactions: tuple = (Path('/var/lib/dsig-rec-transaction/rehearsal'),
                            Path('/var/lib/dsig-rec-transaction/operational'))
 
@@ -145,6 +147,18 @@ def backup_key(raw):
     return decode(raw)['services']['dsig']['environment'][KEY]
 
 
+def retired_generations(paths, owner, new_key):
+    """Number of closed generations; a key that was ever in service can never come back."""
+    with directory(paths.retired, owner) as fd:
+        found = numbers(fd)
+    need(found == list(range(1, len(found) + 1)), 'retired_generation_gap')
+    for number in found:
+        with Registry(paths.retired / ('gen-%06d' % number) / 'releases', owner=owner) as store:
+            config = store.release(store.active()[0]['active_release'])[1]
+        need(key_bytes(backup_key(config)) != key_bytes(new_key), 'key_already_retired')
+    return len(found)
+
+
 def prepare(new_key, *, paths=Paths(), owner=0):
     """Publish the next generation, inactive. Create-only: an existing generation is never replaced."""
     try:
@@ -161,7 +175,7 @@ def prepare(new_key, *, paths=Paths(), owner=0):
             existing = numbers(root)
             # A single pending generation: its activation (or reviewed removal) comes first.
             need(not existing, 'generation_already_prepared')
-            generation = 1
+            generation = retired_generations(paths, owner, new_key) + 1
             releases = {k: reseal(*v, old, new_key) for k, v in source[2].items()}
             target = releases[source[0]['active_release']]
             revision = plan(manifest, config, target[1], installed_raw=installed, generation=generation,
@@ -194,37 +208,45 @@ def prepare(new_key, *, paths=Paths(), owner=0):
         return blocked('prepare', error)
 
 
+def inspect(store, compose, root, generation, *, anchor, revision_id, paths, owner):
+    """(registry in service, prepared registry) once every relation between them has been checked."""
+    need(type(generation) is int and 1 <= generation < 10**6, 'invalid_generation')
+    need(all(type(v) is str and re.fullmatch(HASH, v) for v in (anchor, revision_id)), 'invalid_digest')
+    need(generation in numbers(root), 'generation_missing')
+    source = snapshot(store)
+    manifest, config = source[2][source[0]['active_release']]
+    need(sha(config) == anchor, 'anchor_mismatch')
+    installed = read_private(compose, COMPOSE, owner)
+    need(installed == config, 'installed_configuration_differs')
+    path = paths.generations / ('gen-%06d' % generation)
+    with directory(path, owner) as fd:
+        need(set(os.listdir(fd)) == {'releases', 'revisions.json'}, 'unexpected_generation_entry')
+    chain = inspect_chain(path, anchor_hash=anchor, anchor_generation=generation - 1,
+                          expected_revision_id=revision_id, expected_generation=generation, owner=owner)
+    need(chain['status'] == 'PASS', 'revision_chain_rejected')
+    with Registry(path / 'releases', owner=owner) as staged:
+        found = snapshot(staged)
+    target = found[2][source[0]['active_release']][1]
+    compare(source, found, backup_key(config), backup_key(target))
+    revision = plan(manifest, config, target, installed_raw=installed, generation=generation,
+                    expected_source_sha256=anchor, expected_target_sha256=chain['head_config_sha256'])
+    need(revision['status'] == 'PASS' and revision['revision_id'] == revision_id, 'revision_rejected')
+    return source, found
+
+
 def verify(generation, *, anchor, revision_id, paths=Paths(), owner=0):
     """Re-check a prepared generation against the registry in service.
 
     ``anchor`` and ``revision_id`` come from the operator's record kept off the host.
     """
     try:
-        need(type(generation) is int and 1 <= generation < 10**6, 'invalid_generation')
-        need(all(type(v) is str and re.fullmatch(HASH, v) for v in (anchor, revision_id)), 'invalid_digest')
         with rec_registry_cli.exclusive_lock(paths.lock, owner), Registry(paths.registry, owner=owner) as store, \
                 directory(paths.compose, owner) as compose, directory(paths.generations, owner) as root:
-            need(generation in numbers(root), 'generation_missing')
-            source = snapshot(store)
-            manifest, config = source[2][source[0]['active_release']]
-            need(sha(config) == anchor, 'anchor_mismatch')
-            installed = read_private(compose, COMPOSE, owner)
-            need(installed == config, 'installed_configuration_differs')
-            path = paths.generations / ('gen-%06d' % generation)
-            with directory(path, owner) as fd:
-                need(set(os.listdir(fd)) == {'releases', 'revisions.json'}, 'unexpected_generation_entry')
-            chain = inspect_chain(path, anchor_hash=anchor, anchor_generation=generation - 1,
-                                  expected_revision_id=revision_id, expected_generation=generation, owner=owner)
-            need(chain['status'] == 'PASS', 'revision_chain_rejected')
-            with Registry(path / 'releases', owner=owner) as staged:
-                found = snapshot(staged)
-            target = found[2][source[0]['active_release']][1]
-            compare(source, found, backup_key(config), backup_key(target))
-            revision = plan(manifest, config, target, installed_raw=installed, generation=generation,
-                            expected_source_sha256=anchor, expected_target_sha256=chain['head_config_sha256'])
-            need(revision['status'] == 'PASS' and revision['revision_id'] == revision_id, 'revision_rejected')
+            source, found = inspect(store, compose, root, generation, anchor=anchor, revision_id=revision_id,
+                                    paths=paths, owner=owner)
+            active = source[0]['active_release']
             return dict(status='PASS', phase='verify', generation=generation, releases=sorted(found[2]),
-                        active_release=source[0]['active_release'], revision_id=revision_id,
-                        target_configuration_sha256=sha(target), **FLAGS)
+                        active_release=active, revision_id=revision_id,
+                        target_configuration_sha256=sha(found[2][active][1]), **FLAGS)
     except ERRORS as error:
         return blocked('verify', error)

@@ -20,17 +20,20 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 import rec_approval_replay
 import rec_authority_provision as provision
+import rec_key_generation as key_generations
+import rec_key_rotation as rotation
 import rec_operational_executor as executor
 import rec_operational_ledger
 import rec_operational_orchestrator as orch
 from prod_authorization import canonical as sign_bytes
 from rec_business_evidence import CHECKS
+from rec_key_rotation_approval import ACTIVATE as KEY_ACTIVATE, ROLLBACK as KEY_ROLLBACK
 from rec_operational_approval import PURPOSE as OPERATIONAL
 from rec_promotion_plan import REQUIRED
 from rec_registry_cli import exclusive_lock
@@ -44,9 +47,11 @@ from rec_transaction_journal import digest
 SOURCE, TARGET = 'a' * 40, 'b' * 40
 BASE = 'dsig-lab:base'
 P = orch.Paths()
+K = rotation.Paths()
 STATE = P.journal.parent
 NOW = '%Y-%m-%dT%H:%M:%SZ'
 BACKUP_KEY = Fernet.generate_key().decode()
+NEW_KEY = Fernet.generate_key().decode()
 INSERT = ("import sqlite3;d=sqlite3.connect('/app/data/requests.sqlite3');"
           "d.execute(\"INSERT OR IGNORE INTO requests(id,nom,org,email,besoin,solution,message) "
           "VALUES('lab','n','o','e@example.invalid','b','s','m')\");d.commit()")
@@ -161,11 +166,11 @@ class World:
         for cid in rec_ids():
             docker('rm', '-f', cid)
         for path in (P.registry, P.evidence, P.qualification, P.rehearsal_ledger.parent, P.operational_ledger.parent,
-                     P.revocations, STATE):
+                     P.revocations, K.generations, K.retired, STATE):
             shutil.rmtree(path, ignore_errors=True)
         for path in (P.compose, P.registry, P.evidence, P.qualification, STATE, P.journal, P.operational,
                      P.archive, P.backups, P.rehearsal_ledger.parent, P.operational_ledger.parent, P.revocations,
-                     P.lock.parent):
+                     P.lock.parent, K.generations, K.retired):
             private(path)
         write(P.lock, b'')
         rec_approval_replay.initialize(P.rehearsal_ledger)
@@ -275,12 +280,12 @@ class World:
         if (P.registry / 'active.json').read_bytes() != self.pointer:
             raise AssertionError('pointer bytes not restored')
 
-    def crash(self, name, replacement, call):
+    def crash(self, name, replacement, call, *, owner=orch):
         """Really die at a chosen point, in a child process."""
         pid = os.fork()
         if pid == 0:
             try:
-                with patch.object(orch, name, replacement):
+                with patch.object(owner, name, replacement):
                     call()
             finally:
                 os._exit(1)
@@ -571,12 +576,190 @@ def restart_after_interrupt(w):
     return dict(state=w.state(), status=r['status'], reason=r['reason'])
 
 
+class KeyWorld(World):
+    """Same deployment, with a registry sealed under a new backup key already prepared."""
+
+    def __init__(self):
+        super().__init__()
+        done = self.ok(key_generations.prepare(NEW_KEY))
+        self.prepared = done['generation'], done['anchor_sha256'], done['revision_id']
+        self.before = self.files()
+        self.r = rotation.Rotation(self.a)
+
+    def files(self):
+        return {str(p): p.read_bytes() for p in [*P.registry.rglob('*'), P.compose / orch.COMPOSE] if p.is_file()}
+
+    def key_envelope(self, **options):
+        self.ok(self.r.prepare(*self.prepared))
+        return self.keys.bound('operational', KEY_ACTIVATE, self.ok(self.r.bindings())['bindings'], **options)
+
+    def key_activated(self):
+        return self.ok(self.r.activate(self.key_envelope()))
+
+    def key_back(self, reason=None):
+        if reason:
+            self.ok(self.r.request_rollback(reason))
+        bindings = self.ok(self.r.rollback_bindings())['bindings']
+        self.ok(self.r.rollback(self.keys.bound('operational', KEY_ROLLBACK, bindings)))
+        if self.files() != self.before:
+            raise AssertionError('registry or configuration bytes not restored')
+
+    def key_facts(self):
+        name = {BACKUP_KEY: 'old', NEW_KEY: 'new'}.get
+        ids = rec_ids()
+        env = json.loads(docker('inspect', ids[0]))[0]['Config']['Env'] if len(ids) == 1 else []
+        sealed = {key_generations.backup_key(p.read_bytes()) for p in P.registry.glob('*/compose.approved.json')}
+        return dict(state=self.r.status().get('journal_state'), registry=name(*sealed) if len(sealed) == 1 else 'mixed',
+                    config=name(key_generations.backup_key((P.compose / orch.COMPOSE).read_bytes())),
+                    runtime=next((name(v.split('=', 1)[1]) for v in env if v.startswith('DSIG_BACKUP_KEY=')), None),
+                    untouched=ids == [self.cid])
+
+
+OLD_KEY = dict(registry='old', config='old', runtime='old')
+KEY_DONE = dict(registry='new', config='new', runtime='new', state='COMMITTED', untouched=False)
+KEY_NOTHING = dict(OLD_KEY, untouched=True)
+KEY_BACK = dict(OLD_KEY, state='ROLLED_BACK', untouched=False)
+
+
+def opened_by(path):
+    found = []
+    for name, key in (('old', BACKUP_KEY), ('new', NEW_KEY)):
+        try:
+            Fernet(key).decrypt(path.read_bytes())
+            found.append(name)
+        except InvalidToken:
+            pass
+    return found
+
+
+@scenario(dict(KEY_DONE, archives=[['old'], ['new']], image_prepare='previous_transaction_not_archived',
+               next_backup=['new'], old_key_again='key_already_retired'), kind=KeyWorld)
+def key_nominal(w):
+    """Rotate, close, then let the ordinary image transaction run on the registry left behind."""
+    done = w.key_activated()
+    blocked = w.o.prepare(TARGET)['reason']
+    closed = w.ok(w.r.commit(w.keys.business(done)))
+    facts, folder = w.key_facts(), K.backups / done['transaction_id']
+    archives = [opened_by(folder / n) for n in ('archive.dsigbak', closed['archive'])]
+    w.ok(w.r.archive())
+    again = key_generations.prepare(BACKUP_KEY)['reason']
+    w.ok(w.o.prepare(TARGET))
+    w.ok(w.o.backup())
+    exports = STATE / 'exports'
+    private(exports)
+    exported = exports / w.ok(w.o.export_backup(exports))['archive']
+    w.ok(w.o.abort())
+    return dict(facts, archives=archives, image_prepare=blocked, next_backup=opened_by(exported), old_key_again=again)
+
+
+@scenario(dict(KEY_NOTHING, state='PREPARED', reasons=['not_authorized'] * 4), kind=KeyWorld)
+def key_refused_signature(w):
+    good = w.key_envelope()
+    b = {k: v for k, v in good['payload'].items() if k in rotation.PATTERNS[KEY_ACTIVATE]}
+    bad = [w.keys.bound('rehearsal', KEY_ACTIVATE, b), w.keys.bound('operational', KEY_ACTIVATE, b, age=400),
+           w.keys.bound('operational', OPERATIONAL, b),
+           w.keys.bound('operational', KEY_ACTIVATE, dict(b, container_id='0' * 64))]
+    return dict(reasons=[w.r.activate(e)['reason'] for e in bad], **w.key_facts())
+
+
+@scenario(dict(KEY_DONE, reasons=['unexpected_state'] * 3), kind=KeyWorld)
+def key_replay(w):
+    envelope = w.key_envelope()
+    evidence = w.keys.business(w.ok(w.r.activate(envelope)))
+    reasons = [w.r.activate(envelope)['reason']]
+    w.ok(w.r.commit(evidence))
+    ids = rec_ids()
+    reasons += [w.r.commit(evidence)['reason'], w.r.activate(envelope)['reason']]
+    assert rec_ids() == ids
+    return dict(w.key_facts(), reasons=reasons)
+
+
+def key_killed(w, name, owner, sides):
+    envelope = w.key_envelope()
+    w.crash(name, die, lambda: w.r.activate(envelope), owner=owner)
+    w.r = rotation.Rotation(w.a)
+    facts = w.key_facts()
+    assert {k: facts[k] for k in sides} == sides and facts['state'] == 'ACTIVATING', facts
+    assert w.r.activate(envelope)['reason'] == 'unexpected_state'
+    w.key_back('runtime_failed')
+    return w.key_facts()
+
+
+@scenario(dict(KEY_NOTHING, state='ROLLED_BACK'), kind=KeyWorld)
+def key_interrupt_after_configuration(w):
+    return key_killed(w, 'exchange', rotation, dict(registry='old', config='new', runtime='old'))
+
+
+@scenario(dict(KEY_NOTHING, state='ROLLED_BACK'), kind=KeyWorld)
+def key_interrupt_after_registry(w):
+    return key_killed(w, 'run', w.r, dict(registry='new', config='new', runtime='old'))
+
+
+@scenario(KEY_BACK, kind=KeyWorld)
+def key_interrupt_after_replace(w):
+    return key_killed(w, 'wait_healthy', w.r, dict(registry='new', config='new', runtime='new'))
+
+
+@scenario(dict(KEY_BACK, reason='replacement_timeout', first='ROLLBACK_REQUIRED'), kind=KeyWorld)
+def key_docker_timeout(w):
+    def late(args, **kw):
+        subprocess.run(args, **kw)
+        raise subprocess.TimeoutExpired(args, kw['timeout'])
+    envelope = w.key_envelope()
+    w.r.run = lambda a: executor.execute(a, run=late)
+    reason = w.r.activate(envelope)['reason']
+    w.r.run = executor.execute
+    first = w.key_facts()['state']
+    w.key_back()
+    return dict(w.key_facts(), reason=reason, first=first)
+
+
+@scenario(dict(KEY_BACK, reason='readiness_failed', first='ROLLBACK_REQUIRED'), kind=KeyWorld)
+def key_failed_container(w):
+    """The replacement container stops right after its creation."""
+    def stopped(args):
+        done = executor.execute(args)
+        docker('kill', *rec_ids())
+        return done
+    envelope = w.key_envelope()
+    w.r.run = stopped
+    reason = w.r.activate(envelope)['reason']
+    w.r.run = executor.execute
+    first = w.key_facts()['state']
+    w.key_back()
+    return dict(w.key_facts(), reason=reason, first=first)
+
+
+@scenario(dict(KEY_DONE, reason='business_evidence_rejected'), kind=KeyWorld)
+def key_rollback_then_retry(w):
+    """Refused by the business checks, rolled back, archived, then rotated with the same generation."""
+    reason = w.r.commit(w.keys.business(w.key_activated(), rbac_negative=False))['reason']
+    w.key_back('business_validation_failed')
+    assert w.key_facts()['state'] == 'ROLLED_BACK'
+    w.ok(w.r.archive())
+    w.ok(w.r.commit(w.keys.business(w.key_activated())))
+    return dict(w.key_facts(), reason=reason)
+
+
+@scenario(dict(state='MANUAL_REQUIRED', reason='manual_required', archive='BLOCKED'), kind=KeyWorld)
+def key_container_lost(w):
+    """Killed mid-replacement with the REC container gone: nothing may be guessed."""
+    def lose(args):
+        docker('rm', '-f', w.cid)
+        os._exit(9)
+    envelope = w.key_envelope()
+    w.crash('run', lose, lambda: w.r.activate(envelope), owner=w.r)
+    w.r = rotation.Rotation(w.a)
+    reason = w.r.request_rollback('runtime_failed')['reason']
+    return dict(w.key_facts(), reason=reason, archive=w.r.archive()['status'])
+
+
 def main(commit, only):
     if os.environ.get('DSIG_LAB') != 'private-daemon' or not Path('/.dockerenv').exists() or os.geteuid() != 0:
         raise SystemExit('disposable lab only')
     if docker('ps', '-aq') or docker('volume', 'ls', '-q'):
         raise SystemExit('the lab daemon must start empty')
-    orch.HEALTH_TIMEOUT = 20
+    orch.HEALTH_TIMEOUT = rotation.HEALTH_TIMEOUT = 20
     docker('network', 'create', 'edge')
     docker('run', '-d', '--name', 'neighbour', '--network', 'edge', '--entrypoint', 'sleep', BASE, 'infinity')
     docker('create', '--name', 'dsig-prod-app-1', '--label', 'com.docker.compose.project=dsig-prod',
@@ -589,7 +772,8 @@ def main(commit, only):
             continue
         started, observed, status = time.monotonic(), None, 'FAIL'
         try:
-            w = World(**options)
+            options = dict(options)
+            w = options.pop('kind', World)(**options)
             facts = fn(w)
             observed = {k: facts.get(k) for k in expected}
             same, row = protected() == w.protected, w.row()
