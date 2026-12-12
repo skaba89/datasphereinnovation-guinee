@@ -1993,6 +1993,15 @@ class BrowserTests(unittest.TestCase):
                 toggle.focus()
                 self.page.keyboard.press('Enter')
                 expect(self.page.locator(content)).to_be_hidden()
+                # Closing at once must last: the hashchange of the same click arrives later.
+                self.page.evaluate('''async link=>{
+                    history.replaceState(null,'',location.pathname);
+                    const late=new Promise(done=>addEventListener('hashchange',()=>setTimeout(done),{once:true}));
+                    document.querySelector(`.workflow-nav a[href="${link}"]`).click();
+                    document.querySelector(`${link} .section-toggle`).click();
+                    await late}''', link)
+                expect(toggle).to_have_attribute('aria-expanded', 'false')
+                expect(self.page.locator(content)).to_be_hidden()
                 self.assertFalse(self.page.evaluate('document.documentElement.scrollWidth>innerWidth+1'))
                 if os.environ.get('DSIG_SHOTS'):
                     self.page.screenshot(path=f"{os.environ['DSIG_SHOTS']}/{page_name}-360.png", full_page=True)

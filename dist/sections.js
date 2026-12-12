@@ -13,7 +13,9 @@ addEventListener('load',()=>{
   set(section,'#'+section.id===location.hash);
  }
  function reveal(hash){const target=hash.length>1&&document.getElementById(decodeURIComponent(hash.slice(1))),section=target&&target.closest('.workflow-section');if(section&&buttons.has(section))set(section,true)}
- document.addEventListener('click',e=>{const link=e.target.closest('a[href^="#"]');if(link)reveal(link.hash)});
- addEventListener('hashchange',()=>reveal(location.hash));
+ // Un clic ouvre la section tout de suite ; le hashchange du même clic arrive plus tard et ne doit pas la rouvrir.
+ let clicked='';
+ document.addEventListener('click',e=>{const link=e.target.closest('a[href^="#"]');if(link){clicked=link.hash;reveal(clicked)}});
+ addEventListener('hashchange',()=>{if(location.hash!==clicked)reveal(location.hash);clicked=''});
  narrow.addEventListener('change',()=>{if(!narrow.matches)for(const section of buttons.keys())set(section,true)});
 });
