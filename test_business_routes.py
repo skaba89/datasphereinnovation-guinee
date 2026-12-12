@@ -54,17 +54,17 @@ for line in textwrap.dedent('''
     GET ADKU direction direction/reporting direction/weekly-report direction/financial-consolidation direction/reconciliation
     GET ADKU direction/saas-monthly direction/saas-commercial direction/saas-renewals direction/customer-success
     GET ADKU direction/customer-growth direction/partners direction/partner-commissions direction/partner-profitability direction/partner-targets
-    GET A accounts documents documents/ID
+    GET A accounts documents documents/ID documents/ID/publication
     GET AU audit
     GET AD alerts notifications
     GET N my-activity
-    GET L client-portal
+    GET L client-portal client-portal/documents/ID
     POST AC crm crm/appointments crm/tasks crm/emails crm/emails/preview crm/organizations crm/organizations/ID/convert
     POST AC crm/saas-simulation crm/saas-offers crm/saas-offers/ID/decision crm/saas-subscriptions/ID/renewal-contact
     POST AC crm/customer-success crm/customer-success/ID/resolve crm/customer-growth crm/customer-growth/survey crm/customer-growth/ID/close crm/partners
     POST A crm/email-templates crm/saas-subscriptions crm/saas-subscriptions/ID/billing crm/saas-subscriptions/ID/decision
     POST AC requests/ID/convert quotes quotes/ID/contract quotes/ID/transmission tenders
-    POST A requests/ID/erase accounts documents
+    POST A requests/ID/erase accounts documents documents/ID/publication
     POST AR consultants recruitment
     POST AP missions missions/ID/activity missions/ID/team missions/ID/renewals
     POST AF billing/milestones billing/invoices billing/payments billing/schedule billing/reminders billing/planned-expenses
@@ -364,7 +364,9 @@ class TenantIsolationTests(unittest.TestCase):
                 for kind, ident in o.items():
                     for actor in ('client-', 'consultant-'):
                         code, body = self.s.call(method, path.replace('ID', ident), None if method == 'GET' else {}, self.s.sessions[actor + other])
-                        self.assertEqual(code, 403, (route, kind))
+                        # The portal route is the client's own: an unpublished document does not exist there.
+                        portal = actor == 'client-' and '/client-portal/' in path
+                        self.assertEqual(code, 404 if portal else 403, (route, kind))
                         self.assertNotIn(b'%PDF', body)
         self.assertEqual(self.s.fingerprint(), before)
 

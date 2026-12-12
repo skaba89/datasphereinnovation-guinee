@@ -8,6 +8,8 @@ from decimal import Decimal
 from urllib.parse import parse_qs,urlsplit
 import accounts
 import crm
+import document_publications
+import documents
 
 
 def schema(db):
@@ -25,9 +27,8 @@ def records(db,org,kind):
     if kind not in ('contracts','subscriptions','invoices','tickets','documents'):
         raise ValueError('invalid projection')
     if kind=='documents':
-        # Contract classification alone is not consent to publish metadata.
-        # Deny until explicit per-version publication and revocation are implemented.
-        return []
+        # Contract classification alone is not consent to publish, even metadata.
+        return document_publications.visible(db,org)
     if kind=='contracts':
         return [dict(r) for r in db.execute("""SELECT m.contract_ref AS reference,q.title,m.start_date,m.end_date,m.status
             FROM missions m JOIN quotes q ON q.id=m.quote_id AND q.opportunity_id=m.opportunity_id
@@ -75,6 +76,31 @@ def records(db,org,kind):
         WHERE t.organization_id=? ORDER BY t.opened_on DESC,t.id""",(org,))]
 
 
+def bound_organization(db,h):
+    """Recheck binding, current session and MFA inside the same transaction as access."""
+    return db.execute("""SELECT o.id,o.name FROM client_accounts c JOIN organizations o ON o.id=c.organization_id
+        JOIN accounts a ON a.id=c.account_id JOIN mfa m ON m.account_id=a.id AND m.enabled=1
+        JOIN credentials k ON k.account_id=a.id JOIN sessions s ON s.account_id=a.id
+        WHERE a.id=? AND a.enabled=1 AND a.role='CLIENT' AND o.kind='CLIENT'
+        AND s.token_hash=? AND s.expires>?""",(h.actor_id,accounts.digest(accounts.session_cookie(h)),int(time.time()))).fetchone()
+
+
+def download(h,connect):
+    """One published version. Unknown, unpublished, revoked and foreign documents get the same answer."""
+    if not h.admin_authorized():return
+    if h.role!='CLIENT' or h.headers.get('Authorization')!='Bearer session':
+        return h.json_response(403,{'error':'Session client nominative requise.'})
+    ident=h.path.rsplit('/',1)[1]
+    with connect() as db:
+        db.row_factory=sqlite3.Row
+        db.execute('BEGIN')
+        org=bound_organization(db,h)
+        if not org:return h.json_response(403,{'error':'Rattachement client ou session invalide.'})
+        row=document_publications.readable(db,org['id'],ident)
+    if not row:return h.json_response(404,{'error':'Document introuvable.'})
+    return documents.send(h,connect,row,'DOCUMENT_TELECHARGE_CLIENT')
+
+
 def handle(h,connect,method):
     if not h.admin_authorized():return
     if h.role!='CLIENT' or h.headers.get('Authorization')!='Bearer session':
@@ -97,12 +123,7 @@ def handle(h,connect,method):
     with connect() as db:
         db.row_factory=sqlite3.Row
         db.execute('BEGIN IMMEDIATE' if method=='POST' else 'BEGIN')
-        # Recheck binding, current session and MFA inside the same transaction as access.
-        org=db.execute("""SELECT o.id,o.name FROM client_accounts c JOIN organizations o ON o.id=c.organization_id
-            JOIN accounts a ON a.id=c.account_id JOIN mfa m ON m.account_id=a.id AND m.enabled=1
-            JOIN credentials k ON k.account_id=a.id JOIN sessions s ON s.account_id=a.id
-            WHERE a.id=? AND a.enabled=1 AND a.role='CLIENT' AND o.kind='CLIENT'
-            AND s.token_hash=? AND s.expires>?""",(h.actor_id,accounts.digest(accounts.session_cookie(h)),int(time.time()))).fetchone()
+        org=bound_organization(db,h)
         if not org:return h.json_response(403,{'error':'Rattachement client ou session invalide.'})
         if method=='GET':
             items=[r for r in records(db,org['id'],kind) if q in ' '.join(str(v) for v in r.values()).casefold()]

@@ -55,6 +55,7 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 | RH : recrutement | `recruitment` | recruitment | SRV recruitment_route | test_recruitment | — | — | n/a | recruitment_lifecycle | test_recruitment |
 | Appels d'offres | `tenders` | tenders | SRV tender_lifecycle | X | — | — | n/a | tender_pipeline | SRV |
 | Documents chiffrés | `documents` | documents | SRV private_documents | T (liens croisés), X | P | K | T, B | private_document_lifecycle | SRV document_rotation |
+| Publication de documents au client | `documents/ID/publication`, `client-portal/documents/ID` | documents, client-portal | test_client_documents | test_client_documents (CV, mauvais destinataire, antivirus, intégrité) | — | test_client_documents (une publication active par version) | T, test_client_documents | client_portal_session | test_client_documents |
 | Alertes, notifications | `alerts`, `notifications` | alerts, notifications | SRV business_alerts | SRV scheduled_notifications | — | — | n/a | contract_renewal_alerts | test_notification_automation |
 | Direction, reporting | `direction*` | direction, rapport | SRV direction_and_backup | test_weekly_report | — | — | n/a | weekly_report_page | test_weekly_report |
 | Contenu public servi | fichiers `dist/` | 8 pages publiques | B cms_read (octets et en-têtes) | SRV font_assets_allowlisted | n/a | n/a | B (fichiers non publiés) | public_pages_responsive | SRV |
@@ -72,7 +73,7 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 | Envoi d'e-mails commerciaux | Absent : message préparé puis ouvert dans la messagerie du commercial. |
 | RH : congés, paie | Absents. |
 | Méthodes DELETE / PUT | Non implémentées (501), preuve `test_unknown_methods_and_paths`. |
-| Client : dépôt ou téléchargement de document | Absent du portail. |
+| Client : dépôt de document | Absent du portail. Le téléchargement existe pour les seules versions publiées explicitement (contrats et devis). |
 
 ## Écarts connus, non corrigés
 
