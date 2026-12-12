@@ -3,7 +3,7 @@
  const workspace=document.getElementById('workspace');if(!workspace)return;
  const REQUESTS={NOUVELLE:'Nouvelles',QUALIFIEE:'Qualifiées',EN_COURS:'En cours',GAGNEE:'Gagnées',PERDUE:'Perdues'};
  const STAGES={PROSPECT:'Prospect',QUALIFIE:'Qualifié',PROPOSITION:'Proposition',NEGOCIATION:'Négociation',GAGNE:'Gagné',EN_MISSION:'En mission',TERMINE:'Terminé',PERDU:'Perdu'};
- const KINDS={CONTRAT:'Contrat',FACTURE:'Facture',CRA:'CRA',RELANCE:'Relance',RENOUVELLEMENT:'Renouvellement'};
+ const KINDS={CONTRAT:'Contrat',FACTURE:'Facture',CRA:'CRA',RELANCE:'Relance',RENOUVELLEMENT:'Renouvellement',TICKET:'Ticket client'};
  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
  const svg=(tag,attrs)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n};
  const cockpit=el('section','cockpit');cockpit.id='cockpit';cockpit.setAttribute('aria-labelledby','cockpit-title');
