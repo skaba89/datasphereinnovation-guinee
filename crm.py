@@ -5,6 +5,7 @@ import sqlite3
 import uuid
 import calendar
 import accounts
+import lead_scoring
 from decimal import Decimal, ROUND_HALF_UP
 from datetime import date, timedelta
 from urllib.parse import parse_qs, urlsplit
@@ -13,6 +14,8 @@ STATUSES=("PROSPECT","QUALIFIE","PROPOSITION","NEGOCIATION","GAGNE","EN_MISSION"
 FIELDS={"company":180,"contact":120,"email":254,"title":180,"mode":20,"skills":1000,
         "consultant_id":36,"next_action":500,"followup":10,"notes":2000,"status":30}
 
+# The score is computed, not stored: sorting reads every filtered row, hence a bound.
+SCORE_SORT_LIMIT = 5000
 CRITERIA = ('need', 'budget', 'decision_maker', 'timeline')
 QUALIFICATION_DEFAULT = dict.fromkeys(CRITERIA, 'UNKNOWN') | {'demo_status': 'NONE', 'demo_date': ''}
 
@@ -1156,16 +1159,22 @@ def handle(h,connect,method):
             page_size = int(query.get("page_size", ["25"])[0])
             if page_size not in (10, 25, 50): raise ValueError()
             if status and status not in STATUSES: raise ValueError()
+            sort=query.get('sort',['followup'])[0]
+            if sort not in ('followup','score'): raise ValueError()
         except ValueError: return h.json_response(400,{"error":"Filtre invalide."})
         where=" WHERE (?='' OR o.status=?) AND (instr(lower(o.company),lower(?))>0 OR instr(lower(o.title),lower(?))>0 OR instr(lower(o.skills),lower(?))>0)"
         args=(status,status,q,q,q)
         with connect() as db:
             db.row_factory=sqlite3.Row
             total=db.execute("SELECT count(*) FROM opportunities o"+where,args).fetchone()[0]
-            rows=[dict(r) for r in db.execute("SELECT o.*, c.name consultant_name,c.status consultant_status, coalesce(l.organization_id,'') organization_id, g.name organization_name FROM opportunities o LEFT JOIN consultants c ON c.id=o.consultant_id LEFT JOIN organization_links l ON l.opportunity_id=o.id LEFT JOIN organizations g ON g.id=l.organization_id"+where+" ORDER BY (o.followup=''),o.followup,o.id LIMIT ? OFFSET ?",(*args,page_size, (page-1)*page_size))]
+            if sort=='score' and total>SCORE_SORT_LIMIT:return h.json_response(400,{'error':'Tri par score limité à %d dossiers : précisez les filtres.'%SCORE_SORT_LIMIT})
+            rows=[dict(r) for r in db.execute("SELECT o.*, c.name consultant_name,c.status consultant_status, coalesce(l.organization_id,'') organization_id, g.name organization_name FROM opportunities o LEFT JOIN consultants c ON c.id=o.consultant_id LEFT JOIN organization_links l ON l.opportunity_id=o.id LEFT JOIN organizations g ON g.id=l.organization_id"+where+" ORDER BY (o.followup=''),o.followup,o.id LIMIT ? OFFSET ?",(*args,*((SCORE_SORT_LIMIT,0) if sort=='score' else (page_size,(page-1)*page_size))))]
+            scores=lead_scoring.for_opportunities(db,[row['id'] for row in rows])
+            if sort=='score':rows=sorted(rows,key=lambda row:lead_scoring.sort_key(scores[row['id']]))[(page-1)*page_size:page*page_size]
             for row in rows:
                 qualification = db.execute('SELECT payload FROM opportunity_qualification WHERE opportunity_id=?', (row['id'],)).fetchone()
                 row['qualification'] = json.loads(qualification[0]) if qualification else QUALIFICATION_DEFAULT.copy()
+                row['lead_score'] = scores[row['id']]
                 row['qualification_score'] = sum(row['qualification'][key] == 'YES' for key in CRITERIA)
             counts=dict(db.execute("SELECT status,count(*) FROM opportunities GROUP BY status").fetchall())
         return h.json_response(200,{"items":rows,"counts":counts,"total":total})

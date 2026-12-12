@@ -1,0 +1,23 @@
+/* V292 lead score and V295 acquisition cockpit. */
+.lead-score{margin-top:8px;min-width:0;overflow-wrap:anywhere}
+/* The register scrolls inside its own frame: the opened detail keeps a readable width. */
+.lead-score[open]{min-width:270px}
+.lead-score summary{display:inline-block;white-space:nowrap;cursor:pointer;font-weight:700;color:#4d277e;background:#efeaf9;border:1px solid #ded6eb;border-radius:8px;padding:9px 12px;min-height:44px}
+.lead-score summary::before{content:'';display:inline-block;width:7px;height:7px;margin-right:9px;border-right:2px solid;border-bottom:2px solid;transform:translateY(-2px) rotate(-45deg)}
+.lead-score[open] summary::before{transform:translateY(-3px) rotate(45deg)}
+.lead-score p{margin:8px 0 0;white-space:normal}
+.lead-score ul{margin:4px 0 0;padding-left:18px}
+.lead-score li{margin:4px 0}
+.lead-score-notice{border-left:3px solid #7854ae;padding-left:8px;font-weight:600}
+.lead-score-title{font-weight:700}
+.acquisition-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:14px;margin:16px 0}
+.acquisition-card{display:flex;flex-direction:column;gap:4px;min-width:0;border:1px solid var(--app-border,#dedde8);border-radius:12px;padding:16px}
+.acquisition-card dt{font-weight:700}
+.acquisition-card dd{margin:0}
+.acquisition-value{font-size:30px;font-weight:800;line-height:1.2;color:#4e2b87;font-variant-numeric:tabular-nums}
+.acquisition-definition{font-size:13px;line-height:1.5;color:var(--app-muted,#5d586c)}
+.acquisition-block{margin-top:24px;min-width:0}
+.acquisition-block h3{margin:0 0 4px}
+.acquisition-block .table-wrap{margin-top:8px}
+.acquisition-compact table{min-width:0}
+.acquisition-compact th{white-space:normal}

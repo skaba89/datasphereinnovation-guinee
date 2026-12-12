@@ -42,6 +42,7 @@ for line in textwrap.dedent('''
     GET ADC crm crm/appointments crm/tasks crm/email-templates crm/emails crm/search crm/organizations
     GET ADC crm/organizations/ID/overview crm/catalogue crm/saas-offers crm/saas-subscriptions crm/saas-subscriptions/ID/billing
     GET ADC crm/saas-commercial crm/saas-renewals crm/customer-success crm/customer-growth crm/partners
+    GET ADC crm/acquisition
     GET ACR requests
     GET ADCPK quotes quotes/ID/pdf
     GET ADC tenders
