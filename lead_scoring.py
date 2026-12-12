@@ -197,7 +197,7 @@ EMPTY = {'mode': '', 'status': '', 'qualification': {}, 'organization_kind': '',
 LINKS = '''SELECT x.oid,x.rid,max(x.origin),r.besoin,r.solution,r.message,r.email<>'' FROM (
     SELECT opportunity_id oid,request_id rid,outcome='CREATED' origin FROM request_leads
     UNION ALL SELECT opportunity_id,request_id,1 FROM request_opportunities) x JOIN requests r ON r.id=x.rid
-    WHERE x.oid IN ({marks}) GROUP BY x.oid,x.rid ORDER BY r.created_at,r.id'''
+    WHERE x.oid IN ({marks}) GROUP BY x.oid,x.rid ORDER BY r.created_at,r.rowid'''
 PRIORITIES = 'SELECT request_id,actor,priority FROM request_workflow_events WHERE request_id IN ({marks}) ORDER BY id'
 
 

@@ -5,6 +5,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import contact_import
 import server
 from test_business_routes import BusinessServer
 
@@ -172,9 +173,24 @@ class CockpitTests(unittest.TestCase):
         self.s.ok('POST', '/api/admin/crm', dict(company='Saisie', contact='', email='', title='T', mode='FORFAIT', skills='', consultant_id='',
                   next_action='', followup='', notes='', status='PROSPECT'), status=201)
         data = self.read()
-        self.assertEqual({x['label']: x['requests'] for x in data['origin']['items']}, {'Formulaire web': 1, 'Inconnue': 1})
+        self.assertEqual({x['label']: x['requests'] for x in data['origin']['items']}, {'Site public': 0, 'Formulaire de l’application': 1, 'Inconnue': 1})
         self.assertEqual((data['origin']['detail_recorded'], data['origin']['manual_opportunities']), (False, 1))
         self.assertEqual(self.counts(data)['prospects'], 1)
+
+    def test_public_site_transfer_is_its_own_channel_at_its_reception_day(self):
+        received = self.today - timedelta(days=5)
+        item = dict(id='11111111-1111-4111-8111-111111111111', created_at=f'{received} 10:00:00', besoin='Demande de devis', language='fr', nom='Contact fictif',
+                    org='Organisation fictive', email='public@example.invalid', telephone='', solution='', message='Besoin fictif')
+        with self.s.db() as db, db:
+            self.assertEqual(contact_import.import_item(db, item), 'IMPORTED')
+        self.submit()
+        data = self.read()
+        self.assertEqual({x['label']: x['requests'] for x in data['origin']['items']}, {'Site public': 1, 'Formulaire de l’application': 1, 'Inconnue': 0})
+        self.assertEqual(self.counts(data)['prospects'], 2)
+        data = self.read(f'?from={received}&to={received}')
+        self.assertEqual([x['requests'] for x in data['origin']['items']], [1, 0, 0])
+        row = next(x for x in self.s.ok('GET', '/api/admin/requests')['items'] if x['id'] == item['id'])
+        self.assertEqual((row['lead_score']['score'], row['lead_score']['documented']), (25, 25))
 
     def test_roles_and_anonymous(self):
         for role, code in (('ADMIN', 200), ('DIRECTION', 200), ('COMMERCIAL', 200), ('RH', 403), ('PROJET', 403), ('CONTROLE', 403),

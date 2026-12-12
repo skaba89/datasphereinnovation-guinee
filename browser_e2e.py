@@ -1813,7 +1813,7 @@ class BrowserTests(unittest.TestCase):
         summary.focus(); self.page.keyboard.press('Enter')
         expect(row.locator('.lead-score')).to_contain_text('qualification humaine obligatoire')
         expect(row.locator('.lead-score')).to_contain_text('Informations manquantes')
-        self.page.get_by_label('Tri',exact=True).select_option('score')
+        self.page.locator('#sort').select_option('score')
         expect(self.page.locator('#rows tr')).to_have_count(2)
         self.assert_responsive('/crm.html acquisition')
         # Empty period, refused period, unavailable service then retry.
@@ -1827,7 +1827,7 @@ class BrowserTests(unittest.TestCase):
         section.get_by_label('Au',exact=True).fill('2020-01-03')
         section.get_by_role('button',name='Réessayer').click()
         expect(section.locator('#acquisition-status')).to_contain_text('Aucune demande commerciale reçue')
-        section.get_by_label('Période',exact=True).select_option('30')
+        section.locator('#acquisition-preset').select_option('30')
         expect(section.locator('.acquisition-card')).to_have_count(7)
         self.page.locator('#logout').click()
         expect(section.locator('.acquisition-card')).to_have_count(0)

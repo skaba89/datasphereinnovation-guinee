@@ -24,7 +24,7 @@ APPLICATION = lead_scoring.APPLICATION
 QUALIFIED = ('QUALIFIE', 'PROPOSITION', 'NEGOCIATION', 'GAGNE', 'EN_MISSION', 'TERMINE')
 UNKNOWN = 'Non renseigné'
 DEFINITIONS = {
-    'requests': ('Demandes reçues', 'Demandes commerciales reçues par le formulaire pendant la période, hors candidatures spontanées ; les demandes anonymisées restent comptées.'),
+    'requests': ('Demandes reçues', 'Demandes commerciales reçues pendant la période, par le site public ou l’application, hors candidatures spontanées ; les demandes anonymisées restent comptées.'),
     'prospects': ('Prospects créés', 'Opportunités CRM créées par ces demandes, automatiquement ou par conversion. Une demande rattachée à une opportunité existante n’en crée pas.'),
     'qualified': ('Prospects qualifiés', 'Prospects ayant atteint l’étape Qualifié ou une étape ultérieure, même s’ils ont été perdus ensuite.'),
     'appointments': ('Avec rendez-vous', 'Prospects ayant au moins un rendez-vous planifié ou terminé ; les rendez-vous annulés sont exclus.'),
@@ -42,7 +42,7 @@ RATES = (
     ('prospect_to_lost', 'Prospects perdus', 'Prospects perdus ÷ prospects créés.'),
 )
 DELAY = 'Temps écoulé entre la réception et le premier changement de statut de la demande, en heures. Médiane des seules demandes déjà traitées.'
-ORIGIN = 'Seul le canal d’entrée est enregistré. La page, la campagne et le site d’origine ne le sont pas : ils sont inconnus.'
+ORIGIN = 'Seul le canal d’entrée est enregistré : site public (demandes transférées au CRM) ou formulaire de l’application. La page, la campagne et le site référent ne le sont pas : ils sont inconnus.'
 SECTOR = 'Secteur de la solution du catalogue citée dans la demande. Le secteur de l’organisation n’est pas enregistré.'
 
 
@@ -75,6 +75,8 @@ def compute(db, start, end):
             UNION SELECT opportunity_id,request_id FROM request_opportunities WHERE request_id IN ({cohort_sql})''', args * 2):
         origin[oid] = rid
     web = {r[0] for r in db.execute(f'SELECT request_id FROM request_leads WHERE request_id IN ({cohort_sql})', args)}
+    # contact_import.py audits each request brought from the public site; nothing else tells the channels apart.
+    public = {r[0] for r in db.execute("SELECT resource FROM access_events WHERE action='DEMANDE_IMPORTEE'")} & set(requests)
     attached = db.execute(f"SELECT count(*) FROM request_leads WHERE outcome='DUPLICATE' AND request_id IN ({cohort_sql})", args).fetchone()[0]
 
     among = lambda sql, values=(): {r[0] for r in db.execute(sql, values)} & set(origin)
@@ -131,7 +133,8 @@ def compute(db, start, end):
         'rates': [{'key': k, 'label': label, 'definition': text, **rate(*pairs[k])} for k, label, text in RATES],
         'attached_requests': attached, 'applications_excluded': applications,
         'origin': {'definition': ORIGIN, 'detail_recorded': False, 'manual_opportunities': manual, 'items': [
-            {'label': 'Formulaire web', 'requests': len(web)}, {'label': 'Inconnue', 'requests': len(requests) - len(web)}]},
+            {'label': 'Site public', 'requests': len(public)}, {'label': 'Formulaire de l’application', 'requests': len(web - public)},
+            {'label': 'Inconnue', 'requests': len(set(requests) - web - public)}]},
         'delay': {'definition': DELAY, 'treated': len(delays), 'untreated': len(requests) - len(delays),
                   'median_hours': round(median(delays), 1) if delays else None},
         'by_need': breakdown(lambda need, solution: need),
