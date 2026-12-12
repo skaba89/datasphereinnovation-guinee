@@ -86,6 +86,7 @@ def encrypted_backup(active, destination, served):
             if source.execute('PRAGMA page_count').fetchone()[0] * source.execute('PRAGMA page_size').fetchone()[0] > MAX_DB_BYTES:
                 raise ValueError('Base trop volumineuse pour ce mode de sauvegarde.')
             source.backup(target)
+            target.execute('PRAGMA journal_mode=DELETE')  # the copy inherits WAL; a backup must be one self-contained file
         verify(snapshot)
         if snapshot.stat().st_size > MAX_DB_BYTES: raise ValueError('Sauvegarde trop volumineuse.')
         write_new(path, key.encrypt(snapshot.read_bytes()))

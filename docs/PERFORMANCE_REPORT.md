@@ -46,3 +46,19 @@ que comme image de partage (`og:image`), pas chargée par la page.
 - Temps de réponse des API métier authentifiées en REC sous données réelles.
 - RPO et RTO réels de la sauvegarde et de la restauration (`docs/BACKUP_KEY_ROTATION.md`,
   `docs/GO_NO_GO_REC.md`).
+
+## Option : journal WAL de SQLite (désactivée par défaut)
+
+Chaque accès authentifié écrit une ligne d'audit ; avec le journal par défaut, cette écriture bloque les lecteurs.
+Avec `DSIG_SQLITE_WAL=1`, lecteurs et écriture ne se bloquent plus. `synchronous=FULL` est conservé dans les deux modes.
+
+- **Activer** : sauvegarde vérifiée, variable à `1`, redémarrage. Le mode est inscrit dans la base au démarrage et
+  l'événement `journal_mode` (`wanted`, `current`) confirme le résultat.
+- **Revenir** : retirer la variable et redémarrer. Le journal est replié dans le fichier unique. Si un autre processus
+  tient la base, le mode reste `wal` sans risque pour les données : `current` le signale, arrêter ce processus et redémarrer.
+- **Avant un retour à une image sans cette option** : revenir d'abord à `delete`, sinon la base reste en WAL.
+- **Ne jamais copier ni remplacer seulement `requests.sqlite3`** : `-wal` peut contenir des écritures confirmées, et un
+  ancien `-wal` ne doit pas rester à côté d'une base remplacée. Passer par `--backup` ou `--backup-encrypted`, dont les
+  copies sont toujours un fichier unique.
+
+Les fichiers Compose ne transmettent pas cette variable : l'activation reste une décision opérateur distincte.
