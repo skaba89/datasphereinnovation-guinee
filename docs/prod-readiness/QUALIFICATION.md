@@ -46,7 +46,7 @@ Seuils fixés avant les mesures. Utilisateur simulé : une requête, puis 0,5 à
 
 CPU maximal relevé 16 %, mémoire 26 Mo.
 
-**Application** (2 CPU, 512 Mo, 90 % lectures et 10 % écritures). Seuils : jusqu'à 50, erreurs < 0,1 % et p95 < 1 s ; à 100, erreurs < 1 % et p95 < 2 s. **PASS à 50, FAIL à 100.**
+**Application** (2 CPU, 512 Mo, 90 % lectures et 10 % écritures). Seuils : jusqu'à 50, erreurs < 0,1 % et p95 < 1 s ; à 100, erreurs < 1 % et p95 < 2 s. **PASS à 25, non fiable à 50, FAIL à 100.**
 
 | Utilisateurs | Req/s | Erreurs | GET p50 | GET p95 | GET p99 |
 |---:|---:|---:|---:|---:|---:|
@@ -58,6 +58,20 @@ CPU maximal relevé 16 %, mémoire 26 Mo.
 À 100, les connexions au-delà de 32 traitements simultanés sont coupées sans réponse ; le p50 ne reflète alors que ces coupures. Cause principale mesurée : 103 ordres de schéma réexécutés à chaque connexion. En essai, schéma exécuté une fois par processus : à 50, p95 de 157 ms ; à 100, 4,6 % d'erreurs, seuil toujours non atteint. Après la charge : intégrité `ok`, aucun redémarrage, 185 Mo au plus.
 
 Le test utilise un jeton d'administration : coût de connexion, de MFA et taille réelle des données non mesurés. 250 utilisateurs sur l'application : non tenté sur l'image d'origine.
+
+**Répétition à 12:40 UTC**, même image, même protocole : à 50, **2,23 % d'erreurs** et p95 GET de 1 378 ms. Le premier PASS à 50 n'est donc pas reproductible.
+
+**Correctif proposé** (#887, `d974ea8` : `server.py` de ce commit monté sur la même image ; l'image définitive reste à qualifier) :
+
+| Utilisateurs | Req/s | Erreurs | p50 | p95 | p99 | Seuil |
+|---:|---:|---:|---:|---:|---:|---|
+| 10 | 9,9 | 0 | 18 ms | 40 ms | 57 ms | PASS |
+| 25 | 24,2 | 0 | 25 ms | 88 ms | 155 ms | PASS |
+| 50 | 46,5 | 0 | 38 ms | 224 ms | 527 ms | PASS |
+| 100 | 53,9 | 0 | 647 ms | **2 534 ms** | 3 652 ms | **FAIL** (p95 ≥ 2 s) |
+| 250 | 62,4 | 0 | 2 925 ms | 5 771 ms | 7 532 ms | hors seuil défini, aucune coupure ni 503 |
+
+Intégrité `ok`, aucun redémarrage. Le débit plafonne autour de 55 à 60 requêtes par seconde sur cet hôte chargé.
 
 ## Sauvegardes (PROD-06)
 

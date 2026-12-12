@@ -21,7 +21,7 @@ Mesures du 12 décembre 2026 sur `main` `f592bdce6def87d3388a783f73ab22b66224051
 | PROD-06 Sauvegardes | IN_PROGRESS | cycles local et B2 du jour réussis | restauration avec la vraie clé, RPO et RTO réels |
 | PROD-07 Sécurité | TESTED | aucune faille critique trouvée ; correctifs proposés | points élevés et moyens à trancher |
 | PROD-08 E2E | IN_PROGRESS | parcours B, C, D et G couverts en isolement | E et F sans appelant ; A bloqué par PROD-04 |
-| PROD-09 Performance | TESTED | vitrine conforme à 250 ; application conforme à 50, **en échec à 100** | rejouer après correction |
+| PROD-09 Performance | TESTED | vitrine conforme à 250 ; application : 50 non fiable et **échec à 100** sur `f592bdc` ; avec #887, 50 conforme, 0 erreur à 250, mais p95 de 2,5 s à 100 | réduire la latence à 100, qualifier l'image finale |
 | PROD-10 REC | BLOCKED | alertes reçues et acceptées | supervision à rétablir au vert (détail hors dépôt) ; 72 h non commencées |
 | PROD-11 Rollback | TESTED | vitrine, schéma de données et 31 scénarios REC, en isolement | exécution réelle |
 | PROD-12 Release Gate | BLOCKED | 11/18, 0 échec | 7 preuves signées |
@@ -36,7 +36,7 @@ Mesures du 12 décembre 2026 sur `main` `f592bdce6def87d3388a783f73ab22b66224051
 | Sauvegardes et restauration | 8/15 | cycles quotidiens réussis ; aucune restauration réelle récente, clé à remplacer |
 | Résilience et supervision | 4/10 | écarts d'exploitation à corriger (détail hors dépôt) |
 | UX/UI et accessibilité | 8/10 | parcours navigateur verts ; corrections de contraste en attente de fusion |
-| Performance | 3/5 | vitrine large ; application limitée entre 50 et 100 utilisateurs |
+| Performance | 3/5 | vitrine large ; application limitée à partir de 50 utilisateurs |
 | Conformité juridique | 2/5 | 15 champs sur 17 |
 | Préparation commerciale | 2/5 | vitrine prête techniquement, 0 fiche produit approuvée sur 11, formulaire fermé |
 
