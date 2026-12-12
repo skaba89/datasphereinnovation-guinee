@@ -1,0 +1,91 @@
+# Qualification technique — 12 décembre 2026
+
+Commit `f592bdc`. Environnements jetables sur le VPS, réseau interne, données synthétiques, puis nettoyage. Hôte partagé et chargé (moyenne de 10 à 15 sur 6 cœurs) : les temps sont pessimistes. Tout est à refaire sur le candidat final.
+
+## Image applicative (PROD-03)
+
+| Contrôle | Résultat |
+|---|---|
+| Identité : artefact CI, image chargée et commit | identiques |
+| Utilisateur non root, code en lecture seule, sonde `ready` | conforme |
+| Recette métier isolée, sans réseau (`rec-candidate-business.py`) | 8/8 contrôles, antivirus émulé, **non signée** |
+| Dépendances Python (pip-audit, CI) | 0 vulnérabilité |
+| Paquets système (Trivy) | 0 critique, 56 élevées ; 0 élevée corrigeable après la PR de mise à jour des images |
+| Secrets dans l'image | 0 trouvé |
+| SBOM CycloneDX | générés : 93 composants (application), 183 (vitrine) |
+
+## Données (PROD-11)
+
+Aller-retour `a30df6c5` → `f592bdc` → `a30df6c5` avec les images exactes : santé et `ready` à chaque étape, intégrité `ok`, 0 clé étrangère rompue, toutes les lignes préservées dans les deux sens. Ajout : table `credit_notes` et ses index. Rien de retiré ni redéfini. Volume synthétique très réduit : ce n'est pas une restauration réelle.
+
+## Vitrine (PROD-11)
+
+Répétition avec la logique de `deploy-public.sh` (projet et réseau isolés, porte d'approbation retirée de la copie d'essai) :
+
+| Étape | Résultat |
+|---|---|
+| Image en service → candidate | saine en 13 s, 110 pages, CSP présente |
+| Candidate volontairement défaillante | code 1, image précédente rétablie à l'identique |
+| Candidate → image en service | saine, 96 pages |
+| 110 pages et 125 liens internes | 0 erreur, un seul `h1` par page |
+| Routes privées (9 essais) | 404 |
+
+## Charge (PROD-09)
+
+Seuils fixés avant les mesures. Utilisateur simulé : une requête, puis 0,5 à 1,5 s de pause.
+
+**Vitrine** (0,5 CPU, 128 Mo). Seuil jusqu'à 100 : 0 erreur, p95 < 300 ms, p99 < 800 ms. **PASS.**
+
+| Utilisateurs | Req/s | Erreurs | p50 | p95 | p99 |
+|---:|---:|---:|---:|---:|---:|
+| 10 | 9,9 | 0 | 3,5 ms | 11,7 ms | 62,5 ms |
+| 25 | 25,2 | 0 | 2,3 ms | 6,5 ms | 11,1 ms |
+| 50 | 49,9 | 0 | 2,5 ms | 7,6 ms | 13,6 ms |
+| 100 | 99,2 | 0 | 3,3 ms | 17,3 ms | 39,7 ms |
+| 250 | 247,1 | 0 | 4,4 ms | 36,6 ms | 85,1 ms |
+
+CPU maximal relevé 16 %, mémoire 26 Mo.
+
+**Application** (2 CPU, 512 Mo, 90 % lectures et 10 % écritures). Seuils : jusqu'à 50, erreurs < 0,1 % et p95 < 1 s ; à 100, erreurs < 1 % et p95 < 2 s. **PASS à 50, FAIL à 100.**
+
+| Utilisateurs | Req/s | Erreurs | GET p50 | GET p95 | GET p99 |
+|---:|---:|---:|---:|---:|---:|
+| 10 | 10,0 | 0 % | 31 ms | 70 ms | 117 ms |
+| 25 | 23,5 | 0 % | 37 ms | 148 ms | 243 ms |
+| 50 | 41,2 | 0 % | 151 ms | 691 ms | 953 ms |
+| 100 | 68,7 | **59,7 %** | 12 ms | 1 682 ms | 2 231 ms |
+
+À 100, les connexions au-delà de 32 traitements simultanés sont coupées sans réponse ; le p50 ne reflète alors que ces coupures. Cause principale mesurée : 103 ordres de schéma réexécutés à chaque connexion. En essai, schéma exécuté une fois par processus : à 50, p95 de 157 ms ; à 100, 4,6 % d'erreurs, seuil toujours non atteint. Après la charge : intégrité `ok`, aucun redémarrage, 185 Mo au plus.
+
+Le test utilise un jeton d'administration : coût de connexion, de MFA et taille réelle des données non mesurés. 250 utilisateurs sur l'application : non tenté sur l'image d'origine.
+
+## Sauvegardes (PROD-06)
+
+| Contrôle | Résultat |
+|---|---|
+| Sauvegarde REC locale du 12 décembre, 02:15 UTC | réussie et vérifiée par le service |
+| Export B2 et audit quotidien | réussis |
+| Sauvegarde de préproduction, 01:15 UTC | réussie |
+| Restauration indépendante avec la vraie clé, RPO et RTO réels | **non exécutés** : clés détenues par le responsable |
+
+Fréquence quotidienne : perte possible jusqu'à 24 h environ.
+
+## Rotation de clé et transaction REC
+
+31/31 scénarios sur Docker réel isolé, dont 10 pour le changement de clé, 0 effet sur les voisins et le volume. Attestations synthétiques. Jamais exécuté sur la REC.
+
+## Release Gate
+
+`rec-release-gate.py evaluate`, 12 décembre 12:16 UTC, `f592bdc` et son image : **BLOCKED, 11/18 PASS, 0 FAIL, 7 MISSING** (`local_backup`, `remote_backup`, `independent_restore`, `data_compatibility`, `business_validation`, `authorization_readiness`, `supervision`).
+
+## Parcours E2E (PROD-08)
+
+| Parcours | Couverture | État |
+|---|---|---|
+| A. Formulaire → CRM → opportunité | tests de formulaire, transfert chiffré et conversion | BLOCKED : formulaire public verrouillé |
+| B. Devis → contrat → mission → facture → règlement | recette isolée sur l'image exacte | TESTED |
+| C. Portail client | recette isolée, isolation entre clients | TESTED ; documents et réponses de support incomplets |
+| D. Abonnement → renouvellement → encaissement | tests serveur et navigateur | TESTED ; anomalies A5 et A9 |
+| E. Export Kora Finance | module testé, aucun appelant | NO_GO |
+| F. CMS → publication | tests CMS, aucun lanceur | NO_GO |
+| G. Incident → alerte → rétablissement | tests, et alertes réelles acceptées | TESTED |
