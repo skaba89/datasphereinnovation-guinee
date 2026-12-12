@@ -5,6 +5,7 @@ import sqlite3
 import uuid
 import calendar
 import accounts
+import price_grid
 from decimal import Decimal, ROUND_HALF_UP
 from datetime import date, timedelta
 from urllib.parse import parse_qs, urlsplit
@@ -1054,6 +1055,7 @@ def saas_offers(h,connect,method):
                 history=[dict(e) for e in db.execute('SELECT version,status,actor,evidence,created_at FROM saas_offer_events WHERE offer_id=? ORDER BY version',(row['id'],))]
                 row['history']=history;row['status']=history[-1]['status'] if history else 'BROUILLON';row['version']=history[-1]['version'] if history else 1
                 row['actions']=saas_actions(row['status'],row['valid_until'],h.role)
+                row['price_check']=price_grid.check(db,row['inputs'],date.today().isoformat()) if row['status']=='BROUILLON' else None
                 subscription=db.execute('SELECT id FROM saas_subscriptions WHERE offer_id=?',(row['id'],)).fetchone()
                 row['subscription_id']=subscription[0] if subscription else None
                 row['can_register_subscription']=h.role=='ADMIN' and row['status']=='ACCEPTEE' and not subscription

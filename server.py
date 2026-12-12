@@ -17,6 +17,7 @@ import crm_tasks
 import crm_emails
 import crm
 import organizations
+import price_grid
 import quotes
 import quote_pdf
 import direction
@@ -98,6 +99,7 @@ def connect(path=None):
     crm.schema(db)
     organizations.schema(db)
     quotes.schema(db)
+    price_grid.schema(db)
     missions.schema(db)
     contracts.schema(db)
     billing.schema(db)
@@ -252,6 +254,7 @@ class Handler(SimpleHTTPRequestHandler):
         if overview_match:return client_overview.handle(self,connect,overview_match.group(1))
         if urlsplit(self.path).path == '/api/admin/crm/organizations':
             return organizations.handle(self,connect,'GET')
+        if urlsplit(self.path).path=='/api/admin/crm/price-grid':return price_grid.handle(self,connect,'GET')
         if self.path=='/api/ready':
             ready=operations.ready(DB)
             return self.json_response(200 if ready else 503,{'status':'ready' if ready else 'unavailable'})
@@ -446,6 +449,9 @@ class Handler(SimpleHTTPRequestHandler):
             return request_conversion.handle(self,connect,conversion.group(1))
         if self.path=='/api/admin/crm/appointments':return appointments.handle(self,connect,'POST')
         if self.path=='/api/admin/crm/tasks':return crm_tasks.handle(self,connect,'POST')
+        if self.path=='/api/admin/crm/price-grid':return price_grid.handle(self,connect,'POST')
+        price_decision = re.fullmatch(r'/api/admin/crm/price-grid/([0-9a-f-]{36})/decision', self.path)
+        if price_decision:return price_grid.handle(self,connect,'POST',price_decision.group(1))
         if self.path in ('/api/admin/crm/email-templates','/api/admin/crm/emails','/api/admin/crm/emails/preview'):return crm_emails.handle(self,connect,'POST')
         if self.path=='/api/admin/recruitment':return recruitment.handle(self,connect,'POST')
         if self.path=='/api/admin/notifications':return notifications.handle(self,connect,'POST')
