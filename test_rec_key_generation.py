@@ -31,12 +31,13 @@ class Host(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        names = ('releases', 'lock', 'compose', 'generations', 'rehearsal', 'operational')
+        names = ('releases', 'lock', 'compose', 'generations', 'retired', 'rehearsal', 'operational')
         for name in names:
             (self.root / name).mkdir(mode=0o700)
         self.write(self.root / 'lock' / 'global.lock', b'')
         self.paths = generations.Paths(registry=self.root / 'releases', lock=self.root / 'lock' / 'global.lock',
                                        compose=self.root / 'compose', generations=self.root / 'generations',
+                                       retired=self.root / 'retired',
                                        transactions=(self.root / 'rehearsal', self.root / 'operational'))
         self.configs = {}
         for manifest, config in ((self.f.active, self.f.before), (self.f.candidate, self.f.after)):
@@ -184,6 +185,19 @@ class PrepareTests(Host):
     def test_existing_generation_is_never_replaced(self):
         self.assertEqual(self.prepare()['status'], 'PASS')
         self.refused('generation_already_prepared', Fernet.generate_key().decode())
+
+    def test_next_generation_after_a_closed_one_and_no_key_comes_back(self):
+        self.assertEqual(self.prepare()['generation'], 1)
+        # What a closed rotation leaves: the replaced registry, still sealed with the old key.
+        (self.paths.generations / 'gen-000001').rename(self.paths.retired / 'gen-000001')
+        self.refused('key_already_retired')
+        done = self.prepare(Fernet.generate_key().decode())
+        self.assertEqual((done['status'], done['generation'], done['directory']), ('PASS', 2, 'gen-000002'))
+        self.assertEqual(self.verify(done, generation=2)['status'], 'PASS')
+
+    def test_gap_in_retired_generations(self):
+        (self.paths.retired / 'gen-000002').mkdir(mode=0o700)
+        self.refused('retired_generation_gap')
 
     def test_unknown_entry_in_generation_directory(self):
         (self.paths.generations / 'notes').mkdir()

@@ -20,6 +20,7 @@ from cryptography.hazmat.primitives import hashes,padding,serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.ciphers import Cipher,algorithms,modes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+import rec_key_rotation_approval as rotation
 import rec_operational_approval as operational
 import rec_signed_approval as rehearsal
 from prod_authorization import canonical
@@ -40,6 +41,10 @@ TYPES=dict(
     operational=('operational',operational.PURPOSE,operational.PATTERNS,(('source','target'),)),
     rollback=('operational','DSIG-REC-OPERATIONAL-ROLLBACK-V1',ROLLBACK_PATTERNS,
               (('source','target'),('source_image_id','target_image_id'))),
+    key_rotation=('operational',rotation.ACTIVATE,rotation.PATTERNS[rotation.ACTIVATE],
+                  (('source_config_sha256','target_config_sha256'),)),
+    key_rotation_rollback=('operational',rotation.ROLLBACK,rotation.PATTERNS[rotation.ROLLBACK],
+                           (('source_config_sha256','target_config_sha256'),)),
     business=('business','DSIG-REC-BUSINESS-EVIDENCE-V1',None,()))
 BUSINESS_BINDINGS=('transaction_id','release_id','journal_head','generation_sha256')
 MAX_MINUTES=10
@@ -267,6 +272,11 @@ def check(kind,envelope,keys):
         except (InvalidSignature,ValueError):
             return False
         return True
+    if kind in ('key_rotation','key_rotation_rollback'):
+        purpose=TYPES[kind][1]
+        return rotation.verify(envelope,keys['operational'],purpose=purpose,approved_pin=pins['operational'],
+            other_pins=(pins['rehearsal'],pins['business']),
+            expected={k:payload[k] for k in rotation.PATTERNS[purpose] if k!='nonce'})['status']=='PASS'
     module=dict(rehearsal=rehearsal,operational=operational)[kind]
     extra=dict(rehearsal_pin=pins['rehearsal']) if kind=='operational' else {}
     return module.verify(envelope,keys[kind],approved_pin=pins[kind],

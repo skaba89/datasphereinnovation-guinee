@@ -94,7 +94,7 @@ supervision active.
    fusionnée avec les mêmes garanties : journal, comparaison-échange sur le fichier installé, rollback
    signé, Release Gate. Ne jamais éditer à la main `compose.rec.approved.json` ni un
    `compose.approved.json` scellé.
-   **Préparation disponible, activation toujours absente** : voir §5 bis.
+   Préparation : §5 bis. Bascule : §5 ter.
 7. **Première sauvegarde sous la nouvelle clé** : `scripts/backup-rec.sh`, puis `verify` sur l'archive
    produite ; elle doit être refusée par l'ancienne clé.
 8. **Hors site** : exporter les copies rechiffrées vers B2 sous un préfixe distinct
@@ -113,7 +113,9 @@ Rien n'est activé : le registre en service, `active.json`, le Compose installé
 seulement lus. Après l'accord du responsable des clés, en root, depuis un checkout du commit approuvé :
 
 ```bash
-test -e /etc/dsig-rec/key-generations || install -d -m 700 /etc/dsig-rec/key-generations
+for d in key-generations key-generations-retired; do
+  test -e /etc/dsig-rec/$d || install -d -m 700 /etc/dsig-rec/$d
+done
 python3 -B scripts/rec-key-generation.py prepare      # nouvelle clé saisie deux fois, sans écho
 python3 -B scripts/rec-key-generation.py verify 1 --anchor ANCHOR_SHA256 --revision REVISION_ID
 ```
@@ -127,23 +129,68 @@ Noter `anchor_sha256` et `revision_id` **hors du VPS** dès la sortie de `prepar
 | `mixed_key_generation` | une release enregistrée porte une autre clé |
 | `ambiguous_key_reference` | la clé apparaît ailleurs dans la configuration (ancienne ou nouvelle) |
 | `generation_already_prepared` | une génération existe déjà ; elle n'est jamais remplacée |
+| `key_already_retired` | cette clé a déjà été en service : en générer une autre |
 | `registry_changed`, `pointer_differs`, `release_differs` | le registre a changé, ou la génération a été modifiée |
 
 Limites : une seule génération en attente ; tout nouvel enregistrement de release après `prepare` rend `verify` bloquant,
 et la génération est à refaire après revue et retrait par nom exact. Le répertoire contient la nouvelle clé en clair, en
 `root 0600`, comme le registre actuel. Un `PASS` n'est ni une autorisation, ni une preuve d'exécution.
 
-Restent à développer et à qualifier sur le banc Docker isolé, avant toute rotation : l'autorisation signée à usage unique,
-le journal de tentative, l'échange atomique du registre et du Compose, le remplacement du conteneur à image identique,
-les contrôles après remplacement et le retour arrière avant clôture.
+## 5 ter. Basculer sur la nouvelle clé (étape 6, seconde moitié)
+
+`rec_key_rotation_cli.py` (module `rec_key_rotation.py`) met en service le registre préparé : même release, même image,
+même volume. Le conteneur REC est recréé, donc **l'application REC est interrompue** le temps du redémarrage. Chaque
+commande est une étape distincte, sous le verrou global ; rien n'est repris, relancé ni annulé automatiquement.
+
+Prérequis : accord du responsable, fenêtre calme, aucune transaction REC ouverte, autorités provisionnées, génération
+`verify` à `PASS`, ancienne clé **et** nouvelle clé au coffre.
+
+```bash
+rot() { /root/dsig-admission-venv/bin/python -B rec_key_rotation_cli.py --authorities /etc/dsig-rec/authorities/gen-0001 \
+  --rehearsal-pin PIN --operational-pin PIN --business-pin PIN --revocation-head HEAD "$@"; }
+rot prepare 1 --anchor ANCHOR_SHA256 --revision REVISION_ID   # sauvegarde fraîche vérifiée, journal ; rien ne change
+rot bindings                                                  # valeurs à signer
+rot activate /root/CHEMIN/activation.json                     # fichier Compose, registre, conteneur, contrôles
+rot commit /root/CHEMIN/business.json                         # sauvegarde sous la nouvelle clé, puis clôture
+rot archive                                                   # ancien registre déplacé dans key-generations-retired
+```
+
+Signatures, **sur le poste hors ligne**, à partir du champ `bindings` : `rec_authority_offline.py sign --type key_rotation`
+pour `activate`, `--type key_rotation_rollback` pour `rollback`, `--type business` pour `commit`. Validité : 10 minutes au
+plus. Une signature de changement d'image n'est jamais acceptée ici, ni l'inverse. Toute mutation change la tête du
+journal, qui est signée : une signature ne sert qu'une fois.
+
+`commit` n'aboutit que si le conteneur en service produit une sauvegarde lisible avec la nouvelle clé et **refusée par
+l'ancienne**. Tant que `archive` n'est pas passé, aucune transaction d'image ni nouvelle génération ne peut commencer.
+
+| État (`rot status`) | Suite |
+|---|---|
+| `PREPARED` | `activate`, ou `abort` puis `archive` |
+| `ACTIVATING` (processus interrompu) | `request-rollback MOTIF`, puis retour arrière |
+| `VERIFYING` | `commit`, ou `request-rollback MOTIF` |
+| `ROLLBACK_REQUIRED` | `rollback-bindings`, signature, `rollback`, `archive` ; une nouvelle tentative reste possible |
+| `ROLLING_BACK` (interrompu) | `manual`, puis réparation humaine |
+| `MANUAL_REQUIRED` | remettre le registre, le fichier Compose et le conteneur du même côté, puis `archive` |
+
+`status` donne dans `position` le côté (`SOURCE` ancienne clé, `TARGET` nouvelle) de chacun des trois éléments. Le retour
+arrière ne touche pas aux données et n'existe plus après `commit` : revenir à la clé exposée n'est pas prévu. Une sauvegarde
+faite sous la nouvelle clé avant un retour arrière reste dans `backups/`, lisible avec la nouvelle clé seulement.
+
+Limites :
+- `dsig-rec-monitor` ne lit pas ce journal : une rotation oubliée ouverte n'y est pas signalée. Vérifier `rot status`.
+- L'ancien registre retiré contient toujours la clé exposée, en `root 0600`. Son effacement relève du §7.
+- Étapes 7 à 9 (copies rechiffrées, hors site, sessions) : inchangées et toujours nécessaires.
+
+Qualification : `test_rec_key_rotation.py`, et les scénarios `key_*` de `scripts/rec_transaction_lab.py` sur un Docker
+privé jetable. La bascule n'a **jamais été exécutée sur la REC**.
 
 ## 6. Rollback de la rotation
 
 | Étape atteinte | Retour arrière |
 |---|---|
 | 1 à 5 | supprimer `dsig-backups-k2` ; rien d'autre n'a changé |
-| 6 | réenregistrer la configuration précédente par le registre ; l'ancienne clé reste au coffre |
-| 7 et suivantes | conserver les deux clés ; les archives des deux générations restent restaurables, chacune avec sa clé |
+| 6, avant `commit` | `rollback` signé du §5 ter ; l'ancienne clé reste au coffre |
+| 6 après `commit`, 7 et suivantes | pas de retour à l'ancienne clé ; conserver les deux clés ; les archives des deux générations restent restaurables, chacune avec sa clé |
 
 Aucune étape ne supprime d'archive. L'ancienne clé n'est détruite qu'après la décision du §7.
 
