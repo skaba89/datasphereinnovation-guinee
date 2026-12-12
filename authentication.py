@@ -75,7 +75,7 @@ def handle(h,connect):
         for ip in list(ATTEMPTS):
             ATTEMPTS[ip]=[x for x in ATTEMPTS[ip] if now-x<60]
             if not ATTEMPTS[ip]:del ATTEMPTS[ip]
-        ip=h.client_address[0]
+        ip=accounts.client_address(h)
         if sum(map(len,ATTEMPTS.values()))>=120 or len(ATTEMPTS.get(ip,()))>=10:return h.json_response(429,{'error':'Réessayez dans une minute.'})
         ATTEMPTS.setdefault(ip,[]).append(now)
     if action=='change-password':

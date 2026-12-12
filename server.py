@@ -495,7 +495,7 @@ class Handler(SimpleHTTPRequestHandler):
         except (ValueError, UnicodeError):
             return self.json_response(400, {"error": "Veuillez vérifier les champs obligatoires."})
         now = time.monotonic()
-        ip = self.client_address[0]
+        ip = accounts.client_address(self)
         with RATE_LOCK:
             for stale in [k for k,v in RATE.items() if not v or now-v[-1]>=60]:del RATE[stale]
             if ip not in RATE and len(RATE)>=2048:return self.json_response(429,{'error':'Veuillez patienter une minute.'})
