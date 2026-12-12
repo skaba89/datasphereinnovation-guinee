@@ -37,6 +37,21 @@ def amounts(m, entries):
     revenue=money(billable*Decimal(m['rate'])) if m['mode']=='REGIE' else None
     return {'worked':str(worked),'billable':str(billable),'actual_cost':str(cost),'billable_revenue':str(revenue) if revenue is not None else None,'actual_margin':str(revenue-cost) if revenue is not None else None, 'planned_margin':quotes.calculate(m)['margin']}
 
+def submit_activity(db,mission,consultant,v):
+    """Record one day. A refused day may be entered again; a submitted or approved one may not.
+
+    The corrected entry gets a new identifier: a page still showing the refused one cannot approve it unseen.
+    The refused values stay in the mission history.
+    """
+    oid=str(uuid.uuid4())
+    old=db.execute("SELECT id,worked,billable,expenses,description FROM activity WHERE mission_id=? AND consultant_id=? AND work_date=? AND status='REFUSE'",(mission,consultant,v['work_date'])).fetchone()
+    if old:
+        db.execute("DELETE FROM activity WHERE id=? AND status='REFUSE'",(old[0],))
+        db.execute('INSERT INTO mission_events(entity_id,event) VALUES(?,?)',(old[0],'CRA_REMPLACE '+json.dumps(dict(par=oid,worked=old[1],billable=old[2],expenses=old[3],description=old[4]),ensure_ascii=False)))
+    db.execute('INSERT INTO activity(id,mission_id,consultant_id,work_date,worked,billable,expenses,description) VALUES(?,?,?,?,?,?,?,?)',(oid,mission,consultant,v['work_date'],v['worked'],v['billable'],v['expenses'],v['description']))
+    return oid
+
+
 def handle(h,connect,method):
     if not h.admin_authorized():return
     if (h.headers.get('Origin') and h.headers['Origin']!=h.expected_origin()) or h.headers.get('Sec-Fetch-Site')=='cross-site':return h.json_response(403,{'error':'Origine non autorisée.'})
@@ -98,7 +113,7 @@ def handle(h,connect,method):
                 if any(not re.fullmatch(r'\d{1,12}(?:\.\d{1,2})?',v[k]) for k in ('worked','billable','expenses')):raise ValueError()
                 w,b,e=(Decimal(v[k]) for k in ('worked','billable','expenses'))
                 if not 0<w<=1 or not 0<=b<=w or (m['mode']=='FORFAIT' and b!=0) or (m['currency'] in ('GNF','XOF') and e%1):raise ValueError()
-                oid=str(uuid.uuid4());db.execute('INSERT INTO activity(id,mission_id,consultant_id,work_date,worked,billable,expenses,description) VALUES(?,?,?,?,?,?,?,?)',(oid,mid,cid,v['work_date'],v['worked'],v['billable'],v['expenses'],v['description']));event='CRA_SOUMIS'
+                oid=submit_activity(db,mid,cid,v);event='CRA_SOUMIS'
             elif method=='PATCH' and '/activity/' in path:
                 oid=path.rsplit('/',1)[-1]
                 if set(v)!={'status'} or v['status'] not in ('VALIDE','REFUSE'):raise ValueError()
