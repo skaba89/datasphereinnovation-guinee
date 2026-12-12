@@ -774,8 +774,8 @@ def customer_success(h,connect,method,identifier=None):
         with connect() as db:
             db.row_factory=sqlite3.Row
             db.execute('BEGIN')
-            rows=[dict(r) for r in db.execute('''SELECT t.*,o.name AS company,p.request_text FROM customer_tickets t
-              JOIN organizations o ON o.id=t.organization_id LEFT JOIN client_portal_tickets p ON p.ticket_id=t.id ORDER BY t.opened_on DESC,t.id''')]
+            rows=[dict(r) for r in db.execute('''SELECT t.*,o.name AS company,p.request_text,r.reply AS client_reply FROM customer_tickets t
+              JOIN organizations o ON o.id=t.organization_id LEFT JOIN client_portal_tickets p ON p.ticket_id=t.id LEFT JOIN client_ticket_replies r ON r.ticket_id=t.id ORDER BY t.opened_on DESC,t.id''')]
         groups={}
         for r in rows:
             r['overdue']=r['status']=='OUVERT' and r['due_on']<today
@@ -818,8 +818,9 @@ def customer_success(h,connect,method,identifier=None):
             org=content('organization_id',36);title=content('title',180);priority=content('priority',20);due=content('due_on',10)
             if str(uuid.UUID(org))!=org or priority not in ('BASSE','NORMALE','HAUTE','CRITIQUE') or date.fromisoformat(due).isoformat()!=due or due<today:raise ValueError()
         else:
-            if set(data)!={'version','resolution','csat','nps','feedback_note'} or type(data['version']) is not int or data['version']<1:raise ValueError()
+            if set(data)-{'client_reply'}!={'version','resolution','csat','nps','feedback_note'} or type(data['version']) is not int or data['version']<1:raise ValueError()
             resolution=content('resolution',1000);feedback=content('feedback_note',1000,False)
+            reply=content('client_reply',1000) if 'client_reply' in data else ''
             for k,low,high in (('csat',1,5),('nps',0,10)):
                 if data[k] is not None and (type(data[k]) is not int or not low<=data[k]<=high):raise ValueError()
     except (ValueError,TypeError,UnicodeError,KeyError):return h.json_response(400,{'error':'Champs invalides.'})
@@ -834,6 +835,10 @@ def customer_success(h,connect,method,identifier=None):
             row=db.execute('SELECT version,status FROM customer_tickets WHERE id=?',(identifier,)).fetchone()
             if not row:return h.json_response(404,{'error':'Ticket introuvable.'})
             if row[0]!=data['version'] or row[1]!='OUVERT':return h.json_response(409,{'error':'Ticket déjà résolu ou version obsolète.'})
+            if reply:
+                if not db.execute('SELECT 1 FROM client_portal_tickets WHERE ticket_id=?',(identifier,)).fetchone():return h.json_response(409,{'error':'Ce ticket ne vient pas de l’espace client.'})
+                db.execute('INSERT INTO client_ticket_replies(ticket_id,reply,actor) VALUES(?,?,?)',(identifier,reply,h.actor))
+                accounts.event(db,h.actor,'TICKET_REPONSE_CLIENT',identifier)
             db.execute("UPDATE customer_tickets SET status='RESOLU',closed_on=?,resolution=?,csat=?,nps=?,feedback_note=?,version=version+1 WHERE id=?",(today,resolution,data['csat'],data['nps'],feedback,identifier))
             accounts.event(db,h.actor,'TICKET_CLIENT_RESOLU',identifier)
     return h.json_response(201 if method=='POST' and 'organization_id' in data else 200,{'id':identifier})

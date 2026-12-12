@@ -20,6 +20,11 @@ def schema(db):
         ticket_id TEXT PRIMARY KEY REFERENCES customer_tickets(id),
         account_id TEXT NOT NULL REFERENCES accounts(id),
         request_text TEXT NOT NULL)""")
+    # Written for the client. customer_tickets.resolution is an internal note and never leaves the CRM.
+    db.execute("""CREATE TABLE IF NOT EXISTS client_ticket_replies(
+        ticket_id TEXT PRIMARY KEY REFERENCES client_portal_tickets(ticket_id),
+        reply TEXT NOT NULL, actor TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
 
 
 def records(db,org,kind):
@@ -73,8 +78,8 @@ def records(db,org,kind):
             credit=sum((Decimal(c['amount']) for c in item.setdefault('credits',[])),Decimal(0))
             item.update(paid=str(paid),credited=str(credit),balance=str(Decimal(item['amount'])-paid-credit))
         return sorted(rows,key=lambda x:(x['due_date'],x['reference'],x['kind']),reverse=True)
-    return [dict(r) for r in db.execute("""SELECT t.id,t.title,t.status,t.opened_on,t.closed_on,p.request_text
-        FROM customer_tickets t JOIN client_portal_tickets p ON p.ticket_id=t.id
+    return [dict(r) for r in db.execute("""SELECT t.id,t.title,t.status,t.opened_on,t.closed_on,p.request_text,coalesce(r.reply,'') AS reply
+        FROM customer_tickets t JOIN client_portal_tickets p ON p.ticket_id=t.id LEFT JOIN client_ticket_replies r ON r.ticket_id=t.id
         WHERE t.organization_id=? ORDER BY t.opened_on DESC,t.id""",(org,))]
 
 
