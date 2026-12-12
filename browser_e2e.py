@@ -1986,6 +1986,10 @@ class BrowserTests(unittest.TestCase):
                 expect(self.page.locator(content)).to_be_visible()
                 toggle = self.page.locator(f'{link} .section-toggle')
                 expect(toggle).to_have_attribute('aria-expanded', 'true')
+                # A tap leaves :hover on the title: it must keep the page background, not the one of action buttons.
+                toggle.hover()
+                toggle.evaluate('async e=>{await new Promise(requestAnimationFrame);await Promise.all(e.getAnimations().map(a=>a.finished))}')
+                expect(toggle).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
                 toggle.focus()
                 self.page.keyboard.press('Enter')
                 expect(self.page.locator(content)).to_be_hidden()
