@@ -1377,7 +1377,7 @@ class BrowserTests(unittest.TestCase):
                     expect(self.page.locator('#report-rows')).to_contain_text('-1000')
                     expect(self.page.locator('#report-export')).to_be_enabled()
                 if module=='alerts':
-                    expect(self.page.locator('#alert-counts .count')).to_have_count(6)
+                    expect(self.page.locator('#alert-counts .count')).to_have_count(7)
                     self.page.locator('#horizon').select_option('60')
                     self.page.locator('#filter button').click()
                     expect(self.page.locator('#summary')).to_contain_text('60 jours')
