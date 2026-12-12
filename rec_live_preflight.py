@@ -23,6 +23,28 @@ def inspect(name, invoke):
     return data[0]
 
 
+def prod_containers(invoke):
+    """Identity of every container, in any state, of the PROD project or holding its reserved name.
+
+    An empty result is a proven absence: Docker answered both listings. Any error propagates.
+    """
+    found = set()
+    for rule in ('label=com.docker.compose.project=dsig-prod', 'name=^/' + PROD + '$'):
+        ids = invoke([DOCKER,'container','ls','--all','--quiet','--no-trunc','--filter',rule]).decode('ascii').split()
+        if any(not re.fullmatch(r'[0-9a-f]{64}',i) for i in ids):
+            raise ValueError('unexpected PROD listing')
+        found.update(ids)
+    return {i: inspect(i,invoke) for i in sorted(found)}
+
+
+def prod_locked(containers):
+    """PROD cannot be serving: no container at all, or only approved ones that never started."""
+    return all(p['Id']==i and p['State']['Status']=='created' and p['State']['Running'] is False
+               and p['Config']['Labels'].get('com.docker.compose.project')=='dsig-prod'
+               and p['Config']['Labels'].get('com.docker.compose.service')=='app'
+               for i,p in containers.items())
+
+
 def preflight(manifest, raw, canonical_raw, *, invoke=command):
     checks = dict.fromkeys(('manifest','canonical_config','identity','health','isolation',
         'limits','networks','mounts','port','environment','candidate_prod_locked',
@@ -33,7 +55,7 @@ def preflight(manifest, raw, canonical_raw, *, invoke=command):
         checks['canonical_config'] = canonical_raw == raw
         service = config['services']['dsig']
         rec = inspect(REC,invoke)
-        prod = inspect(PROD,invoke)
+        prod = prod_containers(invoke)
         cid = rec['Id']
         c = rec['Config']
         h = rec['HostConfig']
@@ -68,21 +90,17 @@ def preflight(manifest, raw, canonical_raw, *, invoke=command):
         actual = dict(item.split('=',1) for item in env)
         checks['environment'] = len(actual)==len(env) and all(
             actual.get(k)==str(v) for k,v in service['environment'].items())
-        pl = prod['Config']['Labels']
-        checks['candidate_prod_locked'] = (prod['State']['Status']=='created'
-            and prod['State']['Running'] is False
-            and pl.get('com.docker.compose.project')=='dsig-prod'
-            and pl.get('com.docker.compose.service')=='app')
+        checks['candidate_prod_locked'] = prod_locked(prod)
         sockets = invoke(['/usr/bin/ss','-H','-ltn','sport = :8320'])
         checks['prod_port_closed'] = not sockets.strip()
         memory = invoke(['/usr/bin/awk','/^MemAvailable:/ {print $2}','/proc/meminfo'])
         disk = invoke(['/usr/bin/df','-Pk','/var/lib/docker']).decode().splitlines()
         checks['resources'] = int(memory.strip()) >= 2*1024*1024 and int(disk[-1].split()[3]) >= 5*1024*1024
-        rec2,prod2 = inspect(REC,invoke),inspect(PROD,invoke)
+        rec2,prod2 = inspect(REC,invoke),prod_containers(invoke)
         checks['stable_identity'] = (rec2['Id']==cid and rec2['Image']==rec['Image']
             and rec2['State']['StartedAt']==rec['State']['StartedAt']
             and rec2['State']['Health']['Status']=='healthy'
-            and prod2['Id']==prod['Id'] and prod2['State']['Status']=='created')
+            and set(prod2)==set(prod) and prod_locked(prod2))
     except (OSError,subprocess.SubprocessError,ValueError,KeyError,TypeError,AttributeError,IndexError,StopIteration):
         pass
     return {'status':'PASS' if all(checks.values()) else 'FAIL','checks':checks,
