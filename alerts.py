@@ -5,7 +5,7 @@ from urllib.parse import urlsplit,parse_qs
 import sqlite3
 import credit_notes
 
-KINDS=('CONTRAT','FACTURE','CRA','RELANCE','RENOUVELLEMENT')
+KINDS=('CONTRAT','FACTURE','CRA','RELANCE','RENOUVELLEMENT','TICKET')
 
 def snapshot(db,today,horizon_days=30):
     db.row_factory=sqlite3.Row
@@ -23,6 +23,8 @@ def snapshot(db,today,horizon_days=30):
         add('RELANCE',r['id'],r['title'],r['followup'])
     for r in db.execute("SELECT r.id,r.old_end,m.contract_ref FROM contract_renewals r JOIN missions m ON m.id=r.mission_id WHERE r.status='SOUMIS'",()):
         add('RENOUVELLEMENT',r['id'],r['contract_ref'],r['old_end'],'Décision en attente')
+    for r in db.execute("SELECT t.id,t.title,t.due_on,o.name FROM customer_tickets t JOIN client_portal_tickets p ON p.ticket_id=t.id JOIN organizations o ON o.id=t.organization_id WHERE t.status='OUVERT'"):
+        add('TICKET',r['id'],r['name']+' · '+r['title'],r['due_on'],'Demande reçue de l’espace client')
     return sorted(items,key=lambda x:(x['due'],x['kind'],x['id']))
 
 def handle(h,connect):
