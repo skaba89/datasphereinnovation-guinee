@@ -1,5 +1,6 @@
 import copy
 import json
+import subprocess
 import unittest
 
 import test_rec_promotion_plan as fixtures
@@ -35,16 +36,28 @@ class LivePreflightTests(unittest.TestCase):
         self.sockets=b''
         self.replace=False
         self.reads=0
+        self.listed=None  # None: the approved container; else one answer per listing round
+        self.rounds=0
 
     def invoke(self,args):
         if args[1:3]==['container','inspect']:
-            self.assertIn(args[3],(REC,PROD))
+            self.assertIn(args[3],(REC,self.prod['Id']))
             result=copy.deepcopy(self.rec if args[3]==REC else self.prod)
             if args[3]==REC:
                 self.reads+=1
                 if self.replace and self.reads>1:
                     result['Id']='1'*64
             return json.dumps([result]).encode()
+        if args[1:6]==['container','ls','--all','--quiet','--no-trunc']:
+            self.assertIn(args[6:],(['--filter','label=com.docker.compose.project=dsig-prod'],
+                                    ['--filter','name=^/'+PROD+'$']))
+            self.rounds+=1
+            if self.listed is None:
+                return self.prod['Id'].encode()+b'\n'
+            answer=self.listed[min((self.rounds-1)//2,len(self.listed)-1)]
+            if isinstance(answer,Exception):
+                raise answer
+            return answer
         if args[0]=='/usr/bin/ss':
             return self.sockets
         if args[0]=='/usr/bin/awk':
@@ -105,6 +118,36 @@ class LivePreflightTests(unittest.TestCase):
 
     def test_prod_running(self):
         self.prod['State']['Status']='running'
+        self.check('candidate_prod_locked')
+
+    def test_prod_proven_absent(self):
+        self.listed=[b'']
+        self.check()
+        self.assertEqual(self.rounds,4)  # both listings, before and after the measurement
+
+    def test_prod_absent_with_listener(self):
+        self.listed=[b'']
+        self.sockets=b'LISTEN'
+        self.check('prod_port_closed')
+
+    def test_prod_listing_failure_is_not_absence(self):
+        self.listed=[subprocess.CalledProcessError(1,'docker')]
+        self.check('candidate_prod_locked')
+        self.listed=[b'not-an-id\n']
+        self.check('candidate_prod_locked')
+
+    def test_prod_appearing_or_disappearing_during_measurement(self):
+        for self.listed in ([b'',b'f'*64+b'\n'],[b'f'*64+b'\n',b'']):
+            self.rounds=0
+            self.check('stable_identity')
+
+    def test_every_prod_container_must_never_have_started(self):
+        for status in ('exited','paused','restarting','dead'):
+            self.prod['State']['Status']=status
+            self.check('candidate_prod_locked')
+
+    def test_reserved_name_with_foreign_labels(self):
+        self.prod['Config']['Labels']={}
         self.check('candidate_prod_locked')
 
     def test_prod_listener(self):
