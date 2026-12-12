@@ -6,6 +6,7 @@ from urllib.parse import urlsplit, parse_qs
 import missions
 import quotes
 import crm
+import credit_notes
 import accounts
 
 SAAS_COST_CATEGORIES=('INFRASTRUCTURE','SUPPORT','ACQUISITION','EXPLOITATION')
@@ -198,6 +199,7 @@ def schema(db):
     db.execute('''CREATE TABLE IF NOT EXISTS milestones(id TEXT PRIMARY KEY, mission_id TEXT NOT NULL, title TEXT NOT NULL, amount TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'PREVU')''')
     db.execute('''CREATE TABLE IF NOT EXISTS invoices(id TEXT PRIMARY KEY, mission_id TEXT NOT NULL, reference TEXT NOT NULL UNIQUE, amount TEXT NOT NULL, due_date TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
     db.execute('''CREATE TABLE IF NOT EXISTS payments(id TEXT PRIMARY KEY, invoice_id TEXT NOT NULL, reference TEXT NOT NULL UNIQUE, amount TEXT NOT NULL, paid_date TEXT NOT NULL)''')
+    credit_notes.schema(db)
     db.execute('''CREATE TABLE IF NOT EXISTS billing_events(id INTEGER PRIMARY KEY, entity_id TEXT NOT NULL, event TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
 
     db.execute("""CREATE TABLE IF NOT EXISTS billing_schedule(
@@ -311,7 +313,7 @@ def handle(h,connect,method):
                     for horizon in (30,60,90):
                         if days<=horizon:b[f'{prefix}_{horizon}']+=value
                 for i in db.execute('SELECT i.*,q.currency FROM invoices i JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id'):
-                    balance=Decimal(i['amount'])-total(db.execute('SELECT amount FROM payments WHERE invoice_id=?',(i['id'],)))
+                    balance=credit_notes.balance(db,i['id'],i['amount'])
                     if balance>0:add(i['currency'],i['due_date'],balance,'receipts')
                 for s in db.execute("SELECT s.*,q.currency FROM billing_schedule s JOIN missions m ON m.id=s.mission_id JOIN quotes q ON q.id=m.quote_id WHERE s.state='PREVU' AND s.invoice_id IS NULL"):
                     add(s['currency'],s['due_date'],Decimal(s['amount']),'planned')
@@ -332,7 +334,7 @@ def handle(h,connect,method):
                     FROM invoices i JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id
                     JOIN opportunities o ON o.id=m.opportunity_id ORDER BY i.due_date,i.id"""):
                     x=dict(record)
-                    balance=Decimal(x['amount'])-total(db.execute('SELECT amount FROM payments WHERE invoice_id=?',(x['id'],)))
+                    balance=credit_notes.balance(db,x['id'],x['amount'])
                     if balance<=0:continue
                     days=max(0,(today-date.fromisoformat(x['due_date'])).days)
                     bucket='current' if days==0 else 'd1_30' if days<=30 else 'd31_60' if days<=60 else 'd61_90' if days<=90 else 'd90_plus'
@@ -373,8 +375,9 @@ def handle(h,connect,method):
                     invoiced=paid=overdue=Decimal(0)
                     for invoice in db.execute('SELECT id,amount,due_date FROM invoices WHERE mission_id=?',(mid,)):
                         received=total(db.execute('SELECT amount FROM payments WHERE invoice_id=?',(invoice['id'],)))
-                        invoiced+=Decimal(invoice['amount']);paid+=received
-                        if invoice['due_date']<today:overdue+=Decimal(invoice['amount'])-received
+                        net=Decimal(invoice['amount'])-credit_notes.credited(db,invoice['id'])
+                        invoiced+=net;paid+=received
+                        if invoice['due_date']<today:overdue+=net-received
                     unit=Decimal('1' if m['currency'] in ('GNF','XOF') else '0.01')
                     values={'planned':planned,'earned':earned,'invoiced':invoiced,'paid':paid,
                             'balance':invoiced-paid,'overdue':overdue,'remaining_billable':earned-invoiced,
@@ -394,10 +397,10 @@ def handle(h,connect,method):
             db.execute('BEGIN')
             items=[]; totals={};today=date.today().isoformat()
             for r in db.execute('SELECT i.*,q.currency,q.title FROM invoices i JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id ORDER BY i.created_at DESC,i.id'):
-                x=dict(r);paid=total(db.execute('SELECT amount FROM payments WHERE invoice_id=?',(x['id'],)));due=Decimal(x['amount'])-paid
-                x.update(paid=str(paid),balance=str(due),overdue=due>0 and x['due_date']<today)
-                t=totals.setdefault(x['currency'],{'invoiced':Decimal(0),'paid':Decimal(0),'balance':Decimal(0),'overdue':Decimal(0)})
-                t['invoiced']+=Decimal(x['amount']);t['paid']+=paid;t['balance']+=due;t['overdue']+=due if x['overdue'] else 0
+                x=dict(r);paid=total(db.execute('SELECT amount FROM payments WHERE invoice_id=?',(x['id'],)));credit=credit_notes.credited(db,x['id']);due=Decimal(x['amount'])-paid-credit
+                x.update(paid=str(paid),balance=str(due),credited=str(credit),overdue=due>0 and x['due_date']<today)
+                t=totals.setdefault(x['currency'],{'invoiced':Decimal(0),'credited':Decimal(0),'paid':Decimal(0),'balance':Decimal(0),'overdue':Decimal(0)})
+                t['invoiced']+=Decimal(x['amount']);t['credited']+=credit;t['paid']+=paid;t['balance']+=due;t['overdue']+=due if x['overdue'] else 0
                 if search and not any(search in x[k].casefold() for k in ('reference','title','currency')):continue
                 if state=='OPEN' and due<=0 or state=='OVERDUE' and not x['overdue'] or state=='PAID' and due!=0:continue
                 items.append(x)
@@ -429,7 +432,7 @@ def handle(h,connect,method):
                 if set(v)!={'invoice_id','channel','note'} or v['channel'] not in ('EMAIL','TELEPHONE','WHATSAPP','AUTRE') or not v['note']:raise ValueError()
                 i=db.execute('SELECT * FROM invoices WHERE id=?',(v['invoice_id'],)).fetchone()
                 if not i:raise ValueError()
-                if i['due_date']>=date.today().isoformat() or total(db.execute('SELECT amount FROM payments WHERE invoice_id=?',(i['id'],)))>=Decimal(i['amount']):
+                if i['due_date']>=date.today().isoformat() or credit_notes.balance(db,i['id'],i['amount'])<=0:
                     return h.json_response(409,{'error':'Seules les créances échues non soldées peuvent être relancées.'})
                 db.execute('INSERT INTO billing_reminders(id,invoice_id,channel,note) VALUES(?,?,?,?)',(oid,i['id'],v['channel'],v['note']));event='RELANCE_MANUELLE'
             elif kind=='schedule' and method=='POST':
@@ -468,16 +471,22 @@ def handle(h,connect,method):
                 if set(v)!={'mission_id','reference','amount','due_date'} or not v['reference'] or date.fromisoformat(v['due_date']).isoformat()!=v['due_date']:raise ValueError()
                 m=mission(db,v['mission_id'])
                 if not m:raise ValueError()
-                a=amount(v['amount'],m['currency']);used=total(db.execute('SELECT amount FROM invoices WHERE mission_id=?',(v['mission_id'],)))
+                a=amount(v['amount'],m['currency']);used=total(db.execute('SELECT amount FROM invoices WHERE mission_id=?',(v['mission_id'],)))-credit_notes.mission_credited(db,v['mission_id'])
                 if used+a>billable(db,m):return h.json_response(409,{'error':'Montant supérieur au disponible facturable validé.'})
                 db.execute('INSERT INTO invoices(id,mission_id,reference,amount,due_date) VALUES(?,?,?,?,?)',(oid,v['mission_id'],v['reference'],str(a),v['due_date']));event='CREANCE_ENREGISTREE'
             elif kind=='payments':
                 if set(v)!={'invoice_id','reference','amount','paid_date'} or not v['reference'] or date.fromisoformat(v['paid_date']).isoformat()!=v['paid_date'] or v['paid_date']>date.today().isoformat():raise ValueError()
                 i=db.execute('SELECT * FROM invoices WHERE id=?',(v['invoice_id'],)).fetchone()
                 if not i:raise ValueError()
-                m=mission(db,i['mission_id']);a=amount(v['amount'],m['currency']);paid=total(db.execute('SELECT amount FROM payments WHERE invoice_id=?',(i['id'],)))
-                if paid+a>Decimal(i['amount']):return h.json_response(409,{'error':'Paiement supérieur au solde.'})
+                m=mission(db,i['mission_id']);a=amount(v['amount'],m['currency'])
+                if a>credit_notes.balance(db,i['id'],i['amount']):return h.json_response(409,{'error':'Paiement supérieur au solde.'})
                 db.execute('INSERT INTO payments(id,invoice_id,reference,amount,paid_date) VALUES(?,?,?,?,?)',(oid,i['id'],v['reference'],str(a),v['paid_date']));event='PAIEMENT_ENREGISTRE'
+            elif kind=='credit-notes':
+                credit_notes.valid(v)
+                i=db.execute('SELECT * FROM invoices WHERE id=?',(v['invoice_id'],)).fetchone()
+                if not i:raise ValueError()
+                if not credit_notes.record(db,oid,v,amount(v['amount'],mission(db,i['mission_id'])['currency']),h.actor):return h.json_response(409,{'error':'Avoir supérieur au solde restant dû.'})
+                event='AVOIR_ENREGISTRE'
             else:return h.json_response(404,{'error':'Route inconnue.'})
             db.execute('INSERT INTO billing_events(entity_id,event) VALUES(?,?)',(oid,event))
         return h.json_response(200 if method=='PATCH' else 201,{'id':oid})

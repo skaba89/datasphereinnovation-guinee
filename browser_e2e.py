@@ -474,11 +474,11 @@ class BrowserTests(unittest.TestCase):
         expect(invoice).to_contain_text('600')
         expect(invoice).to_contain_text('En retard')
         totals = self.page.locator('#totals tr').filter(has_text='EUR')
-        amounts(totals,{1:'600',2:'0',3:'600'})
+        amounts(totals,{1:'600',2:'0',3:'0',4:'600'})
         self.page.get_by_role('searchbox',name='Rechercher une créance',exact=True).fill('inexistante')
         self.page.get_by_role('form',name='Filtres des créances').get_by_role('button',name='Rechercher').click()
         expect(self.page.locator('#rows tr')).to_have_count(0)
-        amounts(totals,{1:'600',2:'0',3:'600'})
+        amounts(totals,{1:'600',2:'0',3:'0',4:'600'})
         self.page.get_by_role('searchbox',name='Rechercher une créance',exact=True).fill('v82-creance')
         self.page.get_by_label('Statut des créances').select_option('')
         self.page.get_by_role('form',name='Filtres des créances').get_by_role('button',name='Rechercher').click()
@@ -498,13 +498,13 @@ class BrowserTests(unittest.TestCase):
 
         payment('V82-PAY1','200')
         expect(invoice.locator('td').nth(2)).to_contain_text('200')
-        amounts(totals,{1:'600',2:'200',3:'400'})
+        amounts(totals,{1:'600',3:'200',4:'400'})
         payment('V82-OVERPAY','401')
         expect(self.page.locator('#notice')).to_contain_text('Paiement supérieur au solde')
-        amounts(totals,{2:'200',3:'400'})
+        amounts(totals,{3:'200',4:'400'})
         payment('V82-PAY2','400')
         expect(invoice).to_contain_text('Soldée')
-        amounts(totals,{1:'600',2:'600',3:'0'})
+        amounts(totals,{1:'600',3:'600',4:'0'})
         expect(self.page.locator('#payment-invoice option')).to_have_count(1)
         self.page.locator('#expense [name=currency]').select_option('EUR')
         self.page.locator('#expense-mission').select_option(label='Client V81 fictif / Audit navigateur V81 (EUR)')
@@ -1192,6 +1192,47 @@ class BrowserTests(unittest.TestCase):
         self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'))
         self.assertEqual(self.errors, [])
 
+    def test_ai_request_triage(self):
+        """SIMULATED gateway and synthetic request: the suggestion prefills the follow-up, a person saves it."""
+        import ai_request_triage
+        from test_ai_request_triage import CATEGORY, answer
+        from test_business_routes import BusinessServer
+        from test_dsig_ai import FakeGateway, env as ai_env
+        api, gateway = BusinessServer(self), FakeGateway()
+        self.addCleanup(gateway.close)
+        with api.db() as db, db:
+            db.execute("INSERT INTO requests(id,nom,org,email,besoin,solution,message) VALUES(?,?,?,?,?,?,?)",
+                       ('0' * 8 + '-0000-4000-8000-' + '0' * 12, 'Awa Exemple', 'Société Fictive', 'awa@fictive.test', CATEGORY, '', 'Audit fictif'))
+
+        def login():
+            self.page.goto(api.origin + '/admin.html')
+            self.page.locator('#token').fill(api.admin_token)
+            self.page.locator('#login-form button').click()
+            expect(self.page.locator('#rows')).to_contain_text('Société Fictive')
+        login()
+        expect(self.page.get_by_text('Aide au tri par IA')).to_have_count(0)
+        gateway.responses.append((200, {'model': 'qwen3:1.7b', 'text': answer(priorite='HAUTE'), 'request_id': 'gw-1'}, {}))
+        with patch.dict(os.environ, ai_env(DSIG_AI_GATEWAY_URL=gateway.url, DSIG_AI_FEATURES='request_triage', DSIG_ENV='REC')), \
+                patch.object(ai_request_triage, 'BREAKER', ai_request_triage._Breaker()):
+            login()
+            self.page.get_by_text('Aide au tri par IA').click()
+            self.page.get_by_role('button', name='Demander une suggestion').click()
+            expect(self.page.locator('#rows')).to_contain_text('Suggestion générée par IA, à vérifier.', timeout=15000)
+            for width in (360, 1440):
+                self.page.set_viewport_size({'width': width, 'height': 900})
+                self.assertFalse(self.page.evaluate('document.documentElement.scrollWidth>innerWidth+1'), width)
+                if os.environ.get('DSIG_SHOTS'):
+                    self.page.screenshot(path=f"{os.environ['DSIG_SHOTS']}/triage-{width}.png", full_page=True)
+            self.page.get_by_role('button', name='Valider et préremplir le suivi').click()
+            expect(self.page.locator('#notice')).to_contain_text('Suivi prérempli')
+            with api.db() as db:
+                self.assertEqual(db.execute('SELECT count(*) FROM request_workflow').fetchone()[0], 0)
+            self.page.get_by_role('button', name='Enregistrer le suivi').click()
+            expect(self.page.locator('#notice')).to_contain_text('Suivi enregistré')
+        with api.db() as db:
+            self.assertEqual(db.execute('SELECT priority FROM request_workflow').fetchone()[0], 'HAUTE')
+        self.assertEqual(self.errors, [])
+
     def test_crm_prospect_conversion(self):
         org = self.seed('/api/admin/crm/organizations', {'name':'Prospect V126 fictif','kind':'PROSPECT','country':'Guinée','notes':'Historique'})
         opportunity = {'company':'Prospect V126 fictif','contact':'','email':'','title':'Mission V126','mode':'CONSEIL','skills':'','consultant_id':'','next_action':'','followup':'','notes':'','status':'GAGNE','organization_id':org['id']}
@@ -1525,46 +1566,40 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(self.context.request.get('/api/admin/client-portal',headers={'Authorization':'Bearer session'}).status,401)
         self.assertEqual(self.errors,[])
 
-    def test_ai_request_triage(self):
-        """SIMULATED gateway and synthetic request: the suggestion prefills the follow-up, a person saves it."""
-        import ai_request_triage
-        from test_ai_request_triage import CATEGORY, answer
+    def test_credit_note_journey(self):
         from test_business_routes import BusinessServer
-        from test_dsig_ai import FakeGateway, env as ai_env
-        api, gateway = BusinessServer(self), FakeGateway()
-        self.addCleanup(gateway.close)
-        with api.db() as db, db:
-            db.execute("INSERT INTO requests(id,nom,org,email,besoin,solution,message) VALUES(?,?,?,?,?,?,?)",
-                       ('0' * 8 + '-0000-4000-8000-' + '0' * 12, 'Awa Exemple', 'Société Fictive', 'awa@fictive.test', CATEGORY, '', 'Audit fictif'))
+        api = BusinessServer(self)
+        api.chain('avoir')
+        self.page.goto(api.origin + '/billing.html')
+        self.page.locator('#token').fill(api.admin_token)
+        self.page.locator('#login-form button').click()
+        expect(self.page.locator('#rows')).to_contain_text('I-avoir')
 
-        def login():
-            self.page.goto(api.origin + '/admin.html')
-            self.page.locator('#token').fill(api.admin_token)
-            self.page.locator('#login-form button').click()
-            expect(self.page.locator('#rows')).to_contain_text('Société Fictive')
-        login()
-        expect(self.page.get_by_text('Aide au tri par IA')).to_have_count(0)
-        gateway.responses.append((200, {'model': 'qwen3:1.7b', 'text': answer(priorite='HAUTE'), 'request_id': 'gw-1'}, {}))
-        with patch.dict(os.environ, ai_env(DSIG_AI_GATEWAY_URL=gateway.url, DSIG_AI_FEATURES='request_triage', DSIG_ENV='REC')), \
-                patch.object(ai_request_triage, 'BREAKER', ai_request_triage._Breaker()):
-            login()
-            self.page.get_by_text('Aide au tri par IA').click()
-            self.page.get_by_role('button', name='Demander une suggestion').click()
-            expect(self.page.locator('#rows')).to_contain_text('Suggestion générée par IA, à vérifier.', timeout=15000)
-            for width in (360, 1440):
-                self.page.set_viewport_size({'width': width, 'height': 900})
-                self.assertFalse(self.page.evaluate('document.documentElement.scrollWidth>innerWidth+1'), width)
-                if os.environ.get('DSIG_SHOTS'):
-                    self.page.screenshot(path=f"{os.environ['DSIG_SHOTS']}/triage-{width}.png", full_page=True)
-            self.page.get_by_role('button', name='Valider et préremplir le suivi').click()
-            expect(self.page.locator('#notice')).to_contain_text('Suivi prérempli')
-            with api.db() as db:
-                self.assertEqual(db.execute('SELECT count(*) FROM request_workflow').fetchone()[0], 0)
-            self.page.get_by_role('button', name='Enregistrer le suivi').click()
-            expect(self.page.locator('#notice')).to_contain_text('Suivi enregistré')
-        with api.db() as db:
-            self.assertEqual(db.execute('SELECT priority FROM request_workflow').fetchone()[0], 'HAUTE')
+        def credit(reference, amount):
+            self.page.locator('#credit-invoice').select_option(index=1)
+            for name, value in {'reference': reference, 'amount': amount, 'issued_date': '2020-03-01', 'reason': 'Remise fictive'}.items():
+                self.page.locator(f'#credit [name={name}]').fill(value)
+            self.page.locator('#credit button').click()
+
+        credit('AV-TROP', '401')
+        expect(self.page.locator('#notice')).to_contain_text('Avoir supérieur au solde restant dû')
+        expect(self.page.locator('#rows')).not_to_contain_text('avoirs')
+        credit('AV-PARTIEL', '150')
+        expect(self.page.locator('#rows')).to_contain_text('avoirs 150')
+        expect(self.page.locator('#totals tr').first.locator('td')).to_have_text(['EUR', '400', '150', '0', '250', '250'])
+        self.shots('credit', '#avoirs')
+        credit('AV-SOLDE', '250')
+        expect(self.page.locator('#rows')).to_contain_text('Soldée')
+        expect(self.page.locator('#credit-invoice option')).to_have_count(1)
         self.assertEqual(self.errors, [])
+
+    def shots(self, name, target):
+        """No page overflow at phone and desktop widths; screenshots only when DSIG_SHOTS names a directory."""
+        for width in (360, 1440):
+            self.page.set_viewport_size({'width': width, 'height': 900})
+            self.assertFalse(self.page.evaluate('document.documentElement.scrollWidth>innerWidth+1'), (name, width))
+            if os.environ.get('DSIG_SHOTS'):
+                self.page.locator(target).screenshot(path=f"{os.environ['DSIG_SHOTS']}/{name}-{width}.png")
 
     def test_anonymous_private_routes_and_crm_workspace(self):
         # A public static shell must not grant access to private records.
