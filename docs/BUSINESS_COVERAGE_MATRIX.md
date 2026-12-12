@@ -34,6 +34,8 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 | Comptes et rôles | `accounts` | accounts | SRV named_accounts | SRV account_deletion_and_archive | — | S (activation) | n/a | account_lifecycle | test_rec_rbac_matrix |
 | Audit | `audit` | audit | B audit_read | SRV (filtres) | — | — | n/a | admin_mfa_all_modules | B |
 | CRM, opportunités | `crm`, `crm/ID` | crm | SRV crm_lifecycle | SRV crm_qualification | P | K | n/a | crm_kanban_pipeline | test_global_search |
+| Score d'aide à la décision (V292) : calculé à la lecture, jamais stocké, ne modifie rien | `requests`, `crm` (champ `lead_score`, tri `crm?sort=score`) | admin, crm | test_lead_scoring | test_lead_scoring (tri, bornes, anonymisées, candidatures) | n/a (aucune écriture) | n/a | RH sans score, test_lead_scoring | crm_score_and_acquisition | test_lead_scoring |
+| Cockpit d'acquisition (V295) : lecture seule | `crm/acquisition` | crm | test_acquisition_cockpit | test_acquisition_cockpit (période, base vide) | n/a (aucune écriture) | n/a | n/a | crm_score_and_acquisition | test_acquisition_cockpit |
 | Organisations, vue 360 | `crm/organizations*` | crm, client | SRV organization_directory | SRV prospect_client_conversion | P | K, R | n/a | client_360_sheet | B crm_read |
 | Tâches | `crm/tasks` | taches | test_crm_tasks | X, test_crm_tasks | — | — | T | commercial_tasks | test_crm_tasks |
 | Rendez-vous | `crm/appointments` | appointments | test_appointments | X | — | — | n/a | tender_pipeline_and_appointment | test_appointments |

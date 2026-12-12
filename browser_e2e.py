@@ -1827,6 +1827,52 @@ class BrowserTests(unittest.TestCase):
         self.assert_responsive('/crm.html kanban')
         self.assertEqual(self.errors, [])
 
+    def test_crm_score_and_acquisition(self):
+        hostile='<img src=x onerror=alert(1)>'
+        for i in range(2):
+            server.RATE.clear()
+            self.assertEqual(self.context.request.post('/api/requests',data={'nom':'Contact score','org':hostile,'email':f'score{i}@example.invalid','besoin':'Data & IA','solution':'','message':'Urgent','consent':True,'website':''}).status,201)
+        self.page.goto('/crm.html')
+        self.page.locator('#token').fill(server.ADMIN_TOKEN)
+        self.page.locator('#login-form button').click()
+        section=self.page.locator('#acquisition')
+        expect(section.locator('#acquisition-status')).to_contain_text('2 demande(s) reçue(s)')
+        expect(section.locator('.acquisition-card')).to_have_count(7)
+        rates=section.get_by_role('region',name='Taux de conversion')
+        expect(rates).to_contain_text('2 sur 2')
+        expect(rates).to_contain_text('Non calculable')
+        row=self.page.locator('#rows tr').first
+        expect(row).to_contain_text(hostile)
+        summary=row.locator('.lead-score summary')
+        expect(summary).to_have_text('Score 26/100 · connu à 35 %')
+        summary.focus(); self.page.keyboard.press('Enter')
+        expect(row.locator('.lead-score')).to_contain_text('qualification humaine obligatoire')
+        expect(row.locator('.lead-score')).to_contain_text('Informations manquantes')
+        self.page.locator('#sort').select_option('score')
+        expect(self.page.locator('#rows tr')).to_have_count(2)
+        self.assert_responsive('/crm.html acquisition')
+        # Empty period, refused period, unavailable service then retry.
+        section.get_by_label('Du',exact=True).fill('2020-01-01'); section.get_by_label('Au',exact=True).fill('2020-01-02')
+        section.get_by_role('button',name='Afficher').click()
+        expect(section.locator('#acquisition-status')).to_contain_text('Aucune demande commerciale reçue')
+        expect(section.locator('.acquisition-card')).to_have_count(0)
+        section.get_by_label('Au',exact=True).fill('2022-01-02')
+        section.get_by_role('button',name='Afficher').click()
+        expect(section.locator('#acquisition-status')).to_contain_text('Période invalide')
+        section.get_by_label('Au',exact=True).fill('2020-01-03')
+        section.get_by_role('button',name='Réessayer').click()
+        expect(section.locator('#acquisition-status')).to_contain_text('Aucune demande commerciale reçue')
+        section.locator('#acquisition-preset').select_option('30')
+        expect(section.locator('.acquisition-card')).to_have_count(7)
+        self.page.locator('#logout').click()
+        expect(section.locator('.acquisition-card')).to_have_count(0)
+        self.page.goto('/admin.html')
+        self.page.locator('#token').fill(server.ADMIN_TOKEN)
+        self.page.locator('#login-form button').click()
+        expect(self.page.locator('#rows .lead-score summary').first).to_have_text('Score 26/100 · connu à 35 %')
+        self.assert_responsive('/admin.html score')
+        self.assertEqual(self.errors, [])
+
     def test_contract_renewal_alerts_and_notifications(self):
         from datetime import date, timedelta
         import notifications
