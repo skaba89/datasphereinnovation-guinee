@@ -19,6 +19,8 @@ RUN case "$DSIG_PUBLIC_FORM" in disabled|enabled) ;; *) echo "DSIG_PUBLIC_FORM m
     && find /public -type f -exec chmod 0644 {} +
 
 FROM caddy:2-alpine
+# Security fixes published since the base image was built.
+RUN apk upgrade --no-cache
 ARG DSIG_PUBLIC_EMAIL
 ARG DSIG_PUBLIC_FORM=disabled
 LABEL com.dsig.public.email=$DSIG_PUBLIC_EMAIL com.dsig.public.form=$DSIG_PUBLIC_FORM

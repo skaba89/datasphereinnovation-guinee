@@ -1,4 +1,6 @@
 FROM python:3.12-slim
+# Security fixes published since the base image was built.
+RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 RUN groupadd -g 10001 dsig && useradd -u 10001 -g dsig -M dsig && mkdir -p /app/data && chown dsig:dsig /app/data
 COPY --chmod=0644 *.py /app/
