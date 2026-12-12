@@ -88,6 +88,9 @@ function optimizePublicPages(out,palette,typography,spacing){
   css+='\n'+typographyCss(typography);
   if(['index.html','en.html'].includes(name))css+='\n.corporate-premium .public-expertise-disclosure{margin:12px 0;border:1px solid #dce5ef;border-radius:12px;background:#fff}.corporate-premium .public-expertise-disclosure>summary{display:flex;align-items:center;gap:12px;min-height:56px;padding:14px 18px;cursor:pointer;list-style:none}.corporate-premium .public-expertise-disclosure>summary::-webkit-details-marker{display:none}.corporate-premium .public-expertise-disclosure>summary h3{font-size:clamp(18px,1.5vw,20px);line-height:1.35;color:#08182f;margin:0;flex:1}.public-expertise-count{font-size:13px;color:#42566e}.public-expertise-disclosure>summary:after{content:"+";font-size:22px;color:#006e69;flex-shrink:0}.public-expertise-disclosure[open]>summary:after{content:"−"}.public-expertise-disclosure>summary:focus-visible{outline:2px solid #1249a0;outline-offset:3px}.public-expertise-disclosure>.expertise-grid{padding:0 16px 16px}@media(max-width:580px){.public-expertise-disclosure>summary{flex-wrap:wrap;padding:12px}.public-expertise-count{font-size:12px}}';
   if(spacing!==null)css+='\n'+spacingCss(spacing);
+  // These heroes moved from a dark to a light background: the dark theme's text colours must not win the cascade.
+  if(/^(?:(?:secteurs|sectors)(?:-[a-z-]+)?|expertise-(?:en-)?[a-z0-9-]+)\.html$/.test(name))css+='\n.sector-intro{color:#08182f}.sector-intro .tag,.corporate-expertise .expertise-detail-hero .tag{color:#006e69}.sector-detail .sector-intro p{color:#42566e}';
+  if(['index.html','en.html'].includes(name))css+='\n.corporate-premium .technologies .footnote{color:#42566e}';
   css=applyPalette(css,palette);
   const hash=createHash('sha256').update(css).digest('hex').slice(0,16);
   const bundle='public-'+hash+'.css';

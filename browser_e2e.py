@@ -17,6 +17,28 @@ from playwright.sync_api import sync_playwright, expect
 import server
 
 
+# WCAG 2.1 AA contrast of visible text over an opaque plain background (images and gradients are skipped).
+LOW_CONTRAST = """() => {
+ const parts = c => { const m = c.match(/[\\d.]+/g).map(Number); return m.length < 4 ? [...m, 1] : m };
+ const light = c => { const f = c.slice(0, 3).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2] };
+ const low = [], walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+ while (walker.nextNode()) {
+  const text = walker.currentNode.textContent.trim(), e = walker.currentNode.parentElement;
+  if (!text || !e.checkVisibility({opacityProperty: true, visibilityProperty: true}) || e.closest('.skip-link,.skip')) continue;
+  let back = [255, 255, 255, 1], plain = true;
+  for (let n = e; n; n = n.parentElement) {
+   const s = getComputedStyle(n), c = parts(s.backgroundColor);
+   if (s.backgroundImage !== 'none' || (c[3] > 0 && c[3] < 1)) { plain = false; break }
+   if (c[3] === 1) { back = c; break }
+  }
+  const s = getComputedStyle(e), front = parts(s.color);
+  if (!plain || front[3] < 1) continue;
+  const a = light(front), b = light(back), ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05), size = parseFloat(s.fontSize);
+  if (ratio < (size >= 24 || (size >= 18.66 && +s.fontWeight >= 700) ? 3 : 4.5)) low.push(ratio.toFixed(2) + ' ' + text.slice(0, 60));
+ }
+ return low }"""
+
+
 class PublicExportBrowserTests(unittest.TestCase):
     def test_export_styles_and_deferred_menu(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -55,6 +77,12 @@ class PublicExportBrowserTests(unittest.TestCase):
                                 expect(page.locator('#menu')).to_have_attribute('aria-expanded', 'true')
                                 page.keyboard.press('Escape')
                                 expect(page.locator('#menu')).to_have_attribute('aria-expanded', 'false')
+                    page.set_viewport_size({'width':1440,'height':900})
+                    for route in ('/', '/en.html', '/secteurs.html', '/sectors.html', '/secteurs-mines.html', '/expertise-data-engineering.html', '/offres-saas.html', '/blog.html'):
+                        with self.subTest(contrast=route):
+                            page.goto(f'http://127.0.0.1:{http.server_port}{route}')
+                            self.assertEqual(page.evaluate(LOW_CONTRAST), [])
+                    page.set_viewport_size({'width':390,'height':844})
                     # V161: legal and privacy notices reachable from the footer, responsive, explicit pending state.
                     for home, label, route in (('/', 'Mentions légales', '/mentions-legales.html'), ('/en.html', 'Legal notice', '/legal-en.html'),
                                                ('/', 'Confidentialité', '/confidentialite.html'), ('/en.html', 'Privacy notice', '/privacy-en.html')):
