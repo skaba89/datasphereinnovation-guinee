@@ -48,6 +48,12 @@ BEFORE = (
     ('cms-session-contract', 'node scripts/test-public-cms-session-store.mjs'),
     ('cms-totp', 'node scripts/test-public-cms-totp.mjs'),
 )
+# Added since: the CMS as a running product (V336).
+ADDED = (
+    ('cms-article-workspace (syntax)', 'node --check public-cms-articles/workspace.mjs'),
+    ('cms-workflow', 'node scripts/test-public-cms-workflow.mjs'),
+    ('cms-operational-journey', 'node scripts/test-public-cms-operational.mjs'),
+)
 CONCURRENCY = ("  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}\n"
                "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n")
 SHELL = 'defaults:\n  run:\n    shell: bash --noprofile --norc -euo pipefail {0}\n'
@@ -61,11 +67,11 @@ class WorkflowTests(unittest.TestCase):
     def test_cms_commands_equivalent(self):
         text = read('cms.yml')
         step = re.compile(r'      - name: (.+)\n        if: \$\{\{ !cancelled\(\) \}\}\n        run: (.+)\n')
-        self.assertEqual(tuple(step.findall(text)), BEFORE)
+        self.assertEqual(tuple(step.findall(text)), BEFORE + ADDED)
         # Nothing but these exact steps follows the marker: no continue-on-error, no other condition.
         self.assertEqual(step.sub('', text.split('fails the job.\n', 1)[1]), '')
         self.assertNotIn('continue-on-error', text)
-        self.assertEqual(len(BEFORE), len({n for n, _ in BEFORE}))
+        self.assertEqual(len(BEFORE + ADDED), len({n for n, _ in BEFORE + ADDED}))
         self.assertEqual(text.count('runs-on:'), 1)
         self.assertEqual([p.name for p in WORKFLOWS.glob('cms*')], ['cms.yml'])
 

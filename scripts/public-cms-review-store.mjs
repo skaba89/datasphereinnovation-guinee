@@ -25,6 +25,9 @@ function put(root,id,kind,record){
 }
 // Callers must provide server-authenticated actors and a trusted private root.
 // One submission and one final decision per immutable draft. No publication authority.
+// Callers must have verified the draft with its own store first.
+export function storeVerifiedSubmission(root,draftId,actor){return put(root,draftId,'submission',submitReview(draftId,actor));}
+export function storeVerifiedDecision(root,draftId,actor,decision){return put(root,draftId,'decision',decideReview(read(root,draftId,'submission'),actor,decision));}
 export function storeReviewSubmission(root,designRoot,draftId,items,actor){
  const draft=readDesign(designRoot,draftId,items);
  const record=submitReview(draft.id,actor);return put(root,draftId,'submission',record);

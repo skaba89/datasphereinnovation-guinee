@@ -72,7 +72,7 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 
 | Fonction | État réel |
 |---|---|
-| CMS d'édition | Absent de l'application REC. Le CMS public existe en modules Node privés (`scripts/public-cms-*.mjs`), hors du conteneur REC. `cms_read` mesure le **contenu servi**, pas une édition. |
+| CMS d'édition | Absent de l'application REC. Le CMS privé des articles fonctionne à part, en local (`scripts/cms-server.mjs`, `docs/CMS_OPERATIONS.md`) : brouillon, revue, approbation, publication locale et retour arrière, sans mise en ligne ; preuves `test-public-cms-operational.mjs` et `test-public-cms-browser.py`. Jamais mis en service. `cms_read` mesure le **contenu servi**, pas une édition. |
 | Paramètres | Aucun écran ni route : configuration par variables d'environnement. |
 | Paiement en ligne, banque | Absents : encaissements saisis manuellement, sans connecteur. |
 | Facture légale | Absente : registre interne de créances ; aucun PDF de facture. |

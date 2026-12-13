@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="color-scheme" content="light">
+<title>DSIG Studio — Articles</title>
+<link rel="stylesheet" href="/cms/workspace.css">
+</head>
+<body>
+<header class="top">
+  <p class="brand">DSIG Studio</p>
+  <p id="actor"></p>
+  <button id="logout" type="button" class="light">Se déconnecter</button>
+</header>
+<p class="scope"><strong>Aucune mise en ligne.</strong> « Publier localement » écrit les pages dans un dossier privé de cette machine. Le site dsig-consulting.com n’est pas modifié.</p>
+<main>
+  <nav aria-label="Articles">
+    <h1>Articles</h1>
+    <button id="new" type="button" hidden>Nouvel article</button>
+    <ul id="articles"></ul>
+    <button id="show-audit" type="button" class="light" hidden>Journal d’audit</button>
+  </nav>
+  <div class="content">
+    <p id="status" role="status" aria-live="polite" tabindex="-1">Chargement…</p>
+    <section id="detail" hidden aria-labelledby="detail-title">
+      <h2 id="detail-title"></h2>
+      <p id="detail-state"></p>
+      <div class="scroll"><table>
+        <caption>Versions, de la plus récente à la plus ancienne</caption>
+        <thead><tr><th scope="col">Version</th><th scope="col">Auteur</th><th scope="col">État</th><th scope="col">Actions</th></tr></thead>
+        <tbody id="versions"></tbody>
+      </table></div>
+      <details><summary>Historique</summary><ol id="history"></ol></details>
+    </section>
+    <form id="editor" hidden aria-labelledby="editor-title">
+      <h2 id="editor-title"></h2>
+      <div id="conflict" class="conflict" hidden>
+        <p id="conflict-text"></p>
+        <button id="conflict-view" type="button" class="light">Voir la version enregistrée</button>
+        <button id="conflict-replace" type="button">Enregistrer mon texte par-dessus</button>
+      </div>
+      <label for="slug">Identifiant</label>
+      <input id="slug" required maxlength="100" pattern="article-[a-z0-9]+(-[a-z0-9]+)*" aria-describedby="slug-hint">
+      <p id="slug-hint" class="hint">Exemple : article-qualite-des-donnees. Il ne change plus après le premier enregistrement.</p>
+      <div id="languages"></div>
+      <button type="submit">Enregistrer le brouillon</button>
+      <button id="cancel" type="button" class="light">Fermer</button>
+    </form>
+    <section id="preview" hidden aria-labelledby="preview-title">
+      <h2 id="preview-title">Aperçu</h2>
+      <p id="preview-version" class="hint"></p>
+      <div id="preview-languages"></div>
+    </section>
+    <form id="decision" hidden aria-labelledby="decision-title">
+      <h2 id="decision-title"></h2>
+      <p id="decision-help"></p>
+      <label for="reason" id="reason-label"></label>
+      <textarea id="reason" maxlength="1000" rows="3"></textarea>
+      <button type="submit" id="decision-confirm"></button>
+      <button type="button" id="decision-cancel" class="light">Annuler</button>
+    </form>
+    <section id="audit" hidden aria-labelledby="audit-title">
+      <h2 id="audit-title">Journal d’audit</h2>
+      <p id="audit-summary" class="hint"></p>
+      <ol id="audit-events"></ol>
+    </section>
+  </div>
+</main>
+<script type="module" src="/cms/workspace.mjs"></script>
+</body>
+</html>

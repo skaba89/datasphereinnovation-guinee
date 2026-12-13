@@ -138,3 +138,12 @@ jobs:
       - name: cms-totp
         if: ${{ !cancelled() }}
         run: node scripts/test-public-cms-totp.mjs
+      - name: cms-article-workspace (syntax)
+        if: ${{ !cancelled() }}
+        run: node --check public-cms-articles/workspace.mjs
+      - name: cms-workflow
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-workflow.mjs
+      - name: cms-operational-journey
+        if: ${{ !cancelled() }}
+        run: node scripts/test-public-cms-operational.mjs
