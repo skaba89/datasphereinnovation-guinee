@@ -109,7 +109,7 @@ class CockpitTests(unittest.TestCase):
 
     def test_one_request_with_two_prospects_keeps_rates_below_100(self):
         rid = self.submit()
-        self.move(self.opportunity(rid), 'QUALIFIE')  # moved by hand: the conversion then creates a second opportunity
+        self.move(self.opportunity(rid), 'PERDU')  # a lost prospect is not reopened: the conversion creates a second one
         self.status(rid, 'QUALIFIEE')
         self.s.ok('POST', f'/api/admin/requests/{rid}/convert', status=201)
         data = self.read()

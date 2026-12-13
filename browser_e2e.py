@@ -1349,6 +1349,27 @@ class BrowserTests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT priority FROM request_workflow').fetchone()[0], 'HAUTE')
         self.assertEqual(self.errors, [])
 
+    def test_request_conversion_says_what_it_does(self):
+        from test_business_routes import BusinessServer
+        api=BusinessServer(self)
+        form=dict(nom='Contact fictif',org='Client rattaché fictif',email='attach@example.invalid',besoin='Mission en régie',solution='',message='Fictif',consent=True,website='')
+        for _ in range(2):
+            rid=api.ok('POST','/api/requests',form,status=201)['id']
+            api.ok('PATCH','/api/admin/requests/'+rid,dict(status='QUALIFIEE',previous='NOUVELLE'))
+        with api.db() as db, db:db.execute("UPDATE opportunities SET status='PROPOSITION'")
+        self.page.goto(api.origin+'/admin.html')
+        self.page.locator('#token').fill(api.admin_token)
+        self.page.locator('#login-form button, #form button').first.click()
+        row=self.page.locator('#rows tr').first
+        expect(row).to_contain_text('L’opportunité existante garde son statut. Aucune deuxième opportunité.')
+        for width in (360,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),width)
+        row.get_by_role('button',name='Rattacher à l’opportunité CRM').click()
+        expect(self.page.locator('#rows tr').first).to_contain_text('Opportunité CRM : Mission en régie · PROPOSITION')
+        with api.db() as db:self.assertEqual(db.execute('SELECT count(*) FROM opportunities').fetchone()[0],1)
+        self.assertEqual(self.errors, [])
+
     def test_crm_prospect_conversion(self):
         org = self.seed('/api/admin/crm/organizations', {'name':'Prospect V126 fictif','kind':'PROSPECT','country':'Guinée','notes':'Historique'})
         opportunity = {'company':'Prospect V126 fictif','contact':'','email':'','title':'Mission V126','mode':'CONSEIL','skills':'','consultant_id':'','next_action':'','followup':'','notes':'','status':'GAGNE','organization_id':org['id']}

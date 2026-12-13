@@ -3,7 +3,7 @@
 - Creates a PROSPECT opportunity with a 48 h follow-up, or links the request to an open
   opportunity of the same email (no duplicate).
 - Assigns the request to the enabled COMMERCIAL account with the lightest open workload.
-- Qualification stays human: request_conversion promotes the automatic lead to QUALIFIE.
+- Qualification stays human: request_conversion reuses this lead and promotes it to QUALIFIE.
 Spontaneous applications never reach the CRM.
 """
 import datetime
@@ -14,6 +14,7 @@ import crm
 
 ACTOR = 'SYSTEME:site-web'
 SLA_DAYS = 2
+NEXT_ACTION = 'Qualifier la demande web sous 48 h'
 OPEN = ('PROSPECT', 'QUALIFIE', 'PROPOSITION', 'NEGOCIATION')
 MODES = {'Mission en régie': 'REGIE', 'Projet au forfait': 'FORFAIT'}
 
@@ -61,7 +62,7 @@ def on_request(db, rid, values, today=None):
     else:
         fields = crm.validate(dict(company=values['org'], contact=values['nom'], email=values['email'],
             title=title(values['besoin'], values['solution']), mode=mode(values['besoin']), skills='',
-            consultant_id='', next_action='Qualifier la demande web sous 48 h', followup=due,
+            consultant_id='', next_action=NEXT_ACTION, followup=due,
             notes='Créé automatiquement depuis la demande web ' + rid, status='PROSPECT'))
         oid, outcome = str(uuid.uuid4()), 'CREATED'
         db.execute("INSERT INTO opportunities(id," + ",".join(fields) + ") VALUES(" + ",".join("?" * (len(fields) + 1)) + ")",
