@@ -11,6 +11,7 @@ import time
 import uuid
 from contextlib import closing
 import tenders
+import tender_requirements
 import consultants
 import recruitment
 import appointments
@@ -18,6 +19,7 @@ import crm_tasks
 import crm_emails
 import crm
 import organizations
+import price_grid
 import quotes
 import quote_pdf
 import direction
@@ -34,6 +36,7 @@ import alerts
 import notifications
 import contact_mail
 import request_workflow
+import request_triage
 import request_conversion
 import lead_automation
 import lead_scoring
@@ -136,6 +139,7 @@ def ensure_schema(db):
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         previous_status TEXT NOT NULL, new_status TEXT NOT NULL)""")
     tenders.schema(db)
+    tender_requirements.schema(db)
     consultants.schema(db)
     recruitment.schema(db)
     appointments.schema(db)
@@ -144,6 +148,7 @@ def ensure_schema(db):
     crm.schema(db)
     organizations.schema(db)
     quotes.schema(db)
+    price_grid.schema(db)
     missions.schema(db)
     contracts.schema(db)
     billing.schema(db)
@@ -156,6 +161,7 @@ def ensure_schema(db):
     notifications.schema(db)
     contact_mail.schema(db)
     request_workflow.schema(db)
+    request_triage.schema(db)
     request_conversion.schema(db)
     lead_automation.schema(db)
     billing_automation.schema(db)
@@ -300,6 +306,9 @@ class Handler(SimpleHTTPRequestHandler):
         if overview_match:return client_overview.handle(self,connect,overview_match.group(1))
         if urlsplit(self.path).path == '/api/admin/crm/organizations':
             return organizations.handle(self,connect,'GET')
+        if urlsplit(self.path).path=='/api/admin/crm/price-grid':return price_grid.handle(self,connect,'GET')
+        triage_match = re.fullmatch(r'/api/admin/requests/([0-9a-f-]{36})/triage', urlsplit(self.path).path)
+        if triage_match:return request_triage.handle(self,connect,'GET',triage_match.group(1))
         if self.path=='/api/ready':
             ready=operations.ready(DB)
             return self.json_response(200 if ready else 503,{'status':'ready' if ready else 'unavailable'})
@@ -330,6 +339,9 @@ class Handler(SimpleHTTPRequestHandler):
             return consultants.handle(self, connect, "GET")
         if urlsplit(self.path).path == "/api/admin/tenders":
             return tenders.handle(self, connect, "GET")
+        matrix = re.fullmatch(r"/api/admin/tenders/([0-9a-f-]{36})/requirements", urlsplit(self.path).path)
+        if matrix:
+            return tender_requirements.handle(self, connect, "GET", "matrix", matrix.group(1))
         if self.path == "/api/health":
             self.json_response(200, {"status": "ok", "mode": "local"})
         elif urlsplit(self.path).path == "/api/admin/requests":
@@ -412,12 +424,14 @@ class Handler(SimpleHTTPRequestHandler):
                     GROUP BY COALESCE(w.owner_id,''),COALESCE(a.username,'') ORDER BY owner
                     """,args)] if can_manage else []
                 owners = request_workflow.owners(db) if can_manage else []
+                ai_triage = can_manage and request_triage.available()
                 history = contact_delivery.for_requests(db, [row["id"] for row in rows])
                 scores = lead_scoring.for_requests(db, [row["id"] for row in rows]) if can_manage else {}
                 for row in rows:
                     row["communications"] = history[row["id"]]
                     if can_manage:
                         row["workflow"] = request_workflow.read(db, row["id"])
+                        row["ai_triage"] = ai_triage and bool(row["email"]) and row["besoin"] not in request_triage.EXCLUDED_NEEDS
                         row["conversion"] = request_conversion.read(db, row["id"])
                         row["lead"] = lead_automation.read(db, row["id"])
                         row["lead_score"] = scores[row["id"]]
@@ -432,6 +446,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     @guarded
     def do_PATCH(self):
+        triage_match = re.fullmatch(r'/api/admin/requests/([0-9a-f-]{36})/triage', self.path)
+        if triage_match:return request_triage.handle(self,connect,'PATCH',triage_match.group(1))
         workflow_match = re.fullmatch(r"/api/admin/requests/([0-9a-f-]{36})/workflow", self.path)
         if workflow_match:
             return request_workflow.handle(self,connect,workflow_match.group(1))
@@ -453,6 +469,9 @@ class Handler(SimpleHTTPRequestHandler):
             return consultants.handle(self, connect, "PATCH")
         if re.fullmatch(r"/api/admin/tenders/[0-9a-f-]{36}", self.path):
             return tenders.handle(self, connect, "PATCH")
+        requirement = re.fullmatch(r"/api/admin/tenders/requirements/([0-9a-f-]{36})", self.path)
+        if requirement:
+            return tender_requirements.handle(self, connect, "PATCH", "review", requirement.group(1))
         match = re.fullmatch(r"/api/admin/requests/([0-9a-f-]{36})", self.path)
         if not match:
             return self.json_response(404, {"error": "Route inconnue."})
@@ -492,11 +511,16 @@ class Handler(SimpleHTTPRequestHandler):
             return quotes.record_transmission(self,connect,transmission.group(1))
         erasure = re.fullmatch(r'/api/admin/requests/([0-9a-f-]{36})/erase', self.path)
         if erasure:return retention.handle_erasure(self,connect,erasure.group(1))
+        triage_match = re.fullmatch(r'/api/admin/requests/([0-9a-f-]{36})/triage', self.path)
+        if triage_match:return request_triage.handle(self,connect,'POST',triage_match.group(1))
         conversion = re.fullmatch(r'/api/admin/requests/([0-9a-f-]{36})/convert', self.path)
         if conversion:
             return request_conversion.handle(self,connect,conversion.group(1))
         if self.path=='/api/admin/crm/appointments':return appointments.handle(self,connect,'POST')
         if self.path=='/api/admin/crm/tasks':return crm_tasks.handle(self,connect,'POST')
+        if self.path=='/api/admin/crm/price-grid':return price_grid.handle(self,connect,'POST')
+        price_decision = re.fullmatch(r'/api/admin/crm/price-grid/([0-9a-f-]{36})/decision', self.path)
+        if price_decision:return price_grid.handle(self,connect,'POST',price_decision.group(1))
         if self.path in ('/api/admin/crm/email-templates','/api/admin/crm/emails','/api/admin/crm/emails/preview'):return crm_emails.handle(self,connect,'POST')
         if self.path=='/api/admin/recruitment':return recruitment.handle(self,connect,'POST')
         if self.path=='/api/admin/notifications':return notifications.handle(self,connect,'POST')
@@ -532,6 +556,12 @@ class Handler(SimpleHTTPRequestHandler):
             return consultants.handle(self, connect, "POST")
         if self.path == "/api/admin/tenders":
             return tenders.handle(self, connect, "POST")
+        matrix = re.fullmatch(r"/api/admin/tenders/([0-9a-f-]{36})/requirements", self.path)
+        if matrix:
+            return tender_requirements.handle(self, connect, "POST", "matrix", matrix.group(1))
+        document = re.fullmatch(r"/api/admin/tenders/([0-9a-f-]{36})/requirements/extract", self.path)
+        if document:
+            return tender_requirements.handle(self, connect, "POST", "extract", document.group(1))
         if self.path != "/api/requests":
             return self.json_response(404, {"error": "Route inconnue."})
         if (self.headers.get("Origin") and self.headers["Origin"] != self.expected_origin()) or self.headers.get("Sec-Fetch-Site") == "cross-site":
