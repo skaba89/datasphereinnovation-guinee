@@ -111,6 +111,12 @@ try{
   const referenceSection=html.match(/<section class="section references" id="references">[\s\S]*?<\/section>/)?.[0];
   assert(referenceSection);
   assert.equal([...referenceSection.matchAll(/<article(?:\s|>)/g)].length,13);
+  // The founder notice precedes every name, and nothing is claimed by DSIG without approval.
+  const notice=referenceSection.indexOf(name==='en.html'?'Founder’s career:':'Parcours du fondateur :');
+  assert(notice>0&&notice<referenceSection.indexOf('<article'),name+' founder notice after the names');
+  assert(!/Réalisations DSIG|DSIG projects|via un partenaire|through a partner|Missions récentes|Recent engagements/.test(referenceSection));
+  const heroTitle=html.match(/<h1>([\s\S]*?)<\/h1>/)[1].replace(/<[^>]+>/g,'');
+  assert.equal(heroTitle,name==='en.html'?'Consulting and business software for companies and institutions in Guinea':'Conseil et logiciels métiers pour les entreprises et institutions en Guinée');
 
   assert(html.includes('class="corporate-institution-grid"'));
   assert(html.includes('class="corporate-leadership-grid"'));
@@ -127,6 +133,8 @@ try{
  assert(!read('robots.txt').includes('Disallow: /'));
  const urls=[...read('sitemap.xml').matchAll(/<loc>https:\/\/dsig-consulting\.com([^<]*)<\/loc>/g)].map(m=>m[1]);
  assert.equal(urls.length,count);assert.equal(new Set(urls).size,count);assert(count>=60);
+ // Addresses shared on LinkedIn: never renamed or removed.
+ for(const slug of ['architecture-data','architecture-si-solutions','appels-d-offres-marches'])for(const prefix of ['/expertise-','/expertise-en-'])assert(urls.includes(prefix+slug+'.html'),'LinkedIn landing page missing: '+prefix+slug);
  for(const url of urls){
   const html=read(url==='/'?'index.html':url.slice(1));
   assert(html.includes('content="index,follow,max-image-preview:large"'));
@@ -152,8 +160,10 @@ try{
    const header=html.match(/<header class="public-editorial-header">[\s\S]*?<\/header>/)?.[0];
    assert(header,'Missing public editorial header '+url);
    const en=html.includes('<html lang="en"');
-   for(const target of [en?'/en.html#services':'/#services',en?'/offers.html':'/offres.html',en?'/sectors.html':'/secteurs.html',en?'/blog-en.html':'/blog.html',en?'/en.html#contact':'/#contact'])assert(header.includes('href="'+target+'"'),url+' missing '+target);
+   for(const target of [en?'/en.html#services':'/#services',en?'/offers-saas.html':'/offres-saas.html',en?'/offers.html':'/offres.html',en?'/sectors.html':'/secteurs.html',en?'/blog-en.html':'/blog.html',en?'/en.html#contact':'/#contact'])assert(header.includes('href="'+target+'"'),url+' missing '+target);
    assert(html.includes('<footer class="public-editorial-footer">'));
+   // The base mobile menu is a column: the editorial links must stay on compact rows above the content.
+   assert(read(html.match(/href="\/(public-[a-f0-9]+\.css)"/)[1]).includes('.public-editorial-header nav{position:static;display:flex;flex-flow:row wrap;'),url+' mobile navigation');
   }
   if(url.startsWith('/expertise-')){
    assert(html.includes('class="corporate-expertise"'));

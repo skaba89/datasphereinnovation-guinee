@@ -34,6 +34,8 @@ try{
   const copy=JSON.stringify(product[lang]);
   assert(!/\d\s?%|€|\$|\bGNF\b|\bEUR\b|\bUSD\b|https?:|www\.|certifié|certified|\bISO\b|garanti|guarantee|nos clients|our clients|leader|n°\s?1/i.test(copy),product.slug+' '+lang+' unsupported claim');
  }
+ // Commercial names of 13 Dec 2026, without renaming any slug.
+ assert.deepEqual(products.slice(0,5).map(p=>[p.slug,p.name]),[['gestion-scolaire-pro','Académie Guinéenne'],['kora-finance','Kora Finance'],['minefleet-360','MineFleet360'],['logistiq-360-africa','FretSignal'],['tender360-africa','DossierGO']]);
  const sheet=structuredClone(products);
  for(const mutate of [c=>{c[0].price='10';},c=>{c[0].fr.clients=['X'];},c=>{delete c[0].en.hosting;},c=>{c[0].en.scope.pop();},c=>{c[0].fr.value=' ';},c=>{c[1].slug=c[0].slug;},c=>{c[0].slug='../x';}]){
   const copy=structuredClone(sheet);mutate(copy);assert.throws(()=>requireProducts(copy));
@@ -114,6 +116,11 @@ try{
   }
  }
 
+ // Internal observations and former names: preview only, and never as an availability statement.
+ assert(read('produits-kora-finance.html').includes('class="product-observation"'));
+ for(const name of fs.readdirSync(standard).filter(n=>n.endsWith('.html')))assert(!/product-observation|Constat technique/.test(standardRead(name)),name+' internal observation');
+ for(const name of files)assert(!/Gestion Scolaire Pro|LogistiQ 360|Tender360/.test(read(name)),name+' former name');
+
  // One approved product: only its pages and the index are published, indexable and in the sitemap.
  const approved=path.join(tmp,'approved'),approvedRead=reader(approved);
  assert.equal(build(approved,email,{productApprovals:{...pending,[slug]:approval}}),baseline+4);
@@ -123,6 +130,7 @@ try{
   const html=approvedRead(name);
   assert(approvedRead('sitemap.xml').includes('<loc>'+origin+'/'+name+'</loc>'));
   assert(html.includes('content="index,follow,max-image-preview:large"'));assert(!html.includes('public-preview-banner"'));
+  assert(!html.includes('product-observation'));
  }
  for(const name of fs.readdirSync(approved).filter(n=>n.endsWith('.html')))for(const product of products)if(product.slug!==slug)assert(!approvedRead(name).includes(product.name),name+' exposes '+product.name);
 
