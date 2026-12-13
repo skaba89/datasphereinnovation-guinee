@@ -34,6 +34,7 @@ import payment_corrections
 import kora_handoff
 import mobile_payments
 import client_portal
+import support
 import documents
 import document_publications
 import alerts
@@ -308,7 +309,7 @@ class Handler(SimpleHTTPRequestHandler):
         if kora_file:return kora_handoff.handle(self,connect,'GET',kora_file.group(1))
         if urlsplit(self.path).path=='/api/admin/billing/mobile-payments':return mobile_payments.handle(self,connect,'GET')
         if urlsplit(self.path).path=='/api/admin/direction/saas-monthly':return billing.handle(self,connect,'GET')
-        if urlsplit(self.path).path in ('/api/admin/direction/saas-commercial','/api/admin/crm/saas-commercial','/api/admin/crm/saas-renewals','/api/admin/direction/saas-renewals','/api/admin/crm/customer-success','/api/admin/direction/customer-success','/api/admin/crm/customer-growth','/api/admin/direction/customer-growth','/api/admin/crm/partners','/api/admin/direction/partners','/api/admin/billing/partner-commissions','/api/admin/direction/partner-commissions','/api/admin/direction/partner-profitability','/api/admin/billing/partner-targets','/api/admin/direction/partner-targets','/api/admin/billing/partner-costs'):return crm.handle(self,connect,'GET')
+        if urlsplit(self.path).path in ('/api/admin/direction/saas-commercial','/api/admin/crm/saas-commercial','/api/admin/crm/saas-renewals','/api/admin/direction/saas-renewals','/api/admin/crm/customer-growth','/api/admin/direction/customer-growth','/api/admin/crm/partners','/api/admin/direction/partners','/api/admin/billing/partner-commissions','/api/admin/direction/partner-commissions','/api/admin/direction/partner-profitability','/api/admin/billing/partner-targets','/api/admin/direction/partner-targets','/api/admin/billing/partner-costs'):return crm.handle(self,connect,'GET')
         if urlsplit(self.path).path=='/api/admin/billing/expenses':return treasury.handle(self,connect,'GET')
         if re.fullmatch(r'/api/admin/missions/[0-9a-f-]{36}/renewals',urlsplit(self.path).path):return contracts.handle(self,connect,'GET')
         if urlsplit(self.path).path=='/api/admin/crm/acquisition':return acquisition_cockpit.handle(self,connect)
@@ -327,6 +328,11 @@ class Handler(SimpleHTTPRequestHandler):
         if urlsplit(self.path).path=='/api/admin/my-activity':return own_activity.handle(self,connect,'GET')
         if urlsplit(self.path).path=='/api/admin/client-portal':return client_portal.handle(self,connect,'GET')
         if re.fullmatch(r'/api/admin/client-portal/documents/[0-9a-f-]{36}',self.path):return client_portal.download(self,connect)
+        client_ticket=re.fullmatch(r'/api/admin/client-portal/tickets/([0-9a-f-]{36})',self.path)
+        if client_ticket:return client_portal.ticket(self,connect,client_ticket.group(1))
+        if urlsplit(self.path).path in ('/api/admin/crm/customer-success','/api/admin/direction/customer-success'):return support.handle(self,connect,'GET')
+        staff_ticket=re.fullmatch(r'/api/admin/crm/customer-success/([0-9a-f-]{36})',self.path)
+        if staff_ticket:return support.handle(self,connect,'GET',staff_ticket.group(1))
         if urlsplit(self.path).path in ('/api/admin/accounts','/api/admin/audit'):return accounts.handle(self,connect,'GET')
         if re.fullmatch(r'/api/admin/billing(?:/milestones|/contracts|/schedule|/receivables|/forecast|/planned-expenses|/saas-receivables|/saas-profitability|/saas-monthly)?',urlsplit(self.path).path): return billing.handle(self,connect,'GET')
         if re.fullmatch(r'/api/admin/missions(?:/eligible|/[0-9a-f-]{36}/activity)?',urlsplit(self.path).path):
@@ -468,6 +474,8 @@ class Handler(SimpleHTTPRequestHandler):
             return request_workflow.handle(self,connect,workflow_match.group(1))
         if re.fullmatch(r'/api/admin/crm/appointments/[0-9a-f-]{36}',self.path):return appointments.handle(self,connect,'PATCH')
         if re.fullmatch(r'/api/admin/crm/tasks/[0-9a-f-]{36}',self.path):return crm_tasks.handle(self,connect,'PATCH')
+        staff_ticket=re.fullmatch(r'/api/admin/crm/customer-success/([0-9a-f-]{36})',self.path)
+        if staff_ticket:return support.handle(self,connect,'PATCH',staff_ticket.group(1))
         if re.fullmatch(r'/api/admin/crm/email-templates/[0-9a-f-]{36}',self.path):return crm_emails.handle(self,connect,'PATCH')
         if re.fullmatch(r'/api/admin/missions/[0-9a-f-]{36}/renewals/[0-9a-f-]{36}',self.path):return contracts.handle(self,connect,'PATCH')
         if re.fullmatch(r'/api/admin/crm/organizations/[0-9a-f-]{36}',self.path):
@@ -551,6 +559,8 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path in ('/api/auth/activate','/api/auth/login','/api/auth/logout','/api/auth/mfa-setup','/api/auth/mfa-confirm','/api/auth/revoke-others','/api/auth/change-password'):return authentication.handle(self,connect)
         if self.path=='/api/admin/my-activity':return own_activity.handle(self,connect,'POST')
         if self.path=='/api/admin/client-portal':return client_portal.handle(self,connect,'POST')
+        request_action=re.fullmatch(r'/api/admin/client-portal/tickets/([0-9a-f-]{36})/(messages|reopen|rating)',self.path)
+        if request_action:return client_portal.ticket(self,connect,*request_action.groups())
         if self.path=='/api/admin/accounts':return accounts.handle(self,connect,'POST')
         if self.path=='/api/admin/billing/payment-corrections':return payment_corrections.handle(self,connect,'POST')
         if self.path=='/api/admin/billing/reconciliation':return reconciliation.handle(self,connect,'POST')
@@ -566,9 +576,11 @@ class Handler(SimpleHTTPRequestHandler):
             return missions.handle(self,connect,'POST')
         if self.path == "/api/admin/quotes":
             return quotes.handle(self, connect, "POST")
-        if self.path in ("/api/admin/crm","/api/admin/crm/saas-simulation","/api/admin/crm/saas-offers","/api/admin/crm/saas-subscriptions","/api/admin/crm/customer-success"):
+        if self.path in ("/api/admin/crm","/api/admin/crm/saas-simulation","/api/admin/crm/saas-offers","/api/admin/crm/saas-subscriptions"):
             return crm.handle(self, connect, "POST")
-        if re.fullmatch(r'/api/admin/crm/customer-success/[0-9a-f-]{36}/resolve',self.path):return crm.handle(self,connect,'POST')
+        if self.path=='/api/admin/crm/customer-success':return support.handle(self,connect,'POST')
+        ticket_action=re.fullmatch(r'/api/admin/crm/customer-success/([0-9a-f-]{36})/(resolve|reopen|messages|notes)',self.path)
+        if ticket_action:return support.handle(self,connect,'POST',*ticket_action.groups())
         if self.path in ('/api/admin/crm/customer-growth','/api/admin/crm/customer-growth/survey','/api/admin/crm/partners','/api/admin/billing/partner-commissions','/api/admin/billing/partner-targets','/api/admin/billing/partner-costs') or re.fullmatch(r'/api/admin/crm/customer-growth/[0-9a-f-]{36}/close',self.path):return crm.handle(self,connect,'POST')
         if re.fullmatch(r'/api/admin/crm/saas-offers/[0-9a-f-]{36}/decision',self.path):
             return crm.handle(self,connect,'POST')
@@ -794,7 +806,7 @@ def main():
         backup_database(args.backup)
         print('Sauvegarde vérifiée :',args.backup)
         return
-    try:documents.limits()
+    try:documents.limits();support.delays()
     except ValueError as exc:raise SystemExit(str(exc))
     with connect():
         pass

@@ -61,7 +61,9 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 | Changement d'offre SaaS | `crm/saas-subscriptions/ID/change` | crm | test_saas_changes | test_saas_changes | P | K (version) | T (matrice des rôles) | saas_offer_change | — |
 | Grille tarifaire SaaS interne (V296) : proposée, puis validée par un administrateur, jamais publiée | `crm/price-grid*` | crm | test_price_grid | test_price_grid (montants, dates, chevauchement) | P | test_price_grid (validations simultanées) | n/a | price_grid_journey | test_price_grid |
 | Partenaires, commissions | `crm/partners`, `billing/partner-*` | crm, billing | SRV partner_referrals | SRV partner_referrals | — | — | n/a | — | SRV |
-| Support, croissance client | `crm/customer-*` | crm | SRV customer_success, customer_growth | id. | P (tickets) | — | T | — | SRV |
+| Support (V334) : conversation, notes internes, affectation, échéance par priorité, réouverture | `crm/customer-success*` | support | test_support, SRV customer_success | test_support (transitions, comptes non habilités, réglages) | P (tickets) | test_support (version, résolutions simultanées) | T, test_support | support_conversation_journey | test_support |
+| Support côté client (V334) : messages, réouverture avec motif, un avis par résolution | `client-portal/tickets/ID*` | client-portal | test_support | test_support (notes jamais renvoyées) | — | test_support (avis simultanés) | T, test_support (autre organisation, ticket interne) | support_conversation_journey | test_support |
+| Croissance client | `crm/customer-growth*` | crm | SRV customer_growth | id. | — | — | T | — | SRV |
 | Portail client | `client-portal` | client-portal | T, B | T | — | — | T, B | client_portal_session | test_rec_object / saas_isolation |
 | RH : consultants | `consultants` | consultants | SRV consultant_lifecycle | V, X | P | K | n/a | consultant_live_search | SRV |
 | RH : recrutement | `recruitment` | recruitment | SRV recruitment_route | test_recruitment | — | — | n/a | recruitment_lifecycle | test_recruitment |

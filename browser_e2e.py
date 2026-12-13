@@ -1387,39 +1387,95 @@ class BrowserTests(unittest.TestCase):
         expect(self.page.locator('#org-notice')).to_contain_text('Historique conservé')
         self.assertEqual(self.errors, [])
 
-    def test_client_ticket_reply_journey(self):
+    def test_support_conversation_journey(self):
+        """Request, question, answer, resolution, rating and reopening, between the team page and the portal."""
         from test_business_routes import BusinessServer
         api = BusinessServer(self)
-        chain = api.chain('reponse')
-        client = api.session('CLIENT', 'client-reponse', organization=chain['organization'])
+        chain = api.chain('support')
+        client = api.session('CLIENT', 'client-support', organization=chain['organization'])
+        api.session('COMMERCIAL', 'commercial-support')
         api.ok('POST', '/api/admin/client-portal', {'title': 'Panne fictive', 'description': 'Accès impossible'}, client, 201)
+        context = self.context.browser.new_context(base_url=api.origin)
+        self.addCleanup(context.close)
+        context.add_cookies([{'name': 'dsig_session', 'value': client, 'url': api.origin}])
+        portal = context.new_page()
+        portal.on('console', lambda m: self.errors.append(m.text) if m.type == 'error' else None)
+        portal.on('pageerror', lambda e: self.errors.append(str(e)))
+
+        def thread():
+            portal.goto('/client-portal.html')
+            portal.locator('#kind').select_option('tickets')
+            button = portal.get_by_role('button', name='Ouvrir la conversation : Panne fictive')
+            button.focus()
+            portal.keyboard.press('Enter')
+            expect(portal.locator('.thread')).to_be_visible()
+            return portal.locator('#rows article').filter(has_text='Panne fictive')
+
+        def narrow(page, name):
+            for width in (360, 1440):
+                page.set_viewport_size({'width': width, 'height': 900})
+                self.assertFalse(page.evaluate('document.documentElement.scrollWidth>innerWidth+1'), (name, width))
+                if os.environ.get('DSIG_SHOTS'):
+                    page.screenshot(path=f"{os.environ['DSIG_SHOTS']}/{name}-{width}.png", full_page=True)
+
         self.page.goto(api.origin + '/alerts.html')
         self.page.locator('#token').fill(api.admin_token)
         self.page.locator('#login-form button').click()
         self.page.locator('#kind').select_option('TICKET')
         self.page.locator('#filter button').first.click()
         expect(self.page.locator('#rows tr')).to_have_count(1)
-        expect(self.page.locator('#rows')).to_contain_text('Panne fictive')
-        self.page.goto(api.origin + '/crm.html')
+        expect(self.page.locator('#rows a')).to_have_attribute('href', 'support.html')
+        self.page.goto(api.origin + '/support.html')
         self.page.locator('#token').fill(api.admin_token)
         self.page.locator('#login-form button').click()
-        ticket = self.page.locator('#customer-success article').filter(has_text='Panne fictive')
-        ticket.get_by_label('Résolution du ticket (note interne)').fill('Note interne fictive')
-        ticket.get_by_label('Réponse visible par le client').fill('Accès rétabli')
-        for width in (360, 1440):
-            self.page.set_viewport_size({'width': width, 'height': 900})
-            self.assertFalse(self.page.evaluate('document.documentElement.scrollWidth>innerWidth+1'), width)
+        ticket = self.page.locator('#rows article').filter(has_text='Panne fictive')
+        # Keyboard only: open the ticket, the focus goes to its content.
+        ticket.get_by_role('button', name='Ouvrir le ticket Panne fictive').focus()
+        self.page.keyboard.press('Enter')
+        expect(ticket.get_by_role('button', name='Fermer le ticket Panne fictive')).to_have_attribute('aria-expanded', 'true')
+        expect(ticket.locator('div[tabindex]')).to_be_focused()
+        ticket.get_by_label('Nouvelle note interne').fill('NOTE-INTERNE fictive')
+        ticket.get_by_role('button', name='Ajouter la note').click()
+        expect(ticket.locator('.thread .note')).to_contain_text('NOTE-INTERNE fictive')
+        ticket.locator('[name=assignee_id]').select_option(label='commercial-support')
+        ticket.locator('[name=priority]').select_option('CRITIQUE')
+        ticket.get_by_role('button', name='Enregistrer le suivi').click()
+        expect(ticket).to_contain_text('priorité critique · Autre · commercial-support')
+        ticket.get_by_label('Réponse visible par le client').fill('Quel navigateur ?')
+        ticket.get_by_label('Attendre une réponse du client').check()
+        ticket.get_by_role('button', name='Envoyer la réponse').click()
+        expect(ticket).to_contain_text('Attente client')
+        narrow(self.page, 'support-equipe')
+        own = thread()
+        expect(own).to_contain_text('En attente de votre réponse')
+        expect(own).to_contain_text('Quel navigateur ?')
+        # A message from the client makes the version seen by the team obsolete; the typed text is kept.
+        own.get_by_label('Votre message').fill('Firefox fictif')
+        own.get_by_role('button', name='Envoyer le message').click()
+        expect(own.locator('.thread')).to_contain_text('Firefox fictif')
+        ticket.get_by_label('Résolution du ticket (note interne)').fill('NOTE-INTERNE de résolution')
         ticket.get_by_role('button', name='Résoudre le ticket client').click()
-        expect(ticket).to_contain_text('Réponse envoyée au client : Accès rétabli')
-        self.context.add_cookies([{'name': 'dsig_session', 'value': client, 'url': api.origin}])
-        self.page.goto(api.origin + '/client-portal.html')
-        self.page.locator('#kind').select_option('tickets')
-        expect(self.page.locator('#rows')).to_contain_text('Accès rétabli')
-        expect(self.page.locator('#rows')).not_to_contain_text('Note interne fictive')
-        if os.environ.get('DSIG_SHOTS'):
-            self.page.set_viewport_size({'width': 360, 'height': 900})
-            self.page.screenshot(path=f"{os.environ['DSIG_SHOTS']}/ticket-360.png", full_page=True)
-        self.assertEqual(self.errors, [])
+        expect(self.page.locator('#notice')).to_contain_text('version obsolète')
+        expect(ticket.locator('.thread').first).to_contain_text('Firefox fictif')
+        expect(ticket.get_by_label('Résolution du ticket (note interne)')).to_have_value('NOTE-INTERNE de résolution')
+        ticket.get_by_label('Dernier message visible par le client').fill('Accès rétabli')
+        ticket.get_by_role('button', name='Résoudre le ticket client').click()
+        expect(self.page.locator('#rows')).not_to_contain_text('Panne fictive')
+        own = thread()
+        expect(own).to_contain_text('Accès rétabli')
+        narrow(portal, 'support-portail')
+        own.get_by_label('Êtes-vous satisfait de la réponse ?').select_option('2')
+        own.get_by_role('button', name='Donner mon avis').click()
+        expect(own).to_contain_text('Votre avis : 2 sur 5')
+        expect(own.get_by_role('button', name='Donner mon avis')).to_have_count(0)
+        own.get_by_label('Pourquoi rouvrir cette demande ?').fill('Panne revenue')
+        own.get_by_role('button', name='Rouvrir la demande').click()
+        expect(own.locator('.thread')).to_contain_text('Panne revenue')
+        self.assertNotIn('NOTE-INTERNE', portal.content())
+        self.page.locator('#status').select_option('OUVERT')
+        expect(ticket).to_contain_text('Ouvert · priorité critique')
+        expect(self.page.locator('#account-rows')).to_contain_text('CSAT 0 % (n=1)')
+        self.assertEqual([e for e in self.errors if '409' not in e], [])
 
     def test_duplicate_opportunity_and_followup_reminder(self):
         from datetime import date, timedelta
@@ -1484,8 +1540,8 @@ class BrowserTests(unittest.TestCase):
         code = self.page.locator('#recovery-codes').inner_text().splitlines()[0]
         self.page.locator('#dismiss-recovery').click()
         self.login('admin.e2e', code)
-        expect(self.page.locator('#modules a')).to_have_count(16)
-        for module in ('admin','crm','taches','appointments','quotes','tenders','consultants','recruitment','missions','billing','direction','accounts','audit','documents','alerts','notifications'):
+        expect(self.page.locator('#modules a')).to_have_count(17)
+        for module in ('admin','crm','taches','appointments','support','quotes','tenders','consultants','recruitment','missions','billing','direction','accounts','audit','documents','alerts','notifications'):
             with self.subTest(module=module):
                 self.page.goto('/'+module+'.html')
                 if module=='audit':
@@ -1583,7 +1639,7 @@ class BrowserTests(unittest.TestCase):
                     expect(self.page.locator('#report-rows')).to_contain_text('-1000')
                     expect(self.page.locator('#report-export')).to_be_enabled()
                 if module=='alerts':
-                    expect(self.page.locator('#alert-counts .count')).to_have_count(7)
+                    expect(self.page.locator('#alert-counts .count')).to_have_count(10)
                     self.page.locator('#horizon').select_option('60')
                     self.page.locator('#filter button').click()
                     expect(self.page.locator('#summary')).to_contain_text('60 jours')
@@ -1676,7 +1732,7 @@ class BrowserTests(unittest.TestCase):
                 allowed = read | write
                 expected = {pages[resource] for resource in allowed}
                 if 'crm' in allowed:
-                    expected.update({'appointments.html','taches.html'})
+                    expected.update({'appointments.html','taches.html','support.html'})
                 expect(self.page.locator('#modules a')).to_have_count(len(expected))
                 self.assertEqual(set(self.page.locator('#modules a').evaluate_all('(nodes) => nodes.map(a => a.getAttribute("href"))')), expected)
                 for resource in allowed:

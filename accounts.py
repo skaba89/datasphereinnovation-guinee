@@ -38,7 +38,7 @@ def unused(db,oid,username,consultant_id):
     if consultant_id:return False
     if db.execute('SELECT 1 FROM client_accounts WHERE account_id=?',(oid,)).fetchone():return False
     if db.execute('SELECT 1 FROM access_events WHERE actor=? COLLATE NOCASE LIMIT 1',(username,)).fetchone():return False
-    for table,column in (('credentials','account_id'),('mfa','account_id'),('sessions','account_id'),('recovery_codes','account_id'),('account_invitation','request_id'),('request_workflow','owner_id'),('request_workflow_events','owner_id')):
+    for table,column in (('credentials','account_id'),('mfa','account_id'),('sessions','account_id'),('recovery_codes','account_id'),('account_invitation','request_id'),('request_workflow','owner_id'),('request_workflow_events','owner_id'),('support_tickets','assignee_id')):
         if db.execute(f'SELECT 1 FROM {table} WHERE {column}=? LIMIT 1',(oid,)).fetchone():return False
     return True
 
