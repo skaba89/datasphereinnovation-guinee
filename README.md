@@ -167,7 +167,31 @@ V8 : depuis l’administration, créer une opportunité CRM puis ouvrir Devis et
 Ne pas exposer ce serveur local directement sur Internet.
 ### Coffre documentaire V24 (recette)
 
-Le portail administrateur permet de déposer et télécharger des PDF fictifs associés aux missions, consultants, devis et dépenses par leur UUID. Le contenu est chiffré avec Fernet, distinct de la clé MFA ; les métadonnées restent en clair. Générer localement `DSIG_DOCUMENT_KEY` avec `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`, puis l'injecter hors Git. Conserver cette clé séparément des sauvegardes ; sans elle, les documents ne sont pas récupérables. Les anciens backups doivent être restaurés avec la version d'origine avant migration. Dépôts et téléchargements sont journalisés, quota 20 Mio, 1 Mio par PDF. Pas de prévisualisation, d'antivirus, de purge ni de rotation de clé à ce stade : usage fictif uniquement, pas de données personnelles réelles.
+Le portail administrateur permet de déposer et télécharger des PDF fictifs associés aux missions, consultants, devis et dépenses par leur UUID. Le contenu est chiffré avec Fernet, distinct de la clé MFA ; les métadonnées restent en clair. Générer localement `DSIG_DOCUMENT_KEY` avec `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`, puis l'injecter hors Git. Conserver cette clé séparément des sauvegardes ; sans elle, les documents ne sont pas récupérables. Les anciens backups doivent être restaurés avec la version d'origine avant migration. Dépôts et téléchargements sont journalisés, 1 Mio par PDF, 20 Mio au total par défaut (voir « Plafond du coffre »). Pas de prévisualisation, d'antivirus, de purge ni de rotation de clé à ce stade : usage fictif uniquement, pas de données personnelles réelles.
+
+### Plafond du coffre documentaire (V335)
+
+- `DSIG_DOCUMENT_MAX_MIB` : total de 1 à 32 Mio, 20 par défaut. Une valeur invalide empêche le serveur de démarrer.
+- `DSIG_DOCUMENT_ORG_MAX_MIB` : plafond facultatif par organisation (contrats et devis rattachés, toutes versions).
+- La borne de 32 Mio vient de la sauvegarde : les PDF chiffrés occupent 4/3 de leur taille dans SQLite et une sauvegarde chiffrée accepte une base de 64 Mio. Aller au-delà exige de changer le stockage ou la sauvegarde.
+- La page Documents affiche l'espace utilisé et alerte à 80 %. Aucun fichier n'est supprimé.
+
+### Lots de créances pour Kora Finance (V331)
+
+Finance › Kora Finance : préparation (ADMIN ou COMPTABLE), approbation par une autre personne nommée, signature, téléchargement, puis rapprochement d'un accusé. **Rien n'est envoyé à Kora**, qui n'importe pas encore ce format.
+
+- `DSIG_KORA_SIGNING_KEY` : 64 caractères hexadécimaux (`openssl rand -hex 32`), réservée à cet usage. Sans elle, l'approbation est refusée.
+- Signature : HMAC-SHA256 de `DSIG-KORA-HANDOFF-V1\n` suivi du JSON sans `signature`, clés triées, séparateurs `,` et `:`, caractères non ASCII échappés. Le destinataire doit détenir la même clé.
+- Accusé proposé par DSIG : `{"schema_version":1,"source":"KORA","correlation_id":"…","sha256":"…","items":[{"source_id":"…","currency":"GNF","amount":"…","balance":"…"}]}`. Il n'est pas authentifié.
+- Le même contenu redonne le même lot. Un lot rejeté peut être préparé à nouveau.
+
+### Relevés Mobile Money (V332)
+
+Finance › Mobile Money : fichier CSV au format DSIG, rempli à la main depuis le relevé de l'opérateur (ce n'est pas un format officiel Orange Money ou MTN MoMo). En-tête exact : `reference;date;montant;devise;facture`, 1 000 lignes au plus.
+
+- L'import n'enregistre aucun encaissement ; une autre personne de la finance valide chaque ligne. Le solde est revérifié à ce moment.
+- Aucune connexion aux opérateurs. Les numéros de téléphone sont refusés et une référence de facture inconnue n'est pas conservée.
+- Créances de mission uniquement, hors factures SaaS.
 
 ### V24.1 — Alertes métier
 

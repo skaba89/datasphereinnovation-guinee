@@ -18,12 +18,13 @@ def export_receivables(db):
         value=Decimal(amount)
         if not value.is_finite() or value<=0 or date.fromisoformat(due).isoformat()!=due:
             raise ValueError("invalid receivable")
-        paid=credit_notes.paid(db,ident)
-        credit=credit_notes.credited(db,ident)
-        if not paid.is_finite() or not credit.is_finite() or paid<0 or credit<0 or paid+credit>value:
+        # The balance rule lives in credit_notes only; what is neither credited nor due has been paid.
+        credit,balance=credit_notes.credited(db,ident),credit_notes.balance(db,ident,amount)
+        paid=value-credit-balance
+        if not paid.is_finite() or not credit.is_finite() or paid<0 or credit<0 or balance<0:
             raise ValueError("invalid balance")
         rows.append(dict(source_id=ident,reference=reference,currency=currency,
-                         amount=str(value),paid=str(paid),credited=str(credit),balance=str(value-paid-credit),due_date=due))
+                         amount=str(value),paid=str(paid),credited=str(credit),balance=str(balance),due_date=due))
     report=dict(schema_version=2,source="DSIG",destination="KORA_PROPOSED",items=rows,
                 statutory_invoice=False,transfer_executed=False,import_authorized=False)
     report["sha256"]=hashlib.sha256(json.dumps(report,sort_keys=True,separators=(",",":")).encode()).hexdigest()

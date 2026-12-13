@@ -31,6 +31,8 @@ import treasury
 import reporting
 import reconciliation
 import payment_corrections
+import kora_handoff
+import mobile_payments
 import client_portal
 import documents
 import document_publications
@@ -156,6 +158,8 @@ def ensure_schema(db):
     billing.schema(db)
     treasury.schema(db)
     reconciliation.schema(db)
+    kora_handoff.schema(db)
+    mobile_payments.schema(db)
     client_portal.schema(db)
     accounts.schema(db)
     documents.schema(db)
@@ -299,6 +303,10 @@ class Handler(SimpleHTTPRequestHandler):
         if urlsplit(self.path).path=='/api/admin/direction/financial-consolidation':return reporting.consolidation(self,connect)
         if urlsplit(self.path).path in ('/api/admin/billing/reconciliation','/api/admin/direction/reconciliation'):return reconciliation.handle(self,connect,'GET')
         if urlsplit(self.path).path=='/api/admin/billing/payment-corrections':return payment_corrections.handle(self,connect,'GET')
+        if urlsplit(self.path).path=='/api/admin/billing/kora-batches':return kora_handoff.handle(self,connect,'GET')
+        kora_file=re.fullmatch(r'/api/admin/billing/kora-batches/([0-9a-f-]{36})/file',self.path)
+        if kora_file:return kora_handoff.handle(self,connect,'GET',kora_file.group(1))
+        if urlsplit(self.path).path=='/api/admin/billing/mobile-payments':return mobile_payments.handle(self,connect,'GET')
         if urlsplit(self.path).path=='/api/admin/direction/saas-monthly':return billing.handle(self,connect,'GET')
         if urlsplit(self.path).path in ('/api/admin/direction/saas-commercial','/api/admin/crm/saas-commercial','/api/admin/crm/saas-renewals','/api/admin/direction/saas-renewals','/api/admin/crm/customer-success','/api/admin/direction/customer-success','/api/admin/crm/customer-growth','/api/admin/direction/customer-growth','/api/admin/crm/partners','/api/admin/direction/partners','/api/admin/billing/partner-commissions','/api/admin/direction/partner-commissions','/api/admin/direction/partner-profitability','/api/admin/billing/partner-targets','/api/admin/direction/partner-targets','/api/admin/billing/partner-costs'):return crm.handle(self,connect,'GET')
         if urlsplit(self.path).path=='/api/admin/billing/expenses':return treasury.handle(self,connect,'GET')
@@ -545,6 +553,12 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path=='/api/admin/accounts':return accounts.handle(self,connect,'POST')
         if self.path=='/api/admin/billing/payment-corrections':return payment_corrections.handle(self,connect,'POST')
         if self.path=='/api/admin/billing/reconciliation':return reconciliation.handle(self,connect,'POST')
+        if self.path=='/api/admin/billing/kora-batches':return kora_handoff.handle(self,connect,'POST')
+        kora_step=re.fullmatch(r'/api/admin/billing/kora-batches/([0-9a-f-]{36})/(decision|receipt)',self.path)
+        if kora_step:return kora_handoff.handle(self,connect,'POST',*kora_step.groups())
+        if self.path=='/api/admin/billing/mobile-payments':return mobile_payments.handle(self,connect,'POST')
+        mobile_line=re.fullmatch(r'/api/admin/billing/mobile-payments/([0-9a-f-]{36})/decision',self.path)
+        if mobile_line:return mobile_payments.handle(self,connect,'POST',mobile_line.group(1))
         if re.fullmatch(r'/api/admin/billing/(?:milestones|invoices|payments|credit-notes|schedule|reminders|planned-expenses|saas-profitability|saas-budget)',self.path): return billing.handle(self,connect,'POST')
         if re.fullmatch(r'/api/admin/billing/saas-receivables/[0-9]{1,18}/(?:receipt|reminder)',self.path):return billing.handle(self,connect,'POST')
         if re.fullmatch(r'/api/admin/missions(?:/[0-9a-f-]{36}/(?:activity|team))?',self.path):
@@ -779,6 +793,8 @@ def main():
         backup_database(args.backup)
         print('Sauvegarde vérifiée :',args.backup)
         return
+    try:documents.limits()
+    except ValueError as exc:raise SystemExit(str(exc))
     with connect():
         pass
     apply_journal_mode()
