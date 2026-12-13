@@ -29,7 +29,7 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 | Fonction | Routes `/api/admin/` | Pages | Nominal | Erreur / validation | Persistance | Concurrence | Isolation | UI | Non-régression |
 |---|---|---|---|---|---|---|---|---|---|
 | Formulaire public | `POST /api/requests` | index, en, expertise | SRV valid_request_persists | F, X, SRV invalid_requests | P | F, R | F (aucune lecture publique) | public_intake_and_catalogue | test_form_fields |
-| Demandes | `requests*` | admin | SRV admin_filter_workflow_and_audit | SRV request_workflow_assignment | P | R | n/a | crm_prospect_conversion | test_lead_automation, test_retention |
+| Demandes | `requests*` | admin | SRV admin_filter_workflow_and_audit | SRV request_workflow_assignment | P | R | n/a | crm_prospect_conversion, request_conversion_says_what_it_does | test_lead_automation, test_request_conversion_reuse, test_retention |
 | Aide au tri par IA (V310), désactivée par défaut : suggestion jamais appliquée, décision humaine tracée | `requests/ID/triage` | admin | test_request_triage | test_request_triage (échec, refus, candidatures exclues) | P | test_request_triage (une à la fois, reprise) | n/a | ai_request_triage | test_request_triage, effacement compris |
 | Authentification, MFA, sessions | `/api/auth/*` | connexion | SRV mfa_and_shared_session | S | SRV login_session_committed | S | S | admin_mfa_all_modules | test_rec_named_auth / session_lifecycle |
 | Comptes et rôles | `accounts` | accounts | SRV named_accounts | SRV account_deletion_and_archive | — | S (activation) | n/a | account_lifecycle | test_rec_rbac_matrix |
@@ -39,11 +39,11 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 | Cockpit d'acquisition (V295) : lecture seule | `crm/acquisition` | crm | test_acquisition_cockpit | test_acquisition_cockpit (période, base vide) | n/a (aucune écriture) | n/a | n/a | crm_score_and_acquisition | test_acquisition_cockpit |
 | Organisations, vue 360 | `crm/organizations*` | crm, client | SRV organization_directory | SRV prospect_client_conversion | P | K, R | n/a | client_360_sheet | B crm_read |
 | Tâches | `crm/tasks` | taches | test_crm_tasks | X, test_crm_tasks | — | — | T | commercial_tasks | test_crm_tasks |
-| Rendez-vous | `crm/appointments` | appointments | test_appointments | X | — | — | n/a | tender_pipeline_and_appointment | test_appointments |
+| Rendez-vous | `crm/appointments` | appointments | test_appointments | X | — | — | n/a | tender_pipeline_and_appointment, diary_owner_pages | test_appointments, test_appointment_owners |
 | Modèles et e-mails préparés (pas d'envoi) | `crm/email*` | modeles-email | test_crm_emails | X, test_crm_emails | — | — | n/a | client_email_templates | test_crm_emails |
 | Devis, PDF | `quotes*` | quotes | SRV quote_lifecycle | SRV quote_transmission | P | K | T (PDF refusé) | quote_templates | test_quote_pdf |
 | Contrats, renouvellements | `quotes/ID/contract`, `missions/ID/renewals` | missions | SRV end_to_end_prospect_to_paid | T (renouvellement croisé, auto-validation) | P | K | T | contract_renewal | test_rec_contract_mission |
-| Missions, équipes, CRA | `missions*` | missions | SRV mission_lifecycle | SRV mission_lifecycle | P | K | T | browser_prospect_to_paid | test_rec_contract_mission |
+| Missions, équipes, CRA | `missions*` | missions | SRV mission_lifecycle | SRV mission_lifecycle | P | K | T | browser_prospect_to_paid | test_rec_contract_mission, test_activity_separation |
 | Activité consultant | `my-activity` | my-activity | T | T | — | — | T | consultant_scope | test_rec_object_isolation |
 | Créances, jalons, échéancier | `billing/*` | billing | SRV end_to_end_prospect_to_paid | SRV mission_lifecycle | P | K | T | fixed_price_milestones | test_rec_billing_payment |
 | Paiements | `billing/payments` | billing | id. | X (référence) | P | K (double, partiel, référence) | T | browser_prospect_to_paid | B finance |
@@ -64,7 +64,7 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 | Exigences d'appels d'offres | `tenders/ID/requirements*`, `tenders/requirements/ID` | tenders | test_tender_requirements | test_tender_requirements | — | K (version) | T (matrice des rôles) | tender_requirement_matrix | — |
 | Documents chiffrés | `documents` | documents | SRV private_documents | T (liens croisés), X | P | K | T, B | private_document_lifecycle | SRV document_rotation |
 | Publication de documents au client | `documents/ID/publication`, `client-portal/documents/ID` | documents, client-portal | test_client_documents | test_client_documents (CV, mauvais destinataire, antivirus, intégrité) | — | test_client_documents (une publication active par version) | T, test_client_documents | client_portal_session | test_client_documents |
-| Alertes, notifications | `alerts`, `notifications` | alerts, notifications | SRV business_alerts | SRV scheduled_notifications | — | — | n/a | contract_renewal_alerts | test_notification_automation |
+| Alertes, notifications | `alerts`, `notifications` | alerts, notifications | SRV business_alerts | SRV scheduled_notifications | — | — | n/a | contract_renewal_alerts | test_notification_automation, test_notification_scope |
 | Direction, reporting | `direction*` | direction, rapport | SRV direction_and_backup | test_weekly_report | — | — | n/a | weekly_report_page | test_weekly_report |
 | Contenu public servi | fichiers `dist/` | 8 pages publiques | B cms_read (octets et en-têtes) | SRV font_assets_allowlisted | n/a | n/a | B (fichiers non publiés) | public_pages_responsive | SRV |
 

@@ -139,6 +139,29 @@ class CrmTaskTests(unittest.TestCase):
             notifications.run(db, TODAY)
             self.assertEqual(db.execute("SELECT count(*) FROM notifications WHERE kind='TACHE_EN_RETARD' AND active=1").fetchone()[0], 0)
 
+    def test_nothing_is_cut_silently(self):
+        today = TODAY.isoformat()
+        with server.connect() as db, db:
+            for i in range(120):
+                db.execute("INSERT INTO crm_tasks(id,title,kind,due_date,owner_id,created_by) VALUES(?,?,'APPEL',?,?,'qa')",
+                           (f'task-{i:03}', f'T{i}', (TODAY + timedelta(days=i - 60)).isoformat(), self.alice_id))
+                db.execute("INSERT INTO opportunities(id,company,contact,email,title,mode,skills,consultant_id,next_action,followup,notes,status) VALUES(?,?,'','','Titre','CONSEIL','','','','','','PROSPECT')", (f'opp-{i:03}', f'Société {i:03}'))
+            db.execute("UPDATE opportunities SET company='Énergie' WHERE id='opp-119'")
+            db.execute("UPDATE opportunities SET status='PERDU' WHERE id='opp-118'")
+        pages = [self.tasks(self.alice, f'?page={n}') for n in (1, 2, 3, 4)]
+        self.assertEqual([len(p['items']) for p in pages], [50, 50, 20, 0])
+        self.assertEqual(len({x['id'] for p in pages for x in p['items']}), 120)
+        self.assertEqual({p['total'] for p in pages}, {120})
+        self.assertEqual(pages[0]['bucket_totals'], {'late': 60, 'today': 1, 'upcoming': 59})
+        self.assertEqual((len(pages[0]['opportunities']), pages[0]['opportunities_total']), (100, 120))
+        found = self.tasks(self.alice, '?opportunity_q=%C3%89NERGIE')
+        self.assertEqual(([x['id'] for x in found['opportunities']], found['opportunities_total']), (['opp-119'], 1))
+        # The opportunity chosen from its card stays available, unless it is closed.
+        self.assertIn('opp-117', [x['id'] for x in self.tasks(self.alice, '?opportunity=opp-117&opportunity_q=energie')['opportunities']])
+        self.assertNotIn('opp-118', [x['id'] for x in self.tasks(self.alice, '?opportunity=opp-118')['opportunities']])
+        for bad in ('?page=0', '?page=x', '?autre=1', '?opportunity_q=' + 'x' * 121):
+            self.call('GET', '/api/admin/crm/tasks' + bad, headers=self.alice, status=400)
+
 
 if __name__ == '__main__':
     unittest.main()

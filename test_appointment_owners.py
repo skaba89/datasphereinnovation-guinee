@@ -55,6 +55,15 @@ class AppointmentOwnerTests(unittest.TestCase):
         self.plan(self.second)
         self.plan(self.admin, 409, owner_id='')
 
+    def test_every_appointment_is_reachable(self):
+        with self.s.db() as db, db:
+            for i in range(60):
+                db.execute("INSERT INTO appointments VALUES (?,?,'RDV',?,?,'PLANIFIE',1,'qa')", (f'rdv-{i}', self.oid, f'2099-01-01T{i:02}', f'2099-01-01T{i:02}:30'))
+        pages = [self.s.ok('GET', f'{PATH}?page={n}', session=self.first) for n in (1, 2, 3)]
+        self.assertEqual([len(p['items']) for p in pages], [25, 25, 10])
+        self.assertEqual((len({x['id'] for p in pages for x in p['items']}), pages[0]['total'], pages[0]['opportunities_total']), (60, 60, 1))
+        self.s.ok('GET', PATH + '?page=0', session=self.first, status=400)
+
 
 if __name__ == '__main__':
     unittest.main()

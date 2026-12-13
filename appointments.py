@@ -3,8 +3,11 @@ import json
 import sqlite3
 import uuid
 from datetime import datetime, timezone
+from urllib.parse import parse_qs, urlsplit
 import accounts
 import crm_tasks
+
+PAGE_SIZE = 25
 
 # An appointment recorded before owners existed belongs to the account that planned it; '' means nobody.
 OWNER = "COALESCE(w.owner_id,(SELECT c.id FROM accounts c WHERE c.username=a.actor),'')"
@@ -48,13 +51,16 @@ def finish(db,aid,v,actor):
 def handle(h,connect,method):
     if not h.admin_authorized():return
     if method=='GET':
+        try:page,opportunity_q,keep=crm_tasks.paging(parse_qs(urlsplit(h.path).query))
+        except ValueError:return h.json_response(400,{'error':'Filtre invalide.'})
         with connect() as db:
             db.row_factory=sqlite3.Row
-            rows=[dict(r) for r in db.execute('SELECT a.*,o.company,o.title AS opportunity_title,'+OWNER+' AS owner_id,COALESCE(u.username,\'\') AS owner FROM appointments a JOIN opportunities o ON o.id=a.opportunity_id LEFT JOIN appointment_owners w ON w.appointment_id=a.id LEFT JOIN accounts u ON u.id='+OWNER+' ORDER BY a.starts DESC LIMIT 100')]
+            rows=[dict(r) for r in db.execute('SELECT a.*,o.company,o.title AS opportunity_title,'+OWNER+' AS owner_id,COALESCE(u.username,\'\') AS owner FROM appointments a JOIN opportunities o ON o.id=a.opportunity_id LEFT JOIN appointment_owners w ON w.appointment_id=a.id LEFT JOIN accounts u ON u.id='+OWNER+' ORDER BY a.starts DESC,a.id LIMIT ? OFFSET ?',(PAGE_SIZE,(page-1)*PAGE_SIZE))]
             for row in rows:row['history']=[dict(e) for e in db.execute('SELECT status,actor,created_at FROM appointment_events WHERE appointment_id=? ORDER BY id',(row['id'],))]
-            options=[dict(r) for r in db.execute('SELECT id,company,title FROM opportunities ORDER BY created_at DESC LIMIT 100')]
+            total=db.execute('SELECT count(*) FROM appointments a JOIN opportunities o ON o.id=a.opportunity_id').fetchone()[0]
+            choices=crm_tasks.opportunity_choices(db,opportunity_q,keep,order='created_at DESC')
             owners=crm_tasks.owners(db) if accounts.allowed(h.role,'crm','POST') else []
-        return h.json_response(200,{'items':rows,'opportunities':options,'owners':owners,'me':h.actor_id or ''})
+        return h.json_response(200,{'items':rows,'total':total,'page_size':PAGE_SIZE,**choices,'owners':owners,'me':h.actor_id or ''})
     try:
         n=int(h.headers.get('Content-Length','0'))
         if not 0<n<=4096 or h.headers.get_content_type()!='application/json':raise ValueError()
