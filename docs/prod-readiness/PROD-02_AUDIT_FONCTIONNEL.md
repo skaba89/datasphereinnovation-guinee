@@ -5,6 +5,8 @@
 - Objet : **le code du dépôt, pas un déploiement**. Aucun site, conteneur actif, minuteur ou base réelle n'a été consulté.
 - **Aucune décision de ce document n'autorise une mise en production.**
 
+> **Suivi au 13 décembre 2026.** Corrigées dans `main` : A1, A3, A4, A13. Corrigées dans la PR groupée V321–V336, non fusionnée : A5, A7, A8, A9, A10, A11, A12, A14 (devis, missions, CRM et recherche globale), A15, A16 (tâches et rendez-vous). Atténuée : A2. Ouverte : A6, liée aux mentions légales. Le reste du document décrit `f592bdc`.
+
 ## 1. Méthode et limites
 
 - Les constats viennent de la lecture du code. Les numéros de ligne sont ceux de la révision ci-dessus.
