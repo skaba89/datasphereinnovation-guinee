@@ -187,7 +187,7 @@ class AcceptanceTests(unittest.TestCase):
             ('rbac_negative', 'write_roles', ('accounts.py', "    return ('R' if method=='GET' else 'W') in mode", "    return method!='GET' or 'R' in mode"), True),
             ('rbac_negative', 'missing_origin', ('accounts.py', "if h.command!='GET' and h.headers.get('Origin')!=h.expected_origin():", 'if False:'), True),
             ('audit_read', 'refusal', ('accounts.py', "event(db,h.actor,'AUTORISE' if permit else 'REFUSE',", "event(db,h.actor,'AUTORISE',"), True),
-            ('audit_read', 'document', ('documents.py', "accounts.event(db,h.actor,'DOCUMENT_TELECHARGE',oid)", 'pass'), True),
+            ('audit_read', 'document', ('documents.py', "accounts.event(db,h.actor,action,row['id'])", 'pass'), True),
             ('audit_read', 'failed_login', ('authentication.py', "if row:accounts.event(db,row['username'],'CONNEXION_REFUSEE','auth')", 'pass'), True),
         )
         self.assertEqual({m[0] for m in mutants}, CHECKS)
