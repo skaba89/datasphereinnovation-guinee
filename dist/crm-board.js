@@ -33,6 +33,7 @@
   const meta=el('p','kanban-meta');meta.append(el('span','kanban-tag',MODES[item.mode]||item.mode));
   if(item.followup){const late=item.followup<today()&&!['GAGNE','EN_MISSION','TERMINE','PERDU'].includes(item.status);const d=el('span','kanban-date'+(late?' late':''),(late?'En retard · ':'Relance ')+item.followup);meta.append(d)}
   if(item.qualification){const score=Object.entries(item.qualification).filter(([k,v])=>!k.startsWith('demo')&&v==='YES').length;meta.append(el('span','kanban-tag','Qualif. '+score+'/4'))}
+  if(item.lead_score&&item.lead_score.score!==null)meta.append(el('span','kanban-tag','Score '+item.lead_score.score+'/100'));
   c.append(meta);
   if(item.organization_id){const a=el('a','kanban-link','Fiche client');a.href='client.html?id='+encodeURIComponent(item.organization_id);a.setAttribute('aria-label','Fiche client '+(item.organization_name||item.company));c.append(a)}
   if(!['GAGNE','EN_MISSION','TERMINE','PERDU'].includes(item.status)){const t=el('a','kanban-link','+ Tâche');t.href='taches.html?opportunity='+encodeURIComponent(item.id);t.setAttribute('aria-label','Nouvelle tâche pour '+item.title);c.append(t)}

@@ -15,6 +15,7 @@ class RuntimePreflightTest(unittest.TestCase):
             self.addCleanup(p.stop)
         for module,name,value in ((runtime.prod_config,'inspect',{'status':'PASS'}),
                 (runtime.lifecycle,'inspect',{'state':'EXISTING_SCHEMA'}),
+                (runtime.lifecycle,'settle_wal',False),
                 (runtime.named,'readiness',{'status':'PASS'}),
                 (runtime.scanner,'inspect',{'status':'PASS'}),
                 (runtime.authentication,'decrypt_secret','A'*32)):

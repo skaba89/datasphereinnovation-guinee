@@ -34,6 +34,8 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 | Comptes et rôles | `accounts` | accounts | SRV named_accounts | SRV account_deletion_and_archive | — | S (activation) | n/a | account_lifecycle | test_rec_rbac_matrix |
 | Audit | `audit` | audit | B audit_read | SRV (filtres) | — | — | n/a | admin_mfa_all_modules | B |
 | CRM, opportunités | `crm`, `crm/ID` | crm | SRV crm_lifecycle | SRV crm_qualification | P | K | n/a | crm_kanban_pipeline | test_global_search |
+| Score d'aide à la décision (V292) : calculé à la lecture, jamais stocké, ne modifie rien | `requests`, `crm` (champ `lead_score`, tri `crm?sort=score`) | admin, crm | test_lead_scoring | test_lead_scoring (tri, bornes, anonymisées, candidatures) | n/a (aucune écriture) | n/a | RH sans score, test_lead_scoring | crm_score_and_acquisition | test_lead_scoring |
+| Cockpit d'acquisition (V295) : lecture seule | `crm/acquisition` | crm | test_acquisition_cockpit | test_acquisition_cockpit (période, base vide) | n/a (aucune écriture) | n/a | n/a | crm_score_and_acquisition | test_acquisition_cockpit |
 | Organisations, vue 360 | `crm/organizations*` | crm, client | SRV organization_directory | SRV prospect_client_conversion | P | K, R | n/a | client_360_sheet | B crm_read |
 | Tâches | `crm/tasks` | taches | test_crm_tasks | X, test_crm_tasks | — | — | T | commercial_tasks | test_crm_tasks |
 | Rendez-vous | `crm/appointments` | appointments | test_appointments | X | — | — | n/a | tender_pipeline_and_appointment | test_appointments |
@@ -56,6 +58,7 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 | RH : recrutement | `recruitment` | recruitment | SRV recruitment_route | test_recruitment | — | — | n/a | recruitment_lifecycle | test_recruitment |
 | Appels d'offres | `tenders` | tenders | SRV tender_lifecycle | X | — | — | n/a | tender_pipeline | SRV |
 | Documents chiffrés | `documents` | documents | SRV private_documents | T (liens croisés), X | P | K | T, B | private_document_lifecycle | SRV document_rotation |
+| Publication de documents au client | `documents/ID/publication`, `client-portal/documents/ID` | documents, client-portal | test_client_documents | test_client_documents (CV, mauvais destinataire, antivirus, intégrité) | — | test_client_documents (une publication active par version) | T, test_client_documents | client_portal_session | test_client_documents |
 | Alertes, notifications | `alerts`, `notifications` | alerts, notifications | SRV business_alerts | SRV scheduled_notifications | — | — | n/a | contract_renewal_alerts | test_notification_automation |
 | Direction, reporting | `direction*` | direction, rapport | SRV direction_and_backup | test_weekly_report | — | — | n/a | weekly_report_page | test_weekly_report |
 | Contenu public servi | fichiers `dist/` | 8 pages publiques | B cms_read (octets et en-têtes) | SRV font_assets_allowlisted | n/a | n/a | B (fichiers non publiés) | public_pages_responsive | SRV |
@@ -73,7 +76,7 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 | Envoi d'e-mails commerciaux | Absent : message préparé puis ouvert dans la messagerie du commercial. |
 | RH : congés, paie | Absents. |
 | Méthodes DELETE / PUT | Non implémentées (501), preuve `test_unknown_methods_and_paths`. |
-| Client : dépôt ou téléchargement de document | Absent du portail. |
+| Client : dépôt de document | Absent du portail. Le téléchargement existe pour les seules versions publiées explicitement (contrats et devis). |
 
 ## Écarts connus, non corrigés
 

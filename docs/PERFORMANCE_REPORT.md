@@ -49,8 +49,16 @@ que comme image de partage (`og:image`), pas chargée par la page.
 
 ## Option : journal WAL de SQLite (désactivée par défaut)
 
+**Activation déconseillée en l'état.** Mesures du 12 décembre 2026 (commit 737ea53, `synchronous=FULL`) :
+
+| Utilisateurs | WAL | Journal par défaut |
+|---|---|---|
+| 50 | p95 49 à 66 ms, 0 erreur | p95 117 à 223 ms, 0 erreur |
+| 100 | p95 1 181 à 2 163 ms, 0 à 6,9 % de 503 | p95 1 187 à 1 525 ms, 0 erreur |
+| 250 | environ 70 à 77 % de 503 | p95 3,9 s, 0 erreur |
+
 Chaque accès authentifié écrit une ligne d'audit ; avec le journal par défaut, cette écriture bloque les lecteurs.
-Avec `DSIG_SQLITE_WAL=1`, lecteurs et écriture ne se bloquent plus. `synchronous=FULL` est conservé dans les deux modes.
+Avec `DSIG_SQLITE_WAL=1`, un lecteur n'attend plus une écriture, mais les écritures s'attendent toujours entre elles. `synchronous=FULL` est conservé dans les deux modes.
 
 - **Activer** : sauvegarde vérifiée, variable à `1`, redémarrage. Le mode est inscrit dans la base au démarrage et
   l'événement `journal_mode` (`wanted`, `current`) confirme le résultat.

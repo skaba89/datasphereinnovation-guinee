@@ -31,6 +31,7 @@ def initialize_isolated(data_dir):
     No CLI or server integration. Existing databases are never migrated here.
     """
     with exclusive(data_dir) as (path,fd):
+        lifecycle.settle_wal(path)
         report=lifecycle.inspect(path)
         if report['status']!='PASS':
             raise ValueError('unsafe data state')

@@ -29,12 +29,15 @@ import reporting
 import reconciliation
 import client_portal
 import documents
+import document_publications
 import alerts
 import notifications
 import contact_mail
 import request_workflow
 import request_conversion
 import lead_automation
+import lead_scoring
+import acquisition_cockpit
 import client_overview
 import global_search
 import weekly_report
@@ -149,6 +152,7 @@ def ensure_schema(db):
     client_portal.schema(db)
     accounts.schema(db)
     documents.schema(db)
+    document_publications.schema(db)
     notifications.schema(db)
     contact_mail.schema(db)
     request_workflow.schema(db)
@@ -281,6 +285,7 @@ class Handler(SimpleHTTPRequestHandler):
         if urlsplit(self.path).path=='/api/admin/notifications':return notifications.handle(self,connect,'GET')
         if urlsplit(self.path).path=='/api/admin/alerts':return alerts.handle(self,connect)
         if re.fullmatch(r'/api/admin/documents(?:/[0-9a-f-]{36})?',urlsplit(self.path).path):return documents.handle(self,connect,'GET')
+        if re.fullmatch(r'/api/admin/documents/[0-9a-f-]{36}/publication',urlsplit(self.path).path):return document_publications.handle(self,connect,'GET')
         if urlsplit(self.path).path=='/api/admin/direction/reporting':return reporting.handle(self,connect)
         if urlsplit(self.path).path=='/api/admin/direction/weekly-report':return weekly_report.handle(self,connect)
         if urlsplit(self.path).path=='/api/admin/direction/financial-consolidation':return reporting.consolidation(self,connect)
@@ -289,6 +294,7 @@ class Handler(SimpleHTTPRequestHandler):
         if urlsplit(self.path).path in ('/api/admin/direction/saas-commercial','/api/admin/crm/saas-commercial','/api/admin/crm/saas-renewals','/api/admin/direction/saas-renewals','/api/admin/crm/customer-success','/api/admin/direction/customer-success','/api/admin/crm/customer-growth','/api/admin/direction/customer-growth','/api/admin/crm/partners','/api/admin/direction/partners','/api/admin/billing/partner-commissions','/api/admin/direction/partner-commissions','/api/admin/direction/partner-profitability','/api/admin/billing/partner-targets','/api/admin/direction/partner-targets','/api/admin/billing/partner-costs'):return crm.handle(self,connect,'GET')
         if urlsplit(self.path).path=='/api/admin/billing/expenses':return treasury.handle(self,connect,'GET')
         if re.fullmatch(r'/api/admin/missions/[0-9a-f-]{36}/renewals',urlsplit(self.path).path):return contracts.handle(self,connect,'GET')
+        if urlsplit(self.path).path=='/api/admin/crm/acquisition':return acquisition_cockpit.handle(self,connect)
         if urlsplit(self.path).path=='/api/admin/crm/search':return global_search.handle(self,connect)
         overview_match=re.fullmatch(r'/api/admin/crm/organizations/([0-9a-f-]{36})/overview',urlsplit(self.path).path)
         if overview_match:return client_overview.handle(self,connect,overview_match.group(1))
@@ -300,6 +306,7 @@ class Handler(SimpleHTTPRequestHandler):
         if urlsplit(self.path).path=='/api/auth/me':return authentication.me(self,connect)
         if urlsplit(self.path).path=='/api/admin/my-activity':return own_activity.handle(self,connect,'GET')
         if urlsplit(self.path).path=='/api/admin/client-portal':return client_portal.handle(self,connect,'GET')
+        if re.fullmatch(r'/api/admin/client-portal/documents/[0-9a-f-]{36}',self.path):return client_portal.download(self,connect)
         if urlsplit(self.path).path in ('/api/admin/accounts','/api/admin/audit'):return accounts.handle(self,connect,'GET')
         if re.fullmatch(r'/api/admin/billing(?:/milestones|/contracts|/schedule|/receivables|/forecast|/planned-expenses|/saas-receivables|/saas-profitability|/saas-monthly)?',urlsplit(self.path).path): return billing.handle(self,connect,'GET')
         if re.fullmatch(r'/api/admin/missions(?:/eligible|/[0-9a-f-]{36}/activity)?',urlsplit(self.path).path):
@@ -406,12 +413,14 @@ class Handler(SimpleHTTPRequestHandler):
                     """,args)] if can_manage else []
                 owners = request_workflow.owners(db) if can_manage else []
                 history = contact_delivery.for_requests(db, [row["id"] for row in rows])
+                scores = lead_scoring.for_requests(db, [row["id"] for row in rows]) if can_manage else {}
                 for row in rows:
                     row["communications"] = history[row["id"]]
                     if can_manage:
                         row["workflow"] = request_workflow.read(db, row["id"])
                         row["conversion"] = request_conversion.read(db, row["id"])
                         row["lead"] = lead_automation.read(db, row["id"])
+                        row["lead_score"] = scores[row["id"]]
             self.json_response(200, {"items": rows, "total": total, "page": page, "counts": counts, "commercial_metrics": metrics, "workflow_owners": owners, "workload": workload, "can_manage_workflow": can_manage, "can_filter_mine": self.role == "COMMERCIAL"})
         else:
             super().do_GET()
@@ -492,6 +501,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path=='/api/admin/recruitment':return recruitment.handle(self,connect,'POST')
         if self.path=='/api/admin/notifications':return notifications.handle(self,connect,'POST')
         if self.path=='/api/admin/documents':return documents.handle(self,connect,'POST')
+        if re.fullmatch(r'/api/admin/documents/[0-9a-f-]{36}/publication',self.path):return document_publications.handle(self,connect,'POST')
         if self.path=='/api/admin/billing/expenses':return treasury.handle(self,connect,'POST')
         if re.fullmatch(r'/api/admin/missions/[0-9a-f-]{36}/renewals',self.path):return contracts.handle(self,connect,'POST')
         if self.path == '/api/admin/crm/organizations':
