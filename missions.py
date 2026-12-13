@@ -5,6 +5,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from urllib.parse import urlsplit, parse_qs
 import quotes
 import accounts
+import text_search
 
 def schema(db):
     db.execute('''CREATE TABLE IF NOT EXISTS missions(id TEXT PRIMARY KEY, quote_id TEXT NOT NULL UNIQUE, opportunity_id TEXT NOT NULL UNIQUE, consultant_id TEXT NOT NULL, contract_ref TEXT NOT NULL, start_date TEXT NOT NULL, end_date TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'ACTIVE', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
@@ -88,8 +89,8 @@ def handle(h,connect,method):
                 return h.json_response(200,{'items':[dict(r,can_approve=review(db,r['id'],h.role,h.actor_id)!='NON') for r in db.execute('SELECT * FROM activity WHERE mission_id=? ORDER BY work_date DESC LIMIT 25 OFFSET ?',(match[1],(page-1)*25))],'total':db.execute('SELECT count(*) FROM activity WHERE mission_id=?',(match[1],)).fetchone()[0]})
             rows=[]
             search=query.get('q',[''])[0].strip()[:120]
-            source=' FROM missions m JOIN quotes q ON q.id=m.quote_id JOIN opportunities o ON o.id=m.opportunity_id JOIN consultants c ON c.id=m.consultant_id WHERE instr(lower(q.title),lower(?))>0 OR instr(lower(o.company),lower(?))>0 OR instr(lower(m.contract_ref),lower(?))>0 OR instr(lower(m.status),lower(?))>0 OR instr(lower(c.name),lower(?))>0 OR EXISTS(SELECT 1 FROM mission_members x JOIN consultants cm ON cm.id=x.consultant_id WHERE x.mission_id=m.id AND instr(lower(cm.name),lower(?))>0)'
-            args=(search,)*6
+            source=' FROM missions m JOIN quotes q ON q.id=m.quote_id JOIN opportunities o ON o.id=m.opportunity_id JOIN consultants c ON c.id=m.consultant_id WHERE found(?,q.title,o.company,m.contract_ref,m.status,c.name) OR EXISTS(SELECT 1 FROM mission_members x JOIN consultants cm ON cm.id=x.consultant_id WHERE x.mission_id=m.id AND found(?,cm.name))'
+            args=(text_search.fold(search),)*2;text_search.register(db)
             for r in db.execute('SELECT q.*,m.id AS mission_id,m.consultant_id,m.contract_ref,m.start_date,m.end_date,m.status AS mission_status,o.company,c.name AS consultant'+source+' ORDER BY m.created_at DESC,m.id LIMIT ? OFFSET ?',(*args,size,(page-1)*size)):
                 m=dict(r); entries=[dict(e) for e in db.execute('SELECT * FROM activity WHERE mission_id=?',(m['mission_id'],))];m['team']=[{'id':m['consultant_id'],'name':m['consultant']}]+[dict(e) for e in db.execute('SELECT c.id,c.name FROM mission_members x JOIN consultants c ON c.id=x.consultant_id WHERE x.mission_id=? ORDER BY c.name,c.id',(m['mission_id'],))];rows.append(m|amounts(m,entries))
             return h.json_response(200,{'items':rows,'total':db.execute('SELECT count(*)'+source,args).fetchone()[0],'can_write':accounts.allowed(h.role,'missions','POST')})

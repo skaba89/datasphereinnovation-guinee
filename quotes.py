@@ -5,6 +5,7 @@ import sqlite3
 import uuid
 from datetime import date
 import accounts
+import text_search
 from decimal import Decimal, ROUND_HALF_UP
 from urllib.parse import urlsplit, parse_qs
 
@@ -108,8 +109,8 @@ def handle(h,connect,method):
         with connect() as db:
             db.row_factory=sqlite3.Row
             search=q.get('q',[''])[0].strip()[:120]
-            source=' FROM quotes q JOIN opportunities o ON q.opportunity_id=o.id LEFT JOIN quote_proposal_terms p ON p.quote_id=q.id WHERE instr(lower(q.title),lower(?))>0 OR instr(lower(o.company),lower(?))>0 OR instr(lower(q.status),lower(?))>0 OR instr(lower(q.currency),lower(?))>0'
-            args=(search,)*4
+            source=' FROM quotes q JOIN opportunities o ON q.opportunity_id=o.id LEFT JOIN quote_proposal_terms p ON p.quote_id=q.id WHERE found(?,q.title,o.company,q.status,q.currency)'
+            args=(text_search.fold(search),);text_search.register(db)
             rows=[dict(r) for r in db.execute('SELECT q.*,o.company,COALESCE(p.valid_until,\'\') valid_until,COALESCE(p.terms,\'\') terms'+source+' ORDER BY q.created_at DESC,q.id DESC LIMIT ? OFFSET ?',(*args,size,(page-1)*size))]
             for row in rows:
                 row['transmission']=dict(t) if (t:=db.execute('SELECT version,actor,evidence,created_at FROM quote_transmissions WHERE quote_id=? ORDER BY version DESC LIMIT 1',(row['id'],)).fetchone()) else None
