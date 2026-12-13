@@ -93,6 +93,8 @@ function optimizePublicPages(out,palette,typography,spacing){
   // These heroes moved from a dark to a light background: the dark theme's text colours must not win the cascade.
   if(/^(?:(?:secteurs|sectors)(?:-[a-z-]+)?|expertise-(?:en-)?[a-z0-9-]+)\.html$/.test(name))css+='\n.sector-intro{color:#08182f}.sector-intro .tag,.corporate-expertise .expertise-detail-hero .tag{color:#006e69}.sector-detail .sector-intro p{color:#42566e}';
   if(['index.html','en.html'].includes(name))css+='\n.corporate-premium .technologies .footnote{color:#42566e}';
+  // Two-tone focus ring: the white or the dark ring always stands out, whatever the background behind the control.
+  css+='\n:is(a,button,input,select,textarea,summary):focus-visible,.corporate-premium .hero a:focus-visible{outline:3px solid #fff;outline-offset:0;box-shadow:0 0 0 6px #08182f}';
   css=applyPalette(css,palette);
   const hash=createHash('sha256').update(css).digest('hex').slice(0,16);
   const bundle='public-'+hash+'.css';
