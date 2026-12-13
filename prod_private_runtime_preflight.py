@@ -31,6 +31,7 @@ def _check(rec,candidate,stack,*,local_only=False):
             return result
         checks['data']='FAIL'
         path,_=stack.enter_context(volume.exclusive(DATA))
+        lifecycle.settle_wal(path)
         if lifecycle.inspect(path)['state']!='EXISTING_SCHEMA':
             return result
         checks['data']='PASS'
@@ -75,6 +76,7 @@ def locked_local_preflight():
         yield result
 
 def inspect(rec,candidate):
-    """Read-only legacy snapshot; the lock is released before return."""
+    """Legacy snapshot; the lock is released before return.
+    Writes only to settle a write-ahead log left by an abrupt stop."""
     with locked_preflight(rec,candidate) as result:
         return result
