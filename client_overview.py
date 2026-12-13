@@ -74,7 +74,7 @@ def overview(db, oid, can):
         for i in _rows(db, f'''SELECT i.id,i.reference,i.amount,i.due_date,i.created_at,q.currency FROM invoices i
                 JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id
                 WHERE i.mission_id IN ({mmarks}) ORDER BY i.due_date DESC''', mids):
-            payments = _rows(db, 'SELECT reference,amount,paid_date FROM payments WHERE invoice_id=?', (i['id'],))
+            payments = _rows(db, 'SELECT reference,amount,paid_date FROM payment_movements WHERE invoice_id=?', (i['id'],))
             paid = sum((Decimal(p['amount']) for p in payments), Decimal(0))
             credits = credit_notes.listed(db, i['id'])
             net = Decimal(i['amount']) - sum((Decimal(c['amount']) for c in credits), Decimal(0))

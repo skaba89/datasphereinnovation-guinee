@@ -11,6 +11,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from datetime import date, timedelta
 from urllib.parse import parse_qs, urlsplit
 import commercial_followups
+import text_search
 
 STATUSES=("PROSPECT","QUALIFIE","PROPOSITION","NEGOCIATION","GAGNE","EN_MISSION","TERMINE","PERDU")
 FIELDS={"company":180,"contact":120,"email":254,"title":180,"mode":20,"skills":1000,
@@ -235,7 +236,7 @@ def saas_invoice_details(db,subscription_id,period_start,today):
       WHERE i.subscription_id=? AND i.period_start=?''',(subscription_id,period_start)).fetchone()
     if not row:return None
     result=dict(row)
-    receipts=[dict(r) for r in db.execute('SELECT reference,amount,paid_on FROM saas_receipts WHERE invoice_id=? ORDER BY paid_on,id',(row['id'],))]
+    receipts=[dict(r) for r in db.execute('SELECT reference,amount,paid_on FROM saas_receipt_movements WHERE invoice_id=? ORDER BY paid_on,id',(row['id'],))]
     total=Decimal(row['recurring'])+Decimal(row['one_off'])+Decimal(row['tax'])
     paid=sum((Decimal(r['amount']) for r in receipts),Decimal(0))
     balance=total-paid
@@ -320,16 +321,19 @@ def saas_billing(h,connect,method,identifier):
         if method=='POST' and 'action' in data:return saas_register_invoice(h,db,identifier,data)
         schedule=subscription_schedule(row[0],row[1],json.loads(row[2]))
         if schedule is None:return h.json_response(409,{'error':'Durée non alignée sur le cycle ou supérieure à 120 périodes : échéancier à convenir manuellement.'})
+        paused=suspensions(db).get(identifier,())
         if method=='GET':
             prepared={r[0] for r in db.execute('SELECT period_start FROM saas_billing_preparations WHERE subscription_id=?',(identifier,))}
             for item in schedule:
                 item['prepared']=item['period_start'] in prepared
+                item['suspended']=suspended(paused,item['period_start'])
                 item['total_ht']=str(Decimal(item['recurring'])+Decimal(item['one_off']))
                 item['invoice']=saas_invoice_details(db,identifier,item['period_start'],date.today().isoformat())
             return h.json_response(200,{'items':schedule[(page-1)*10:page*10],'total':len(schedule),'page':page,'can_prepare':h.role=='ADMIN','prepared_count':len(prepared)})
         item=next((p for p in schedule if p['period_start']==data['period_start']),None)
         if not item:return h.json_response(400,{'error':'Période hors échéancier.'})
         if db.execute('SELECT 1 FROM saas_billing_preparations WHERE subscription_id=? AND period_start=?',(identifier,item['period_start'])).fetchone():return h.json_response(409,{'error':'Période déjà préparée.'})
+        if suspended(paused,item['period_start']):return h.json_response(409,{'error':'Abonnement suspendu au début de cette période : aucune facturation à préparer.'})
         db.execute('INSERT INTO saas_billing_preparations(subscription_id,period_start,period_end,currency,recurring,one_off,actor) VALUES(?,?,?,?,?,?,?)',(identifier,item['period_start'],item['period_end'],item['currency'],item['recurring'],item['one_off'],h.actor))
         accounts.event(db,h.actor,'ECHEANCE_SAAS_PREPAREE',identifier)
     return h.json_response(201,{'subscription_id':identifier,'period_start':item['period_start'],'status':'PREPAREE'})
@@ -337,22 +341,37 @@ def saas_billing(h,connect,method,identifier):
 def subscription_status(start,end,today):
     return 'PLANIFIE' if today<start else 'EXPIRE' if today>=end else 'ACTIF'
 
+def suspensions(db):
+    """Suspended intervals by subscription: [start, end), end None while the suspension runs."""
+    periods={}
+    for sid,action,day in db.execute("SELECT subscription_id,action,effective_on FROM saas_subscription_events WHERE action IN ('SUSPENSION','REACTIVATION') ORDER BY subscription_id,version").fetchall():
+        rows=periods.setdefault(sid,[])
+        if action=='SUSPENSION':rows.append((day,None))
+        elif rows and rows[-1][1] is None:rows[-1]=(rows[-1][0],day)
+    return periods
+
+def suspended(periods,day):
+    return any(start<=day and (end is None or day<end) for start,end in periods)
+
 def subscription_metrics(db,today):
-    counts=dict.fromkeys(('PLANIFIE','ACTIF','EXPIRE','ECHEANCE_30J'),0)
-    groups={}
+    counts=dict.fromkeys(('PLANIFIE','ACTIF','SUSPENDU','EXPIRE','ECHEANCE_30J'),0)
+    groups={};paused=suspensions(db)
     limit=(date.fromisoformat(today)+timedelta(days=30)).isoformat()
-    for start,end,raw in db.execute('SELECT s.starts_on,s.ends_on,f.estimate FROM saas_subscriptions s JOIN saas_offers f ON f.id=s.offer_id'):
+    for sid,start,end,raw in db.execute('SELECT s.id,s.starts_on,s.ends_on,f.estimate FROM saas_subscriptions s JOIN saas_offers f ON f.id=s.offer_id'):
         status=subscription_status(start,end,today)
+        if status=='ACTIF' and suspended(paused.get(sid,()),today):status='SUSPENDU'
         counts[status]+=1
-        if status!='ACTIF':continue
+        if status not in ('ACTIF','SUSPENDU'):continue
         if end<=limit:counts['ECHEANCE_30J']+=1
         estimate=json.loads(raw)
         key=(estimate['product_id'],estimate['currency'])
-        group=groups.setdefault(key,{'product_id':key[0],'product_name':estimate['product_name'],'currency':key[1],'active':0,'mrr':Decimal(0),'arr':Decimal(0)})
-        group['active']+=1
-        group['mrr']+=Decimal(estimate['mrr']);group['arr']+=Decimal(estimate['arr'])
+        group=groups.setdefault(key,{'product_id':key[0],'product_name':estimate['product_name'],'currency':key[1],'active':0,'mrr':Decimal(0),'arr':Decimal(0),'suspended':0,'mrr_suspended':Decimal(0),'arr_suspended':Decimal(0)})
+        # A suspended subscription leaves the active recurring revenue and stays visible apart.
+        suffix='' if status=='ACTIF' else '_suspended'
+        group['active' if status=='ACTIF' else 'suspended']+=1
+        group['mrr'+suffix]+=Decimal(estimate['mrr']);group['arr'+suffix]+=Decimal(estimate['arr'])
     for group in groups.values():
-        for field in ('mrr','arr'):group[field]=format(group[field],'.2f')
+        for field in ('mrr','arr','mrr_suspended','arr_suspended'):group[field]=format(group[field],'.2f')
     invoiced={}
     for sid,period,raw in db.execute('''SELECT i.subscription_id,i.period_start,f.estimate FROM saas_invoice_register i
       JOIN saas_subscriptions s ON s.id=i.subscription_id JOIN saas_offers f ON f.id=s.offer_id''').fetchall():
@@ -375,7 +394,7 @@ def saas_commercial_report(db,today):
         key=(e['product_id'],e['currency'])
         return groups.setdefault(key,{'product':e['product_name'],'currency':key[1],
             'draft':0,'validated':0,'sent':0,'accepted':0,'refused':0,'cancelled':0,'expired_offers':0,
-            'active':0,'mrr':Decimal(0),'arr':Decimal(0),'cohort_open':0,'cohort_lost':0,
+            'active':0,'mrr':Decimal(0),'arr':Decimal(0),'suspended':0,'mrr_suspended':Decimal(0),'cohort_open':0,'cohort_lost':0,
             'due_30':0,'renewed_30':0,'unrenewed_30':0,'forecast_90':Decimal(0),'past_unbilled':Decimal(0),'manual_schedule':0,
             'terminated_30':0})
     opportunities={};converted={}
@@ -386,13 +405,16 @@ def saas_commercial_report(db,today):
         if status in ('BROUILLON','VALIDEE','TRANSMISE') and until<today:g['expired_offers']+=1
         else:g[{'BROUILLON':'draft','VALIDEE':'validated','TRANSMISE':'sent','ACCEPTEE':'accepted','REFUSEE':'refused','ANNULEE':'cancelled'}[status]]+=1
     billed={tuple(r) for r in db.execute('SELECT subscription_id,period_start FROM saas_invoice_register')}
+    prepared={tuple(r) for r in db.execute('SELECT subscription_id,period_start FROM saas_billing_preparations')}
+    paused=suspensions(db)
     for sid,start,end,raw,successor,oid in db.execute('''SELECT s.id,s.starts_on,s.ends_on,f.estimate,r.successor_id,f.opportunity_id
       FROM saas_subscriptions s JOIN saas_offers f ON f.id=s.offer_id
       LEFT JOIN saas_subscription_renewals r ON r.predecessor_id=s.id'''):
         e=json.loads(raw);g=group(e)
         converted.setdefault((e['product_id'],e['currency']),set()).add(oid)
         if start<=today<end:
-            g['active']+=1;g['mrr']+=Decimal(e['mrr']);g['arr']+=Decimal(e['arr'])
+            if suspended(paused.get(sid,()),today):g['suspended']+=1;g['mrr_suspended']+=Decimal(e['mrr'])
+            else:g['active']+=1;g['mrr']+=Decimal(e['mrr']);g['arr']+=Decimal(e['arr'])
         if start<=beginning<end:
             g['cohort_open']+=1
             if end<=today and not successor:g['cohort_lost']+=1
@@ -405,6 +427,8 @@ def saas_commercial_report(db,today):
             continue
         for p in schedule:
             if (sid,p['period_start']) in billed:continue
+            # Not billable: the period starts during a suspension and was not prepared before it.
+            if suspended(paused.get(sid,()),p['period_start']) and (sid,p['period_start']) not in prepared:continue
             amount=Decimal(p['recurring'])+Decimal(p['one_off'])
             if p['period_start']<today:g['past_unbilled']+=amount
             elif p['period_start']<=horizon:g['forecast_90']+=amount
@@ -444,9 +468,9 @@ def partner_targets(h,connect,method):
             for pid,name,cur,month,target in db.execute('''SELECT t.partner_id,o.name,t.currency,t.month,t.target FROM partner_targets t JOIN organizations o ON o.id=t.partner_id WHERE t.month LIKE ? AND t.id=(SELECT MAX(x.id) FROM partner_targets x WHERE x.partner_id=t.partner_id AND x.month=t.month AND x.currency=t.currency)''',(year+'-%',)):
                 group(pid,name,cur,month)['target']=Decimal(target)
             for oid,pid,name in db.execute('SELECT r.opportunity_id,o.id,o.name FROM partner_referrals r JOIN partner_agreements a ON a.id=r.agreement_id JOIN organizations o ON o.id=a.partner_id'):
-                for cur,amount,day in db.execute('''SELECT q.currency,p.amount,p.paid_date FROM payments p JOIN invoices i ON i.id=p.invoice_id JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id WHERE m.opportunity_id=? AND p.paid_date LIKE ? AND p.paid_date<=?''',(oid,year+'-%',today)):
+                for cur,amount,day in db.execute('''SELECT q.currency,p.amount,p.paid_date FROM payment_movements p JOIN invoices i ON i.id=p.invoice_id JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id WHERE m.opportunity_id=? AND p.paid_date LIKE ? AND p.paid_date<=?''',(oid,year+'-%',today)):
                     group(pid,name,cur,day[:7])['received']+=Decimal(amount)
-                for cur,amount,day in db.execute('''SELECT p.currency,r.amount,r.paid_on FROM saas_receipts r JOIN saas_invoice_register i ON i.id=r.invoice_id JOIN saas_billing_preparations p ON p.subscription_id=i.subscription_id AND p.period_start=i.period_start JOIN saas_subscriptions s ON s.id=i.subscription_id JOIN saas_offers f ON f.id=s.offer_id WHERE f.opportunity_id=? AND r.paid_on LIKE ? AND r.paid_on<=?''',(oid,year+'-%',today)):
+                for cur,amount,day in db.execute('''SELECT p.currency,r.amount,r.paid_on FROM saas_receipt_movements r JOIN saas_invoice_register i ON i.id=r.invoice_id JOIN saas_billing_preparations p ON p.subscription_id=i.subscription_id AND p.period_start=i.period_start JOIN saas_subscriptions s ON s.id=i.subscription_id JOIN saas_offers f ON f.id=s.offer_id WHERE f.opportunity_id=? AND r.paid_on LIKE ? AND r.paid_on<=?''',(oid,year+'-%',today)):
                     group(pid,name,cur,day[:7])['received']+=Decimal(amount)
         rows=[g for g in groups.values() if q in (g['partner']+' '+g['currency']).casefold()];rows.sort(key=lambda g:(g['partner'].casefold(),g['partner_id'],g['currency'],g['month']))
         totals={}
@@ -526,11 +550,11 @@ def partner_profitability(h,connect):
             return groups.setdefault((pid,c),{'partner_id':pid,'partner':name,'currency':c,'mission_received':Decimal(0),'saas_received':Decimal(0),'mission_expenses':Decimal(0),'commission_paid':Decimal(0),'commission_approved':Decimal(0),'commission_overlap':Decimal(0),'conflicts':0,'referrals':0})
         for oid,pid,name,c in db.execute('''SELECT r.opportunity_id,o.id,o.name,r.currency FROM partner_referrals r JOIN partner_agreements a ON a.id=r.agreement_id JOIN organizations o ON o.id=a.partner_id'''):
             group(pid,name,c)['referrals']+=1
-            for cur,amount in db.execute('''SELECT q.currency,p.amount FROM payments p JOIN invoices i ON i.id=p.invoice_id JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id WHERE m.opportunity_id=?''',(oid,)):
+            for cur,amount in db.execute('''SELECT q.currency,p.amount FROM payment_movements p JOIN invoices i ON i.id=p.invoice_id JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id WHERE m.opportunity_id=?''',(oid,)):
                 group(pid,name,cur)['mission_received']+=Decimal(amount)
             for cur,amount in db.execute('''SELECT e.currency,e.amount FROM expenses e JOIN missions m ON m.id=e.mission_id WHERE m.opportunity_id=?''',(oid,)):
                 group(pid,name,cur)['mission_expenses']+=Decimal(amount)
-            for cur,amount in db.execute('''SELECT p.currency,r.amount FROM saas_receipts r JOIN saas_invoice_register i ON i.id=r.invoice_id JOIN saas_billing_preparations p ON p.subscription_id=i.subscription_id AND p.period_start=i.period_start JOIN saas_subscriptions s ON s.id=i.subscription_id JOIN saas_offers f ON f.id=s.offer_id WHERE f.opportunity_id=?''',(oid,)):
+            for cur,amount in db.execute('''SELECT p.currency,r.amount FROM saas_receipt_movements r JOIN saas_invoice_register i ON i.id=r.invoice_id JOIN saas_billing_preparations p ON p.subscription_id=i.subscription_id AND p.period_start=i.period_start JOIN saas_subscriptions s ON s.id=i.subscription_id JOIN saas_offers f ON f.id=s.offer_id WHERE f.opportunity_id=?''',(oid,)):
                 group(pid,name,cur)['saas_received']+=Decimal(amount)
             g=group(pid,name,c)
             for (amount,) in db.execute('SELECT amount FROM partner_commission_approvals WHERE opportunity_id=?',(oid,)):g['commission_approved']+=Decimal(amount)
@@ -958,7 +982,7 @@ def saas_subscriptions(h,connect,method):
         try:
             page=int(query.get('page',['1'])[0]);q=query.get('q',[''])[0][:120]
             status=query.get('status',[''])[0]
-            if not 1<=page<=10000 or status not in ('','PLANIFIE','ACTIF','EXPIRE','ECHEANCE_30J'):raise ValueError()
+            if not 1<=page<=10000 or status not in ('','PLANIFIE','ACTIF','SUSPENDU','EXPIRE','ECHEANCE_30J'):raise ValueError()
         except ValueError:return h.json_response(400,{'error':'Page invalide.'})
         with connect() as db:
             db.row_factory=sqlite3.Row
@@ -967,15 +991,19 @@ def saas_subscriptions(h,connect,method):
             source=''' FROM saas_subscriptions s JOIN saas_offers f ON f.id=s.offer_id
                 JOIN opportunities o ON o.id=f.opportunity_id
                 WHERE (instr(lower(f.title||' '||o.company||' '||s.reference),lower(?))>0 OR ?='') '''
-            filters={'PLANIFIE':('s.starts_on>?',(today,)),'ACTIF':('s.starts_on<=? AND s.ends_on>?',(today,today)), 'EXPIRE':('s.ends_on<=?',(today,)), 'ECHEANCE_30J':('s.starts_on<=? AND s.ends_on>? AND s.ends_on<=?',(today,today,limit))}
+            paused="(SELECT COALESCE((SELECT e.action FROM saas_subscription_events e WHERE e.subscription_id=s.id AND e.action IN ('SUSPENSION','REACTIVATION') ORDER BY e.version DESC LIMIT 1),'')='SUSPENSION')"
+            running='s.starts_on<=? AND s.ends_on>? AND '
+            filters={'PLANIFIE':('s.starts_on>?',(today,)),'ACTIF':(running+'NOT '+paused,(today,today)),'SUSPENDU':(running+paused,(today,today)), 'EXPIRE':('s.ends_on<=?',(today,)), 'ECHEANCE_30J':('s.starts_on<=? AND s.ends_on>? AND s.ends_on<=?',(today,today,limit))}
             clause,params=filters.get(status,('1=1',()))
             source+=' AND ('+clause+')';args=(q,q,*params)
             db.execute('BEGIN')
             total=db.execute('SELECT count(*)'+source,args).fetchone()[0]
             rows=[dict(r) for r in db.execute('SELECT s.*,f.title,f.estimate,o.company'+source+' ORDER BY s.ends_on,s.id LIMIT 10 OFFSET ?',(*args,(page-1)*10))]
+            intervals=suspensions(db)
             for row in rows:
                 row['estimate']=json.loads(row['estimate'])
                 row['status']=subscription_status(row['starts_on'],row['ends_on'],today)
+                if row['status']=='ACTIF' and suspended(intervals.get(row['id'],()),today):row['status']='SUSPENDU'
                 row['days_to_end']=(date.fromisoformat(row['ends_on'])-date.fromisoformat(today)).days
                 predecessor=db.execute('SELECT predecessor_id FROM saas_subscription_renewals WHERE successor_id=?',(row['id'],)).fetchone()
                 successor=db.execute('SELECT successor_id FROM saas_subscription_renewals WHERE predecessor_id=?',(row['id'],)).fetchone()
@@ -1170,9 +1198,10 @@ def handle(h,connect,method):
             sort=query.get('sort',['followup'])[0]
             if sort not in ('followup','score'): raise ValueError()
         except ValueError: return h.json_response(400,{"error":"Filtre invalide."})
-        where=" WHERE (?='' OR o.status=?) AND (instr(lower(o.company),lower(?))>0 OR instr(lower(o.title),lower(?))>0 OR instr(lower(o.skills),lower(?))>0)"
-        args=(status,status,q,q,q)
+        where=" WHERE (?='' OR o.status=?) AND found(?,o.company,o.title,o.skills)"
+        args=(status,status,text_search.fold(q))
         with connect() as db:
+            text_search.register(db)
             db.row_factory=sqlite3.Row
             total=db.execute("SELECT count(*) FROM opportunities o"+where,args).fetchone()[0]
             if sort=='score' and total>SCORE_SORT_LIMIT:return h.json_response(400,{'error':'Tri par score limité à %d dossiers : précisez les filtres.'%SCORE_SORT_LIMIT})

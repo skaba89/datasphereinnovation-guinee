@@ -10,7 +10,7 @@ class ExportContractTests(unittest.TestCase):
         CREATE TABLE invoices(id,reference,mission_id,amount,due_date);
         CREATE TABLE missions(id,quote_id);
         CREATE TABLE quotes(id,currency);
-        CREATE TABLE payments(invoice_id,amount);
+        CREATE TABLE payment_movements(invoice_id,amount);
         CREATE TABLE credit_notes(invoice_id,amount);
         INSERT INTO missions VALUES ('m','q');
         INSERT INTO quotes VALUES ('q','GNF');

@@ -1,0 +1,51 @@
+*{box-sizing:border-box}
+:root{--ink:#2a0740;--violet:#4a1590;--deep:#350950;--gold:#c6a467;--line:#cdbfda;--muted:#5d4a70;--wash:#f6f2fa}
+[hidden]{display:none!important}
+body{margin:0;background:var(--wash);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+h1,h2,h3,h4{line-height:1.25;overflow-wrap:anywhere}
+h1{margin:0 0 12px;font-size:1.4rem}
+h2{margin:0 0 12px;font-size:1.25rem;color:var(--deep)}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:12px 24px;background:var(--deep);color:#fff;border-bottom:4px solid var(--gold)}
+.top p{margin:0}
+.brand{font-weight:800;font-size:1.15rem}
+#actor{margin-left:auto;overflow-wrap:anywhere}
+.scope{margin:0;padding:10px 24px;background:#fff8e6;color:#5c3d00;border-bottom:1px solid #e6d3a3}
+main{display:grid;grid-template-columns:280px minmax(0,1fr);gap:24px;max-width:1280px;margin:0 auto;padding:24px}
+nav,.content>section,.content>form{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0}
+nav{align-self:start}
+.content{display:grid;gap:20px;align-content:start;min-width:0}
+nav ul{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px}
+nav li button{width:100%;margin:0;text-align:left;background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:500;overflow-wrap:anywhere}
+nav li button[aria-current=true]{border:2px solid var(--violet);background:#f1e9fa}
+nav li small{display:block;color:var(--muted)}
+button{font:inherit;font-weight:700;min-height:44px;margin:4px 8px 4px 0;padding:8px 16px;border:1.5px solid var(--violet);border-radius:8px;background:var(--violet);color:#fff;cursor:pointer}
+button.light{background:#fff;color:var(--violet)}
+button:disabled{opacity:.55;cursor:not-allowed}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,#status:focus-visible{outline:3px solid #9064cd;outline-offset:2px}
+#status{margin:0;padding:12px 14px;border-radius:8px;border-left:4px solid var(--violet);background:#fff;overflow-wrap:anywhere}
+#status[data-tone=success]{border-left-color:#1d7a46;background:#ecf7f0;color:#0f4d2b}
+#status[data-tone=error],.conflict{border-left-color:#b42318;background:#fdeeed;color:#7a1610}
+.conflict{padding:12px 14px;border-radius:8px;border-left:4px solid #b42318;margin-bottom:12px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+caption{text-align:left;color:var(--muted);padding-bottom:8px}
+th,td{padding:10px 8px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+td button{padding:6px 12px}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;background:#ece4f4;font-weight:650;font-size:.875rem}
+.badge[data-state=APPROVED]{background:#dff2e6;color:#0f4d2b}
+.badge[data-state=SUBMITTED]{background:#fff0cc;color:#5c3d00}
+.badge[data-state=CHANGES_REQUESTED]{background:#fbdedb;color:#7a1610}
+.badge[data-state=PUBLISHED]{background:var(--violet);color:#fff}
+.hint,small{color:var(--muted);font-size:.875rem;overflow-wrap:anywhere}
+label{display:block;margin-top:12px;font-weight:650}
+input,textarea{width:100%;font:inherit;min-height:44px;padding:10px;border:1.5px solid #9e88b2;border-radius:8px}
+textarea{resize:vertical}
+fieldset{min-width:0;margin:16px 0;padding:16px;border:1px solid var(--line);border-radius:10px}
+legend{font-weight:700;padding:0 6px}
+#languages,#preview-languages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+#preview-languages article{padding:16px;border:1px solid var(--line);border-radius:10px;min-width:0;overflow-wrap:anywhere}
+#history,#audit-events{padding-left:20px;overflow-wrap:anywhere}
+summary{min-height:44px;padding-top:10px;cursor:pointer;font-weight:650}
+@media (max-width:800px){main{grid-template-columns:minmax(0,1fr);padding:12px}#languages,#preview-languages{grid-template-columns:minmax(0,1fr)}.top,.scope{padding-left:12px;padding-right:12px}#actor{margin-left:0}
+table,tbody,tr,td{display:block}thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}tr{border-top:1px solid var(--line);padding:8px 0}td{border:0;padding:4px 0}caption{display:block}}
+@media (forced-colors:active){.badge,#status,.conflict{border:1px solid CanvasText}}

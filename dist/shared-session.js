@@ -93,7 +93,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   'accounts.html':['rows'],
   'crm.html':['catalogue-rows'],'direction.html':['financial','report-rows'],
   'billing.html':['forecast-rows','aging-rows','totals','cash-rows'],
-  'my-activity.html':['rows'],'appointments.html':['rows']
+  'my-activity.html':['rows']
  };
  for(const id of lists[page]||[]){
   const root=document.getElementById(id);if(!root)continue;

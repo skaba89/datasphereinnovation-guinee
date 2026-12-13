@@ -30,7 +30,7 @@ def handle(h,connect,method):
             m=db.execute("SELECT m.*,q.mode,q.currency FROM missions m JOIN quotes q ON q.id=m.quote_id WHERE m.id=? AND m.status='ACTIVE' AND (m.consultant_id=? OR EXISTS(SELECT 1 FROM mission_members x WHERE x.mission_id=m.id AND x.consultant_id=?))",(v['mission_id'],h.consultant_id,h.consultant_id)).fetchone()
             if not m:return h.json_response(403,{'error':'Mission non accessible.'})
             if not m['start_date']<=v['work_date']<=m['end_date'] or (m['mode']=='FORFAIT' and b!=0) or (m['currency'] in ('GNF','XOF') and e%1):raise ValueError()
-            oid=missions.submit_activity(db,v['mission_id'],h.consultant_id,v)
+            oid=missions.submit_activity(db,v['mission_id'],h.consultant_id,v,h.actor,h.actor_id)
             db.execute('INSERT INTO mission_events(entity_id,event) VALUES(?,?)',(oid,'CRA_SOUMIS'))
         return h.json_response(201,{'id':oid})
     except (ValueError,TypeError,UnicodeError):return h.json_response(400,{'error':'Champs invalides.'})

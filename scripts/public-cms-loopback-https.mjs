@@ -1,6 +1,7 @@
 import https from 'node:https';
 import {readFileSync} from 'node:fs';
 import {createPrivateCmsAuthRuntime} from './public-cms-private-auth-runtime.mjs';
+import {WORKFLOW_ROUTES} from './public-cms-workflow-http.mjs';
 const routes=new Set(['/api/cms/login','/api/cms/logout','/api/cms/session']);
 export async function startPrivateCmsHttps({tls,port=0,enableLoginUi=false,...config}){
  const origin=new URL(config.origin);
@@ -11,8 +12,10 @@ export async function startPrivateCmsHttps({tls,port=0,enableLoginUi=false,...co
  for(const [url,file,type] of [['/cms/login','index.html','text/html; charset=utf-8'],['/cms/login.css','login.css','text/css; charset=utf-8'],['/cms/login.mjs','login.mjs','text/javascript; charset=utf-8']]){
  let content=readFileSync(new URL('../public-cms-login/'+file,import.meta.url),'utf8');
  if(file==='index.html'){if(!content.includes('</head>'))throw Error('Invalid login template');content=content.replace('</head>','<meta name="dsig-private-mfa" content="required"></head>');}
+ if(file==='index.html'&&config.workflow)content=content.replace('<button id="logout"','<a class="open-studio" href="/cms/articles">Ouvrir l’atelier des articles</a>\n   <button id="logout"');
  assets.set(url,{content,type});
  }
+ if(config.workflow)for(const [url,file,type] of [['/cms/articles','workspace.html','text/html; charset=utf-8'],['/cms/workspace.css','workspace.css','text/css; charset=utf-8'],['/cms/workspace.mjs','workspace.mjs','text/javascript; charset=utf-8']])assets.set(url,{content:readFileSync(new URL('../public-cms-articles/'+file,import.meta.url),'utf8'),type});
  }
  const handle=await createPrivateCmsAuthRuntime(config);
  const server=https.createServer({key:tls.key,cert:tls.cert,minVersion:'TLSv1.2',maxHeaderSize:8192,requestTimeout:10000,headersTimeout:5000},async(req,res)=>{
@@ -24,7 +27,7 @@ export async function startPrivateCmsHttps({tls,port=0,enableLoginUi=false,...co
  const asset=assets.get(req.url);
  res.writeHead(200,{'Content-Type':asset.type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"});res.end(asset.content);return;
  }
- const articleRoute=config.articleRoot!=null&&(req.url==='/api/cms/articles'||/^\/api\/cms\/articles\/[a-f0-9]{64}$/.test(req.url));
+ const articleRoute=config.articleRoot!=null&&(req.url==='/api/cms/articles'||/^\/api\/cms\/articles\/[a-f0-9]{64}$/.test(req.url)||Boolean(config.workflow)&&WORKFLOW_ROUTES.has(req.url));
  if(!routes.has(req.url)&&!articleRoute){send(404,{error:'Not found'});return;}
  if(!['GET','POST'].includes(req.method)){send(405,{error:'Method denied'});return;}
  const chunks=[];let size=0;

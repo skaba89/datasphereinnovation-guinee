@@ -397,6 +397,7 @@ class BrowserTests(unittest.TestCase):
         self.page.locator('#opportunity').select_option(index=1)
         fill('#editor', {'title':'Audit navigateur V81','scope':'Diagnostic fictif','days':'10','rate':'600','daily_cost':'400','valid_until':'2099-01-01','terms':'Recette fictive'})
         self.page.locator('#editor [name=currency]').select_option('EUR')
+        self.assertEqual(self.page.locator('#editor [name=status] option').evaluate_all('(nodes) => nodes.map(o => o.value)'),['BROUILLON','PROPOSE'])
         self.page.locator('#editor [name=status]').select_option('PROPOSE')
         self.page.locator('#save').click()
         quote = self.page.locator('#rows tr').filter(has_text='Audit navigateur V81')
@@ -1349,6 +1350,27 @@ class BrowserTests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT priority FROM request_workflow').fetchone()[0], 'HAUTE')
         self.assertEqual(self.errors, [])
 
+    def test_request_conversion_says_what_it_does(self):
+        from test_business_routes import BusinessServer
+        api=BusinessServer(self)
+        form=dict(nom='Contact fictif',org='Client rattaché fictif',email='attach@example.invalid',besoin='Mission en régie',solution='',message='Fictif',consent=True,website='')
+        for _ in range(2):
+            rid=api.ok('POST','/api/requests',form,status=201)['id']
+            api.ok('PATCH','/api/admin/requests/'+rid,dict(status='QUALIFIEE',previous='NOUVELLE'))
+        with api.db() as db, db:db.execute("UPDATE opportunities SET status='PROPOSITION'")
+        self.page.goto(api.origin+'/admin.html')
+        self.page.locator('#token').fill(api.admin_token)
+        self.page.locator('#login-form button, #form button').first.click()
+        row=self.page.locator('#rows tr').first
+        expect(row).to_contain_text('L’opportunité existante garde son statut. Aucune deuxième opportunité.')
+        for width in (360,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),width)
+        row.get_by_role('button',name='Rattacher à l’opportunité CRM').click()
+        expect(self.page.locator('#rows tr').first).to_contain_text('Opportunité CRM : Mission en régie · PROPOSITION')
+        with api.db() as db:self.assertEqual(db.execute('SELECT count(*) FROM opportunities').fetchone()[0],1)
+        self.assertEqual(self.errors, [])
+
     def test_crm_prospect_conversion(self):
         org = self.seed('/api/admin/crm/organizations', {'name':'Prospect V126 fictif','kind':'PROSPECT','country':'Guinée','notes':'Historique'})
         opportunity = {'company':'Prospect V126 fictif','contact':'','email':'','title':'Mission V126','mode':'CONSEIL','skills':'','consultant_id':'','next_action':'','followup':'','notes':'','status':'GAGNE','organization_id':org['id']}
@@ -1610,11 +1632,11 @@ class BrowserTests(unittest.TestCase):
         # Independent business expectations, not derived from the implementation.
         matrix = {
             'DIRECTION': ({'direction','billing','missions','quotes','crm','tenders','alerts'}, {'notifications'}),
-            'COMMERCIAL': ({'consultants'}, {'requests','crm','quotes','tenders'}),
+            'COMMERCIAL': ({'consultants'}, {'requests','crm','quotes','tenders','notifications'}),
             'RH': ({'requests'}, {'consultants','recruitment'}),
-            'PROJET': ({'consultants','quotes'}, {'missions'}),
+            'PROJET': ({'consultants','quotes'}, {'missions','notifications'}),
             'CONTROLE': ({'direction','missions','billing','quotes'}, set()),
-            'COMPTABLE': ({'missions'}, {'billing'}),
+            'COMPTABLE': ({'missions'}, {'billing','notifications'}),
             'AUDITEUR': ({'direction','audit'}, set()),
         }
         pages = {
@@ -1799,6 +1821,53 @@ class BrowserTests(unittest.TestCase):
         expect(self.page.locator('#credit-invoice option')).to_have_count(1)
         self.assertEqual(self.errors, [])
 
+    def test_payment_correction_and_suspended_subscription(self):
+        import test_treasury_corrections as finance
+        case = finance.Finance()
+        case.setUp()
+        self.addCleanup(case.doCleanups)
+        case.pay('100')
+        case.subscribe(['18'])
+        api = case.s
+        self.page.on('dialog', lambda dialog: dialog.accept())
+
+        def open_as(session):
+            self.context.clear_cookies()
+            self.context.add_cookies([{'name': 'dsig_session', 'value': session, 'url': api.origin}])
+            self.page.goto(api.origin + '/billing.html')
+            entry = self.page.locator('#corrections-encaissements article').filter(has_text='P-1 —')
+            expect(entry).to_contain_text('Saisi : 100 EUR')
+            entry.locator('summary').click()
+            return entry
+
+        entry = open_as(case.clerk)
+        expect(self.page.locator('#cash-rows tr').first.locator('td')).to_have_text(['EUR', '118.00', '0', '118.00', '100', '18.00', '0'])
+        entry.get_by_label('Montant réellement encaissé (EUR)').fill('501')
+        entry.get_by_label('Motif de la correction').fill('Erreur de saisie fictive')
+        entry.get_by_label('Référence du justificatif').fill('Relevé fictif')
+        entry.get_by_role('button', name='Demander la correction').click()
+        expect(self.page.locator('#corrections-encaissements')).to_contain_text('supérieur au solde')
+        entry.get_by_label('Montant réellement encaissé (EUR)').fill('10')
+        entry.get_by_role('button', name='Demander la correction').click()
+        expect(self.page.locator('#corrections-encaissements')).to_contain_text('1 correction(s) en attente')
+        expect(self.page.locator('#rows tr').first.locator('td').nth(2)).to_have_text('100')
+        entry = open_as(case.boss)
+        self.shots('correction', '#corrections-encaissements')
+        entry.get_by_label('Motif de la décision').fill('Contrôle fictif')
+        entry.get_by_role('button', name='Enregistrer la décision').click()
+        expect(entry).to_contain_text('Après correction : 10.00 EUR')
+        expect(self.page.locator('#rows tr').first.locator('td').nth(3)).to_have_text('390.00')
+        case_sub = f'/api/admin/crm/saas-subscriptions/{case.sub}/decision'
+        api.ok('POST', case_sub, {'version': 0, 'action': 'SUSPENSION', 'effective_on': finance.TODAY, 'evidence': 'Fictif'})
+        self.page.goto(api.origin + '/crm.html')
+        expect(self.page.locator('#saas-subscription-metrics')).to_contain_text('MRR suspendu 100.00 EUR')
+        box = self.page.locator('#saas-subscription-rows > details').first
+        expect(box).to_contain_text('SUSPENDU')
+        box.locator('summary').first.click()
+        box.get_by_role('button', name='Voir l’échéancier de facturation').click()
+        expect(box).to_contain_text('Suspendu : aucune facturation')
+        self.assertEqual(self.errors, [])
+
     def shots(self, name, target):
         """No page overflow at phone and desktop widths; screenshots only when DSIG_SHOTS names a directory."""
         for width in (360, 1440):
@@ -1882,6 +1951,57 @@ class BrowserTests(unittest.TestCase):
         expect(self.page.get_by_role('heading',name='Terminées (1)')).to_be_visible()
         self.assertEqual(self.errors, [])
 
+    def test_diary_owner_pages_and_opportunity_search(self):
+        from test_business_routes import BusinessServer
+        api=BusinessServer(self)
+        with api.db() as db, db:
+            for i in range(110):
+                db.execute("INSERT INTO opportunities(id,company,contact,email,title,mode,skills,consultant_id,next_action,followup,notes,status) VALUES(?,?,'','','Titre fictif','CONSEIL','','','','','','PROSPECT')",(f'opp-{i:03}',f'Client {i:03}'))
+                db.execute("INSERT INTO crm_tasks(id,title,kind,due_date,created_by) VALUES(?,?,'APPEL','2020-01-01','qa')",(f'task-{i:03}',f'Tâche {i:03}'))
+            db.execute("UPDATE opportunities SET company='Énergie fictive' WHERE id='opp-109'")
+            for i in range(30):
+                db.execute("INSERT INTO appointments VALUES(?,'opp-000',?,?,?,'PLANIFIE',1,'ancien')",(f'rdv-{i:02}',f'Ancien {i:02}',f'2098-01-01T09:00:{i:02}+00:00',f'2098-01-01T10:00:{i:02}+00:00'))
+        commercial,colleague=api.session('COMMERCIAL'),api.session('COMMERCIAL','collegue')
+        self.context.add_cookies([{'name':'dsig_session','value':commercial,'url':api.origin}])
+        self.page.goto(api.origin+'/appointments.html')
+        expect(self.page.locator('#pages')).to_have_text('Page 1 · 30 rendez-vous')
+        expect(self.page.locator('#rows section')).to_have_count(25)
+        expect(self.page.locator('#opportunity-count')).to_contain_text('100 opportunités proposées sur 110')
+        self.page.locator('#next').click()
+        expect(self.page.locator('#rows section')).to_have_count(5)
+        self.page.locator('#opportunity-search').fill('ENERGIE')
+        choice=self.page.locator('#editor [name=opportunity_id]')
+        expect(choice.locator('option')).to_have_count(1)
+        expect(choice).to_have_value('opp-109')
+        def schedule(title,owner):
+            self.page.locator('#editor [name=owner_id]').select_option(label=owner)
+            for name,value in {'title':title,'starts':'2099-05-01T09:00','ends':'2099-05-01T10:00'}.items():self.page.locator(f'#editor [name={name}]').fill(value)
+            self.page.locator('#editor button').click()
+        schedule('Réunion à moi','Moi')
+        expect(self.page.locator('#notice')).to_have_text('Rendez-vous planifié.')
+        schedule('Réunion en double','Moi')
+        expect(self.page.locator('#notice')).to_contain_text('ce responsable a déjà un rendez-vous')
+        schedule('Réunion du collègue','collegue')
+        expect(self.page.locator('#notice')).to_have_text('Rendez-vous planifié.')
+        self.page.locator('#prev').click()
+        expect(self.page.locator('#rows section').filter(has_text='Réunion du collègue')).to_contain_text('Responsable : collegue')
+        for page in ('appointments.html','taches.html'):
+            self.page.goto(api.origin+'/'+page)
+            expect(self.page.locator('#workspace')).to_be_visible()
+            for width in (360,1440):
+                self.page.set_viewport_size({'width':width,'height':900})
+                self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),(page,width))
+                if os.environ.get('DSIG_SHOTS'):self.page.screenshot(path=f"{os.environ['DSIG_SHOTS']}/{page}-{width}.png",full_page=True)
+        self.page.locator('#view').select_option('team')
+        expect(self.page.get_by_role('heading',name='En retard (110)')).to_be_visible()
+        expect(self.page.locator('.task-list li')).to_have_count(50)
+        self.page.locator('#next').click();self.page.locator('#next').click()
+        expect(self.page.locator('#pages')).to_have_text('Page 3 · 110 tâche(s)')
+        expect(self.page.locator('.task-list li')).to_have_count(10)
+        self.page.goto(api.origin+'/taches.html?opportunity=opp-108')
+        expect(self.page.locator('#task-opportunity')).to_have_value('opp-108')
+        self.assertEqual(self.errors, [])
+
     def test_mobile_shell_and_installable_app(self):
         server.authentication.ATTEMPTS.clear()
         self.activate('commercial.mobile', 'COMMERCIAL')
@@ -1899,7 +2019,7 @@ class BrowserTests(unittest.TestCase):
         expect(toggle).to_be_focused()
         bar=self.page.locator('.app-bottombar')
         expect(bar).to_be_visible()
-        self.assertEqual(bar.locator('a').evaluate_all('(nodes) => nodes.map(a => a.textContent)'), ['Accueil','Tâches','CRM'])
+        self.assertEqual(bar.locator('a').evaluate_all('(nodes) => nodes.map(a => a.textContent)'), ['Accueil','Tâches','CRM','Notifications'])
         expect(bar.locator('a[aria-current="page"]')).to_have_text('Tâches')
         self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'))
         # Service worker: registered, and it never stores API responses (customer data).
@@ -2074,6 +2194,71 @@ class BrowserTests(unittest.TestCase):
         self.page.locator('#saas-form [name=quantity]').fill('3')
         self.page.locator('#saas-form').get_by_role('button', name='Simuler les revenus').click()
         expect(self.page.locator('#saas-results')).to_contain_text('60.00 EUR')
+        self.assertEqual(self.errors, [])
+
+    def test_kora_and_mobile_money_four_eyes(self):
+        from test_business_routes import BusinessServer
+        api = BusinessServer(self)
+        env = patch.dict(os.environ, {'DSIG_KORA_SIGNING_KEY': 'ab' * 32}); env.start(); self.addCleanup(env.stop)
+        chain = api.chain('e2e')
+        people = {name: api.session(role, name) for name, role in (('comptable.fictif', 'COMPTABLE'), ('admin.fictif', 'ADMIN'))}
+
+        def sign_in(name):
+            self.context.clear_cookies()
+            self.context.add_cookies([{'name': 'dsig_session', 'value': people[name], 'url': api.origin}])
+            self.page.goto(api.origin + '/billing.html')
+            expect(self.page.locator('#workspace')).to_be_visible()
+
+        def shots(name):
+            for width in (360, 1440):
+                self.page.set_viewport_size({'width': width, 'height': 900})
+                self.assertFalse(self.page.evaluate('document.documentElement.scrollWidth>innerWidth+1'), width)
+                if os.environ.get('DSIG_SHOTS'):
+                    self.page.locator('#' + name).screenshot(path=f"{os.environ['DSIG_SHOTS']}/{name}-{width}.png")
+            self.page.set_viewport_size({'width': 1280, 'height': 900})
+
+        sign_in('comptable.fictif')
+        mobile, kora = self.page.locator('#mobile-money'), self.page.locator('#kora')
+        mobile.locator('[name=provider]').select_option('MTN_MOMO')
+        mobile.locator('input[type=file]').set_input_files({'name': 'releve.csv', 'mimeType': 'text/csv', 'buffer':
+            b'reference;date;montant;devise;facture\nTX-1;2020-02-10;150;EUR;I-e2e\nTX-2;2020-02-10;9;EUR;INCONNUE\n'})
+        mobile.get_by_role('button', name='Importer le relevé').click()
+        expect(mobile).to_contain_text('aucun encaissement enregistré : 1 à valider, 1 écart')
+        expect(mobile.locator('#mobile-rows')).to_contain_text('aucune créance ne porte cette référence')
+        expect(mobile.get_by_role('button', name='Valider et encaisser')).to_have_count(0)
+        shots('mobile-money')
+        sign_in('admin.fictif')
+        mobile.get_by_label('Motif pour TX-1').fill('Relevé fictif vérifié')
+        mobile.get_by_role('button', name='Valider et encaisser').click()
+        expect(mobile).to_contain_text('Encaissement enregistré.')
+        expect(self.page.locator('#rows')).to_contain_text('250')
+
+        sign_in('comptable.fictif')
+        kora.get_by_role('button', name='Préparer un lot').click()
+        expect(kora).to_contain_text('Une autre personne doit l’approuver')
+        kora.locator('summary').click()
+        expect(kora.get_by_role('button', name='Approuver et signer')).to_have_count(0)
+        sign_in('admin.fictif')
+        kora.get_by_label('Motif de la décision sur le lot').fill('Contrôle fictif')
+        kora.get_by_role('button', name='Approuver et signer').click()
+        expect(kora).to_contain_text('Il n’a pas été transmis')
+        kora.locator('summary').click()
+        with self.page.expect_download() as download:
+            kora.get_by_role('button', name='Télécharger le lot signé').click()
+        envelope = json.loads(Path(download.value.path()).read_text())
+        row = envelope['export']['items'][0]
+        self.assertEqual((row['source_id'], row['balance'], envelope['export']['transfer_executed']), (chain['invoice'], '250', False))
+        answer = dict(schema_version=1, source='KORA', correlation_id=envelope['correlation_id'], sha256=envelope['export']['sha256'],
+                      items=[{'source_id': row['source_id'], 'currency': 'EUR', 'amount': '400', 'balance': '200'}])
+        kora.locator('input[type=file]').set_input_files({'name': 'accuse.json', 'mimeType': 'application/json', 'buffer': json.dumps(answer).encode()})
+        kora.get_by_role('button', name='Rapprocher l’accusé').click()
+        expect(kora).to_contain_text('1 écart(s) avec le lot')
+        kora.locator('summary').click()
+        expect(kora).to_contain_text('I-e2e : solde différent, attendu 250, reçu 200')
+        shots('kora')
+        self.page.goto(api.origin + '/documents.html')
+        expect(self.page.locator('#vault-usage')).to_contain_text('utilisés sur 20 Mio.')
+        self.assert_responsive('/documents.html')
         self.assertEqual(self.errors, [])
 
     def test_crm_kanban_pipeline(self):

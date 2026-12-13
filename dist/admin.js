@@ -14,8 +14,10 @@ function conversionEditor(container,item){
  const lead=item.lead;
  if(lead){const p=document.createElement('p'),a=document.createElement('a');a.href='crm.html#kanban';a.textContent=(lead.outcome==='CREATED'?'Prospect CRM automatique : ':'Prospect CRM existant (même e-mail) : ')+lead.title;p.append(a,document.createTextNode(' · '+lead.status));container.append(p)}
  if(item.status!=='QUALIFIEE'||item.besoin==='Candidature spontanée')return;
- const promote=lead&&lead.outcome==='CREATED'&&lead.status==='PROSPECT';
- const button=document.createElement('button');button.type='button';button.textContent=promote?'Qualifier le prospect CRM':'Créer une opportunité CRM';button.onclick=async()=>{button.disabled=true;try{await api('/api/admin/requests/'+encodeURIComponent(item.id)+'/convert',{method:'POST'});await load();notice('Opportunité CRM liée.')}catch(e){notice(e.message);button.disabled=false}};container.append(button);
+ const plan=item.conversion_plan||{action:'CREER'};
+ const label={QUALIFIER:'Qualifier le prospect CRM',RATTACHER:'Rattacher à l’opportunité CRM',CREER:'Créer une opportunité CRM'}[plan.action];
+ const hint=document.createElement('p');hint.textContent={QUALIFIER:'Le prospect existant passera au statut QUALIFIE. Aucune deuxième opportunité.',RATTACHER:'L’opportunité existante garde son statut. Aucune deuxième opportunité.',CREER:plan.other_organization?'L’opportunité trouvée par e-mail concerne une autre organisation : une nouvelle opportunité sera créée.':'Une nouvelle opportunité sera créée.'}[plan.action];container.append(hint);
+ const button=document.createElement('button');button.type='button';button.textContent=label;button.onclick=async()=>{button.disabled=true;try{await api('/api/admin/requests/'+encodeURIComponent(item.id)+'/convert',{method:'POST'});await load();notice('Opportunité CRM liée.')}catch(e){notice(e.message);button.disabled=false}};container.append(button);
 }
 function workflowEditor(container,item,owners){
  const w=item.workflow;if(!w)return;

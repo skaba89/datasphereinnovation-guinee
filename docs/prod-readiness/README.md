@@ -1,5 +1,28 @@
 # PROD READINESS 2026 — état de la campagne
 
+## Mise à jour du 13 décembre 2026
+
+Suite de la campagne : `MASTER_PROGRAM.md` (V321 à V350). Les sections datées du 12 décembre, plus bas, sont conservées pour comparaison.
+
+Même grille que le 12 décembre. La colonne « PR » suppose la PR groupée V321–V336 fusionnée ; ce n'est pas encore le cas.
+
+| Domaine | 12 déc. | `main` | PR | Ce qui change |
+|---|---:|---:|---:|---|
+| Fonctionnalités métier | 11/20 | 12 | 15 | `main` : A1, A3, A4 ; PR : dix anomalies corrigées, A2 atténuée, CMS utilisable |
+| Sécurité et confidentialité | 11/15 | 12 | 12 | A13 corrigée ; qualification antivirus et test d'intrusion à faire |
+| CI/CD et non-régression | 14/15 | 14 | 14 | un échec navigateur sur `main` (`e9e27f7`) : réponse du serveur 24 s après la requête sur le runner, non reproduite en 36 essais |
+| Sauvegardes et restauration | 8/15 | 8 | 8 | aucune restauration avec la vraie clé |
+| Résilience et supervision | 4/10 | 4 | 4 | inchangé |
+| UX/UI et accessibilité | 8/10 | 8 | 8 | pas de nouvel audit |
+| Performance | 3/5 | 3 | 3 | pas de nouvelle mesure |
+| Conformité juridique | 2/5 | 2 | 2 | 15 champs sur 17 |
+| Préparation commerciale | 2/5 | 2 | 2 | 0 fiche produit approuvée sur 11 |
+| **Total** | **63** | **65** | **68** | |
+
+**85/100 n'est pas atteint.** Le plus gros de l'écart ne dépend pas du code : restauration réelle, supervision REC, mentions légales, approbations. Décisions : développement GO ; démonstration interne GO CONDITIONNEL, sur données fictives et en environnement isolé ; recette, démonstration client, commercialisation, publication et production **NO-GO**.
+
+# État du 12 décembre 2026
+
 Mesures du 12 décembre 2026 sur `main` `f592bdce6def87d3388a783f73ab22b66224051f`. **Aucun GO n'est accordé, aucune mise en service n'a eu lieu.** Le dépôt est public : le détail des constats de sécurité et d'exploitation non corrigés est remis au responsable hors dépôt.
 
 | Document | Contenu |

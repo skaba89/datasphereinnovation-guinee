@@ -3,6 +3,7 @@ import unittest
 from datetime import date
 from unittest.mock import patch
 
+import billing
 import crm
 import notifications
 
@@ -12,6 +13,7 @@ class AutomationTests(unittest.TestCase):
         db=sqlite3.connect(':memory:')
         self.addCleanup(db.close)
         crm.schema(db)
+        billing.schema(db)
         notifications.schema(db)
         db.execute('CREATE TABLE access_events(actor,action,resource)')
         db.execute("INSERT INTO saas_subscriptions(id,offer_id,starts_on,ends_on,reference,actor) VALUES('s','offer','2026-01-01','2026-12-01','SUB','test')")

@@ -28,3 +28,23 @@ Vérifier FR/EN, navigation clavier, responsive 320 à 1440 px, liens, accessibi
 ## Enregistrement des décisions
 
 Les décisions écrites sont reportées par le responsable dans `scripts/product-approvals.mjs` (un enregistrement par produit : approbation, approbateur nommé, date, état). Sans enregistrement complet, la fiche n'est pas exportée et son état reste « non vérifié ».
+
+## Relevé des dépôts au 13 décembre 2026
+
+Contrôles GitHub du dernier commit de `main`. Une CI verte ne prouve ni les fonctions, ni l'hébergement, ni un droit de publication. Pour les onze produits, parcours, captures et conditions commerciales restent **non vérifiés** ici, et l'approbation est absente.
+
+| Produit | Dépôt | Commit | Contrôles réussis |
+|---|---|---|---|
+| Kora Finance | `kora-finance` | `f3f7a890` | 9/9 |
+| Gestion Scolaire Pro (nom à valider) | `gestion-scolaire-pro` | `882211d5` | 6/6 |
+| MineFleet 360 | `minefleet360` | `1a3f0a34` | 9/9 |
+| MakitiPlus | `makitiplus` | `c2bc6d11` | 4/4 |
+| GuineaCare | `guineecare-hospital-suite` | `72683bc5` | 12/12 |
+| Agri360 Africa | `agriguinee` | `15b31c26` | 23/23 |
+| LogistiQ 360 Africa | `guinee-logistique` | `aa625193` | 3/3 |
+| Tender360 Africa | `guinea-tender-ai` | `3e0e7b6d` | 12/12 |
+| CodeRoute Guinée | `CodeRouteGuinee` | `e87ea698` | 42/48 : une tâche planifiée en échec, à traiter dans ce dépôt |
+| Rights360 Africa | `rights360-africa` | `dd935aff` | 5/5 |
+| Adressage intelligent | `guinea-address-360` | `c744434d` | 22/22 |
+
+La correspondance entre nom commercial et dépôt est déduite du contenu des dépôts : à confirmer.

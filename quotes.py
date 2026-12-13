@@ -5,11 +5,13 @@ import sqlite3
 import uuid
 from datetime import date
 import accounts
+import text_search
 from decimal import Decimal, ROUND_HALF_UP
 from urllib.parse import urlsplit, parse_qs
 
 FIELDS = ('opportunity_id','title','scope','mode','currency','days','rate','daily_cost','expenses','fixed_price','status')
 STATUSES = ('BROUILLON','PROPOSE','ACCEPTE','REFUSE')
+EDITABLE = ('BROUILLON','PROPOSE')  # the two others only come from record_transmission, with evidence
 
 def incomplete_template(*values):
     return any('[à préciser]' in (value or '').casefold() for value in values)
@@ -107,8 +109,8 @@ def handle(h,connect,method):
         with connect() as db:
             db.row_factory=sqlite3.Row
             search=q.get('q',[''])[0].strip()[:120]
-            source=' FROM quotes q JOIN opportunities o ON q.opportunity_id=o.id LEFT JOIN quote_proposal_terms p ON p.quote_id=q.id WHERE instr(lower(q.title),lower(?))>0 OR instr(lower(o.company),lower(?))>0 OR instr(lower(q.status),lower(?))>0 OR instr(lower(q.currency),lower(?))>0'
-            args=(search,)*4
+            source=' FROM quotes q JOIN opportunities o ON q.opportunity_id=o.id LEFT JOIN quote_proposal_terms p ON p.quote_id=q.id WHERE found(?,q.title,o.company,q.status,q.currency)'
+            args=(text_search.fold(search),);text_search.register(db)
             rows=[dict(r) for r in db.execute('SELECT q.*,o.company,COALESCE(p.valid_until,\'\') valid_until,COALESCE(p.terms,\'\') terms'+source+' ORDER BY q.created_at DESC,q.id DESC LIMIT ? OFFSET ?',(*args,size,(page-1)*size))]
             for row in rows:
                 row['transmission']=dict(t) if (t:=db.execute('SELECT version,actor,evidence,created_at FROM quote_transmissions WHERE quote_id=? ORDER BY version DESC LIMIT 1',(row['id'],)).fetchone()) else None
@@ -127,6 +129,8 @@ def handle(h,connect,method):
                 raise ValueError()
             metadata=(until,terms.strip())
         v=validate(data)
+        if v['status'] not in EDITABLE:
+            return h.json_response(409,{'error':'Proposez le devis, enregistrez sa transmission, puis la décision du client avec sa preuve.'})
         if v['status'] != 'BROUILLON' and incomplete_template(v['title'],v['scope'],metadata[1] if metadata else ''):
             return h.json_response(400,{'error':'Complétez les éléments [à préciser] du modèle avant de proposer le devis.'})
         if method=='PATCH' and (type(version) is not int or version<1): raise ValueError()
@@ -143,7 +147,7 @@ def handle(h,connect,method):
             row=db.execute('SELECT version,status FROM quotes WHERE id=?',(oid,)).fetchone()
             if not row: return h.json_response(404,{'error':'Devis introuvable.'})
             if row[0]!=version: return h.json_response(409,{'error':'Devis modifié. Actualisez.'})
-            if row[1] in ('ACCEPTE','REFUSE'): return h.json_response(409,{'error':'Devis clôturé. Créez une nouvelle proposition.'})
+            if row[1] not in EDITABLE: return h.json_response(409,{'error':'Devis clôturé. Créez une nouvelle proposition.'})
             if db.execute('SELECT 1 FROM quote_transmissions WHERE quote_id=? AND version=?',(oid,version)).fetchone(): return h.json_response(409,{'error':'Proposition transmise : utilisez le suivi de décision.'})
             if metadata is None and v['status'] != 'BROUILLON':
                 previous=db.execute('SELECT terms FROM quote_proposal_terms WHERE quote_id=?',(oid,)).fetchone()

@@ -5,6 +5,27 @@ from datetime import date, timedelta
 from urllib.parse import urlsplit,parse_qs
 import alerts,accounts,billing_automation,commercial_followups,crm_tasks
 
+# Kinds each scoped role may read. ADMIN and DIRECTION read everything; a kind missing here stays hidden from the others.
+# Kinds whose details carry an amount are for COMPTABLE only.
+ROLE_KINDS={
+ 'COMMERCIAL':('DEMANDE_ECHEANCE','DEMANDE_AFFECTATION','DEMANDE_RELANCE','TACHE_EN_RETARD','RELANCE','OPPORTUNITE_SANS_SUITE','RDV_A_CLOTURER',
+               'DEVIS_VALIDITE','DEVIS_SANS_REPONSE','CONTRAT_A_ENREGISTRER','MISSION_A_CREER','TICKET','SAAS_RENOUVELLEMENT'),
+ 'PROJET':('CONTRAT','CRA','RENOUVELLEMENT','MISSION_A_CREER'),
+ 'COMPTABLE':('FACTURE','SAAS_FACTURE','ECHEANCE_A_FACTURER','JALON_A_FACTURER'),
+}
+FULL_ROLES=('ADMIN','DIRECTION')
+
+def visible(role,actor_id):
+    """SQL condition on notifications n, with its values; a commercial never sees a task or request given to a colleague."""
+    if role in FULL_ROLES:return '1',()
+    kinds=ROLE_KINDS.get(role,())
+    if not kinds:return '0',()
+    sql='n.kind IN ('+','.join('?'*len(kinds))+')'
+    if role!='COMMERCIAL':return sql,kinds
+    return sql+""" AND (n.kind<>'TACHE_EN_RETARD' OR EXISTS(SELECT 1 FROM crm_tasks t WHERE t.id=n.entity_id AND t.owner_id IN ('',?)))
+        AND (n.kind NOT IN ('DEMANDE_ECHEANCE','DEMANDE_AFFECTATION','DEMANDE_RELANCE')
+             OR NOT EXISTS(SELECT 1 FROM request_workflow w WHERE w.request_id=n.entity_id AND w.owner_id NOT IN ('',?)))""",(*kinds,actor_id or '',actor_id or '')
+
 def schema(db):
     db.execute('''CREATE TABLE IF NOT EXISTS notifications(id TEXT PRIMARY KEY, kind TEXT NOT NULL, entity_id TEXT NOT NULL, due TEXT NOT NULL, priority TEXT NOT NULL, label TEXT NOT NULL, details TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(kind,entity_id,due,priority))''')
     db.execute('''CREATE TABLE IF NOT EXISTS notification_reads(notification_id TEXT NOT NULL, actor TEXT NOT NULL, read_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(notification_id,actor))''')
@@ -56,7 +77,7 @@ def saas_reminders(db,today):
     for iid,ref,due,currency,recurring,one_off,tax in db.execute('''SELECT i.id,i.reference,i.due_on,p.currency,p.recurring,p.one_off,i.tax
         FROM saas_invoice_register i JOIN saas_billing_preparations p
         ON p.subscription_id=i.subscription_id AND p.period_start=i.period_start WHERE i.due_on<=?''',(horizon,)):
-        paid=sum((Decimal(r[0]) for r in db.execute('SELECT amount FROM saas_receipts WHERE invoice_id=?',(iid,))),Decimal(0))
+        paid=sum((Decimal(r[0]) for r in db.execute('SELECT amount FROM saas_receipt_movements WHERE invoice_id=?',(iid,))),Decimal(0))
         balance=Decimal(recurring)+Decimal(one_off)+Decimal(tax)-paid
         if balance>0:add('SAAS_FACTURE',iid,ref,due,f'{balance} {currency} restant')
     return items
@@ -93,13 +114,15 @@ def handle(h,connect,method):
             page=int(query.get('page',['1'])[0]);state=query.get('state',['active'])[0]
             if not 1<=page<=10000 or state not in ('active','all','unread'):raise ValueError()
         except ValueError:return h.json_response(400,{'error':'Filtre invalide.'})
-        where={'active':' WHERE n.active=1','all':'','unread':' WHERE n.active=1 AND r.read_at IS NULL'}[state]
+        scope,values=visible(h.role,h.actor_id)
+        where=' WHERE '+scope+{'active':' AND n.active=1','all':'','unread':' AND n.active=1 AND r.read_at IS NULL'}[state]
         with connect() as db:
             db.row_factory=sqlite3.Row
             join=' FROM notifications n LEFT JOIN notification_reads r ON r.notification_id=n.id AND r.actor=?'
-            items=[dict(x) for x in db.execute('SELECT n.*,r.read_at'+join+where+' ORDER BY n.active DESC,n.due,n.id LIMIT 25 OFFSET ?',(h.actor,(page-1)*25))]
+            items=[dict(x) for x in db.execute('SELECT n.*,r.read_at'+join+where+' ORDER BY n.active DESC,n.due,n.id LIMIT 25 OFFSET ?',(h.actor,*values,(page-1)*25))]
             runs=[dict(x) for x in db.execute('SELECT * FROM notification_runs ORDER BY id DESC LIMIT 10')]
-            return h.json_response(200,{'items':items,'total':db.execute('SELECT count(*)'+join+where,(h.actor,)).fetchone()[0],'unread':db.execute('SELECT count(*)'+join+' WHERE n.active=1 AND r.read_at IS NULL',(h.actor,)).fetchone()[0],'runs':runs})
+            if h.role not in FULL_ROLES:runs=[{k:x[k] for k in ('executed_at','status')} for x in runs]  # the totals cover every domain
+            return h.json_response(200,{'items':items,'total':db.execute('SELECT count(*)'+join+where,(h.actor,*values)).fetchone()[0],'unread':db.execute('SELECT count(*)'+join+' WHERE '+scope+' AND n.active=1 AND r.read_at IS NULL',(h.actor,*values)).fetchone()[0],'runs':runs})
     try:
         n=int(h.headers.get('Content-Length','0'))
         if not 0<n<=1000 or h.headers.get_content_type()!='application/json':raise ValueError()
@@ -107,6 +130,7 @@ def handle(h,connect,method):
         if set(v)!={'id'} or str(uuid.UUID(oid))!=oid:raise ValueError()
     except (ValueError,TypeError,KeyError,AttributeError):return h.json_response(400,{'error':'Notification invalide.'})
     with connect() as db:
-        if not db.execute('SELECT 1 FROM notifications WHERE id=?',(oid,)).fetchone():return h.json_response(404,{'error':'Notification introuvable.'})
+        scope,values=visible(h.role,h.actor_id)
+        if not db.execute('SELECT 1 FROM notifications n WHERE n.id=? AND '+scope,(oid,*values)).fetchone():return h.json_response(404,{'error':'Notification introuvable.'})
         if db.execute('INSERT OR IGNORE INTO notification_reads(notification_id,actor) VALUES(?,?)',(oid,h.actor)).rowcount:accounts.event(db,h.actor,'NOTIFICATION_LUE',oid)
     return h.json_response(200,{'status':'LUE'})

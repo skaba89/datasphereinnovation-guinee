@@ -39,6 +39,8 @@ button:focus-visible,input:focus-visible{outline:3px solid #9064cd;outline-offse
 .session{display:grid;gap:12px;padding:18px;border:1.5px solid var(--line);border-radius:12px;background:var(--wash)}
 .session h2{margin:0;font-size:1.1rem;color:var(--violet-deep)}
 .actor{margin:0;font-weight:600;overflow-wrap:anywhere}
+.open-studio{display:grid;place-items:center;min-height:48px;border-radius:10px;background:var(--violet);color:#fff;font-weight:700;text-decoration:none}
+.open-studio:focus-visible{outline:3px solid #9064cd;outline-offset:3px}
 #logout{background:#fff;color:var(--violet);border:1.5px solid var(--violet)}
 #logout:hover:not(:disabled){background:#f1e9fa}
 .panel-foot{margin:auto 0 0;color:var(--muted);font-size:.8rem}

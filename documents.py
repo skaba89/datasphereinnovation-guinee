@@ -1,18 +1,64 @@
 """Private encrypted PDF vault for local acceptance testing."""
-import base64,binascii,hashlib,json,os,sqlite3,uuid
+import base64,binascii,hashlib,json,os,re,sqlite3,uuid
 from urllib.parse import urlsplit,parse_qs
 from cryptography.fernet import Fernet,InvalidToken,MultiFernet
 from datetime import date
 import accounts
 import antivirus
+import document_publications
 
 MAX_FILE=1024*1024
-MAX_TOTAL=20*1024*1024
+MIB=1024*1024
+DEFAULT_MAX=20
+# Documents live in the SQLite file as Fernet text (4/3 of their size) and one encrypted backup holds 64 MiB
+# (operations.MAX_DB_BYTES). 32 MiB of PDF use two thirds of it; the rest stays available for business data.
+MAX_CONFIGURABLE=32
+WARNING=0.8
 TARGETS={'CONTRAT':'missions','CV':'consultants','DEVIS':'quotes','JUSTIFICATIF':'expenses'}
 
 def schema(db):
     db.execute('''CREATE TABLE IF NOT EXISTS documents(id TEXT PRIMARY KEY, category TEXT NOT NULL, entity_id TEXT NOT NULL, title TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL, ciphertext BLOB NOT NULL, actor TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(category,entity_id,sha256))''')
     db.execute('''CREATE TABLE IF NOT EXISTS document_history(document_id TEXT PRIMARY KEY, previous_id TEXT UNIQUE, version INTEGER NOT NULL, review_date TEXT NOT NULL DEFAULT '')''')
+
+def limits():
+    """(total, per organisation or None) in bytes. Called at start-up: an invalid value stops the server."""
+    values=[]
+    for name,highest in (('DSIG_DOCUMENT_MAX_MIB',MAX_CONFIGURABLE),('DSIG_DOCUMENT_ORG_MAX_MIB',None)):
+        raw=os.environ.get(name,'')
+        highest=highest or values[0]
+        if raw and (not re.fullmatch(r'[1-9][0-9]{0,2}',raw) or int(raw)>highest):raise ValueError(f'{name} : nombre entier de Mio attendu, de 1 à {highest}.')
+        values.append(int(raw) if raw else DEFAULT_MAX if not values else None)
+    return values[0]*MIB,values[1]*MIB if values[1] else None
+
+def owner(db,category,entity):
+    """Organisation the file belongs to, or None for internal categories and unlinked opportunities."""
+    sql=document_publications.OWNERS.get(category)
+    row=db.execute('SELECT o.id,o.name FROM organizations o WHERE o.id=('+sql.replace('documents.entity_id','?')+')',(entity,)).fetchone() if sql else None
+    return tuple(row) if row else None
+
+def per_organization(db):
+    """Bytes stored per organisation, every version included."""
+    return {r[0]:(r[1],r[2]) for r in db.execute(f'SELECT o.id,o.name,sum(documents.size) FROM documents JOIN organizations o ON o.id=({document_publications.OWNER}) GROUP BY o.id ORDER BY 3 DESC,o.id')}
+
+def usage(db):
+    total,organization=limits()
+    used=db.execute('SELECT coalesce(sum(size),0) FROM documents').fetchone()[0]
+    rows=[{'id':oid,'name':name,'used':size,'warning':size>=organization*WARNING} for oid,(name,size) in per_organization(db).items()][:10] if organization else []
+    return {'used':used,'limit':total,'warning':used>=total*WARNING,'organization_limit':organization,'organizations':rows}
+
+def refusal(db,category,entity,size):
+    """Why this file cannot be stored, or ''. Nothing is ever deleted to make room."""
+    total,organization=limits()
+    used=db.execute('SELECT coalesce(sum(size),0) FROM documents').fetchone()[0]
+    mib=lambda n:f'{n/MIB:.1f}'.replace('.',',')
+    if used+size>total:
+        return f'Coffre documentaire plein : {mib(used)} Mio utilisés sur {total//MIB} Mio. Aucun fichier n’est supprimé automatiquement : demandez à l’exploitation de relever le plafond.'
+    client=owner(db,category,entity) if organization else None
+    if client:
+        held=per_organization(db).get(client[0],('',0))[1]
+        if held+size>organization:
+            return f'Plafond documentaire atteint pour {client[1]} : {mib(held)} Mio utilisés sur {organization//MIB} Mio. Demandez à l’exploitation de relever le plafond par organisation.'
+    return ''
 
 def cipher():
     current=Fernet(os.environ.get('DSIG_DOCUMENT_KEY','').encode())
@@ -69,7 +115,7 @@ def handle(h,connect,method):
             args=(search,)*4
             rows=[dict(r) for r in db.execute('''SELECT d.id,d.category,d.entity_id,d.title,d.size,d.sha256,d.actor,d.created_at,coalesce(h.version,1) AS version,coalesce(h.previous_id,'') AS previous_id,coalesce(h.review_date,'') AS review_date,NOT EXISTS(SELECT 1 FROM document_history n WHERE n.previous_id=d.id) AS current'''+source+' ORDER BY d.created_at DESC,d.id LIMIT ? OFFSET ?',(*args,size,(page-1)*size))]
             for r in rows:r['review_due']=bool(r['review_date'] and r['review_date']<=date.today().isoformat())
-            return h.json_response(200,{'items':rows,'total':db.execute('SELECT count(*)'+source,args).fetchone()[0]})
+            return h.json_response(200,{'items':rows,'total':db.execute('SELECT count(*)'+source,args).fetchone()[0],'usage':usage(db)})
     try:key=cipher()
     except (ValueError,TypeError):return h.json_response(503,{'error':'Clé documentaire non configurée.'})
     if method=='GET':
@@ -102,7 +148,8 @@ def handle(h,connect,method):
                 if not prior or prior[:2]!=(category,entity):raise ValueError()
                 if db.execute('SELECT 1 FROM document_history WHERE previous_id=?',(previous,)).fetchone():return h.json_response(409,{'error':'Version déjà remplacée.'})
                 version=prior[2]+1
-            if db.execute('SELECT coalesce(sum(size),0) FROM documents').fetchone()[0]+len(data)>MAX_TOTAL:return h.json_response(409,{'error':'Quota documentaire atteint.'})
+            full=refusal(db,category,entity,len(data))
+            if full:return h.json_response(409,{'error':full})
             oid=str(uuid.uuid4());db.execute('INSERT INTO documents(id,category,entity_id,title,size,sha256,ciphertext,actor) VALUES(?,?,?,?,?,?,?,?)',(oid,category,entity,title,len(data),digest,key.encrypt(data),h.actor));accounts.event(db,h.actor,'DOCUMENT_DEPOSE',oid)
             db.execute('INSERT INTO document_history(document_id,previous_id,version,review_date) VALUES(?,?,?,?)',(oid,previous or None,version,review))
             if previous:accounts.event(db,h.actor,'DOCUMENT_VERSION',oid)

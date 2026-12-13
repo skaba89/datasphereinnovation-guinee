@@ -3,7 +3,7 @@ const policy=Object.freeze({
  viewer:Object.freeze(['draft:read','draft:compare']),
  editor:Object.freeze(['draft:read','draft:compare','draft:edit','draft:preview','draft:submit']),
  reviewer:Object.freeze(['draft:read','draft:compare','draft:preview','draft:review']),
- administrator:Object.freeze(['draft:read','draft:compare','draft:preview','draft:restore-plan','audit:read','users:manage'])
+ administrator:Object.freeze(['draft:read','draft:compare','draft:preview','draft:restore-plan','release:export','audit:read','users:manage'])
 });
 export function hasCmsPermission(role,action){
  return typeof role==='string'&&typeof action==='string'&&Object.hasOwn(policy,role)&&policy[role].includes(action);

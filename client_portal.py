@@ -61,7 +61,7 @@ def records(db,org,kind):
             WHERE l.organization_id=? ORDER BY i.due_date DESC,i.id""",(org,)):
             item=dict(r);iid=item.pop('id')
             item['kind']='PRESTATION'
-            item['payments']=[dict(p) for p in db.execute('SELECT reference,amount,paid_date AS paid_on FROM payments WHERE invoice_id=? ORDER BY paid_date,id',(iid,))]
+            item['payments']=[dict(p) for p in db.execute('SELECT reference,amount,paid_date AS paid_on FROM payment_movements WHERE invoice_id=? ORDER BY paid_date,id',(iid,))]
             item['credits']=[{k:c[k] for k in ('reference','amount','issued_on')} for c in credit_notes.listed(db,iid)]
             rows.append(item)
         for r in db.execute("""SELECT i.id,i.reference,f.title,p.currency,p.recurring,p.one_off,i.tax,i.due_on AS due_date
@@ -72,7 +72,7 @@ def records(db,org,kind):
             item=dict(r);iid=item.pop('id')
             item['amount']=str(sum((Decimal(item.pop(k)) for k in ('recurring','one_off','tax')),Decimal(0)))
             item['kind']='SAAS'
-            item['payments']=[dict(p) for p in db.execute('SELECT reference,amount,paid_on FROM saas_receipts WHERE invoice_id=? ORDER BY paid_on,id',(iid,))]
+            item['payments']=[dict(p) for p in db.execute('SELECT reference,amount,paid_on FROM saas_receipt_movements WHERE invoice_id=? ORDER BY paid_on,id',(iid,))]
             rows.append(item)
         for item in rows:
             paid=sum((Decimal(p['amount']) for p in item['payments']),Decimal(0))

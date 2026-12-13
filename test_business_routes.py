@@ -54,7 +54,9 @@ for line in textwrap.dedent('''
     GET ADPKF missions missions/eligible missions/ID/activity missions/ID/renewals
     GET ADKF billing billing/milestones billing/contracts billing/schedule billing/receivables billing/forecast
     GET ADKF billing/planned-expenses billing/saas-receivables billing/saas-profitability billing/saas-monthly
-    GET ADKF billing/reconciliation billing/expenses billing/partner-commissions billing/partner-targets billing/partner-costs
+    GET ADKF billing/payment-corrections billing/reconciliation billing/expenses billing/partner-commissions billing/partner-targets billing/partner-costs
+    GET ADKF billing/kora-batches billing/mobile-payments
+    GET AF billing/kora-batches/ID/file
     GET ADKU direction direction/reporting direction/weekly-report direction/financial-consolidation direction/reconciliation
     GET ADKU direction/saas-monthly direction/saas-commercial direction/saas-renewals direction/customer-success
     GET ADKU direction/customer-growth direction/partners direction/partner-commissions direction/partner-profitability direction/partner-targets
@@ -62,7 +64,8 @@ for line in textwrap.dedent('''
     GET AU audit
     GET AC requests/ID/triage
     POST AC requests/ID/triage
-    GET AD alerts notifications
+    GET AD alerts
+    GET ADCPF notifications
     GET N my-activity
     GET L client-portal client-portal/documents/ID
     POST AC crm crm/appointments crm/tasks crm/emails crm/emails/preview crm/organizations crm/organizations/ID/convert
@@ -78,9 +81,12 @@ for line in textwrap.dedent('''
     POST AP missions missions/ID/activity missions/ID/team missions/ID/renewals
     POST AF billing/milestones billing/invoices billing/payments billing/credit-notes billing/schedule billing/reminders billing/planned-expenses
     POST AF billing/saas-profitability billing/saas-budget billing/reconciliation billing/expenses
+    POST AF billing/payment-corrections
     POST AF billing/saas-receivables/1/receipt billing/saas-receivables/1/reminder
+    POST AF billing/kora-batches billing/kora-batches/ID/decision billing/kora-batches/ID/receipt
+    POST AF billing/mobile-payments billing/mobile-payments/ID/decision
     POST AF billing/partner-commissions billing/partner-targets billing/partner-costs
-    POST AD notifications
+    POST ADCPF notifications
     POST N my-activity
     POST L client-portal
     PATCH AC requests/ID requests/ID/triage requests/ID/workflow crm/ID crm/appointments/ID crm/tasks/ID crm/organizations/ID quotes/ID tenders/ID tenders/requirements/ID

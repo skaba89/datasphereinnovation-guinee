@@ -7,6 +7,7 @@ import missions
 import quotes
 import crm
 import credit_notes
+import payment_corrections
 import accounts
 
 SAAS_COST_CATEGORIES=('INFRASTRUCTURE','SUPPORT','ACQUISITION','EXPLOITATION')
@@ -70,7 +71,7 @@ def saas_monthly(db,start,end,product='',currency=''):
       JOIN saas_subscriptions s ON s.id=i.subscription_id JOIN saas_offers f ON f.id=s.offer_id'''
     for day,raw,c,rec,one in db.execute('SELECT i.issued_on,f.inputs,b.currency,b.recurring,b.one_off'+join):
         add(day,json.loads(raw)['product_id'],c,'invoiced_ht',Decimal(rec)+Decimal(one))
-    for day,raw,c,amount in db.execute('SELECT r.paid_on,f.inputs,b.currency,r.amount'+join+' JOIN saas_receipts r ON r.invoice_id=i.id'):
+    for day,raw,c,amount in db.execute('SELECT r.paid_on,f.inputs,b.currency,r.amount'+join+' JOIN saas_receipt_movements r ON r.invoice_id=i.id'):
         add(day,json.loads(raw)['product_id'],c,'received_ttc',amount)
     for day,p,c,category,amount in db.execute('''SELECT e.paid_date,a.product_id,e.currency,a.category,a.amount
       FROM saas_expense_allocations a JOIN expenses e ON e.id=a.expense_id'''):
@@ -200,6 +201,7 @@ def schema(db):
     db.execute('''CREATE TABLE IF NOT EXISTS invoices(id TEXT PRIMARY KEY, mission_id TEXT NOT NULL, reference TEXT NOT NULL UNIQUE, amount TEXT NOT NULL, due_date TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
     db.execute('''CREATE TABLE IF NOT EXISTS payments(id TEXT PRIMARY KEY, invoice_id TEXT NOT NULL, reference TEXT NOT NULL UNIQUE, amount TEXT NOT NULL, paid_date TEXT NOT NULL)''')
     credit_notes.schema(db)
+    payment_corrections.schema(db)
     db.execute('''CREATE TABLE IF NOT EXISTS billing_events(id INTEGER PRIMARY KEY, entity_id TEXT NOT NULL, event TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
 
     db.execute("""CREATE TABLE IF NOT EXISTS billing_schedule(
@@ -374,7 +376,7 @@ def handle(h,connect,method):
                     earned=billable(db,m);cost=Decimal(activity['actual_cost'])
                     invoiced=paid=overdue=Decimal(0)
                     for invoice in db.execute('SELECT id,amount,due_date FROM invoices WHERE mission_id=?',(mid,)):
-                        received=total(db.execute('SELECT amount FROM payments WHERE invoice_id=?',(invoice['id'],)))
+                        received=credit_notes.paid(db,invoice['id'])
                         net=Decimal(invoice['amount'])-credit_notes.credited(db,invoice['id'])
                         invoiced+=net;paid+=received
                         if invoice['due_date']<today:overdue+=net-received
@@ -397,7 +399,7 @@ def handle(h,connect,method):
             db.execute('BEGIN')
             items=[]; totals={};today=date.today().isoformat()
             for r in db.execute('SELECT i.*,q.currency,q.title FROM invoices i JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id ORDER BY i.created_at DESC,i.id'):
-                x=dict(r);paid=total(db.execute('SELECT amount FROM payments WHERE invoice_id=?',(x['id'],)));credit=credit_notes.credited(db,x['id']);due=Decimal(x['amount'])-paid-credit
+                x=dict(r);paid=credit_notes.paid(db,x['id']);credit=credit_notes.credited(db,x['id']);due=Decimal(x['amount'])-paid-credit
                 x.update(paid=str(paid),balance=str(due),credited=str(credit),overdue=due>0 and x['due_date']<today)
                 t=totals.setdefault(x['currency'],{'invoiced':Decimal(0),'credited':Decimal(0),'paid':Decimal(0),'balance':Decimal(0),'overdue':Decimal(0)})
                 t['invoiced']+=Decimal(x['amount']);t['credited']+=credit;t['paid']+=paid;t['balance']+=due;t['overdue']+=due if x['overdue'] else 0

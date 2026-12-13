@@ -4,22 +4,16 @@ Organizations and opportunities are always searched; requests and quotes only wh
 role may already read those modules. Results are short labels with a module link.
 """
 import sqlite3
-import unicodedata
 from urllib.parse import parse_qs, urlsplit
 
 import accounts
+from text_search import fold
 
 PER_KIND = 5
 
 
-def fold(value):
-    text = unicodedata.normalize('NFKD', value or '')
-    return ' '.join(''.join(c for c in text if not unicodedata.combining(c)).casefold().split())
-
-
 def search(db, q, can):
     db.row_factory = sqlite3.Row
-    # SQLite lower() is ASCII-only: fold case and accents in Python so "ENERGIE" finds "Énergie".
     db.create_function('fold', 1, fold, deterministic=True)
     needle = fold(q)
     results = []
