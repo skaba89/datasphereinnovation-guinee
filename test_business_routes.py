@@ -400,6 +400,25 @@ class TenantIsolationTests(unittest.TestCase):
         for query in ('organization_id=', 'account_id=', 'kind=contracts&kind=tickets', 'kind=quotes'):
             self.get('client-a', 'client-portal?' + query + self.b['organization'], status=400)
 
+    def test_portal_lists_its_own_accounts_only(self):
+        # V333: invited, suspended and archived colleagues; the other organisation never appears.
+        for name in ('invite', 'suspendu', 'archive'):
+            self.s.session('CLIENT', name, organization=self.a['organization'])
+        with self.s.db() as db, db:
+            db.execute("DELETE FROM credentials WHERE account_id='invite'")
+            db.execute("UPDATE accounts SET enabled=0 WHERE id IN ('suspendu','archive')")
+            db.execute("INSERT INTO archived_accounts(account_id) VALUES('archive')")
+        self.assertEqual(self.get('client-a', 'client-portal?kind=access')['items'],
+                         [{'name': 'client-a', 'state': 'ACTIF'}, {'name': 'invite', 'state': 'A_ACTIVER'}, {'name': 'suspendu', 'state': 'SUSPENDU'}])
+        self.assertEqual([x['name'] for x in self.get('client-b', 'client-portal?kind=access')['items']], ['client-b'])
+        path, token = '/api/admin/client-portal', self.s.sessions['client-a']
+        self.s.ok('POST', path, dict(title='T', description='D', category='SECRET'), token, 400)
+        self.s.ok('POST', path, dict(title='T', description='D', category=3), token, 400)
+        ident = self.s.ok('POST', path, dict(title='Ajouter une personne', description='D', category='ACCES'), token, 201)['id']
+        self.assertEqual(self.s.ok('GET', '/api/admin/crm/customer-success/' + ident)['ticket']['category'], 'ACCES')
+        with self.s.db() as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM client_accounts WHERE organization_id=?', (self.a['organization'],)).fetchone()[0], 4)
+
     def test_portal_tickets_and_rebinding(self):
         path, token = '/api/admin/client-portal', self.s.sessions['client-a']
         self.s.ok('POST', path, dict(title='T', description='D', organization_id=self.b['organization']), token, 400)

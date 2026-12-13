@@ -16,7 +16,7 @@ async function loadMatrix(){
  byId('requirements-export').disabled=!matrix.length;
  const body=byId('requirement-rows');body.replaceChildren();
  for(const x of matrix){
-  const tr=make('tr'),first=make('td',x.label);first.append(make('small',x.mandatory?'Obligatoire':'Facultatif'));
+  const tr=make('tr'),first=make('td',x.label);first.append(make('small',(x.mandatory?'Obligatoire':'Facultatif')+(x.page?' · page '+x.page:'')));
   const select=make('select');select.setAttribute('aria-label','Évaluation : '+x.label);for(const [value,label] of Object.entries(reviews)){const o=make('option',label);o.value=value;select.append(o)}select.value=x.status;
   const evidence=make('textarea');evidence.rows=2;evidence.maxLength=1000;evidence.value=x.evidence;evidence.setAttribute('aria-label','Justification : '+x.label);
   const save=make('button','Valider');save.type='button';save.setAttribute('aria-label','Valider : '+x.label);
@@ -28,18 +28,25 @@ async function loadMatrix(){
  if(!matrix.length){const tr=make('tr'),td=make('td','Aucune exigence enregistrée.');td.colSpan=5;tr.append(td);body.append(tr)}
 }
 byId('extract').onsubmit=async e=>{
- e.preventDefault();const item=current;tell('Analyse du texte…');
- try{const d=await api('/'+item.id+'/requirements/extract',{method:'POST',body:JSON.stringify({text:e.target.elements.text.value})});if(current!==item)return;
+ e.preventDefault();const item=current,{pdf,text}=e.target.elements,file=pdf.files[0],go=e.target.querySelector('button');
+ if(file&&text.value.trim()){tell('Choisissez le PDF ou collez le texte, pas les deux.');return}
+ if(!file&&!text.value.trim()){tell('Choisissez un PDF ou collez le texte.');pdf.focus();return}
+ if(file&&file.size>5*1024*1024){tell('Ce fichier dépasse 5 Mio.');return}
+ tell('Analyse du document…');go.disabled=true;
+ try{const content=file?{pdf:await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error('Fichier illisible.'));reader.readAsDataURL(file)})}:{text:text.value};
+  const d=await api('/'+item.id+'/requirements/extract',{method:'POST',body:JSON.stringify(content)});if(current!==item)return;
+  if(d.truncated)d.inconsistencies.unshift('Document trop long : seules les '+d.pages+' premières pages ont été lues.');
+  if(d.empty_pages?.length)d.inconsistencies.unshift('Sans texte, à lire dans le document : page '+d.empty_pages.join(', ')+'.');
   proposals=d.proposals;byId('inconsistencies').replaceChildren(...d.inconsistencies.map(x=>make('li',x)));
-  byId('proposal-list').replaceChildren(...proposals.map((x,i)=>{const label=make('label'),box=make('input');box.type='checkbox';box.checked=true;box.value=i;label.append(box,make('span',x.label+' — '+categories[x.category]+', '+(x.mandatory?'obligatoire':'facultatif')));return label}));
+  byId('proposal-list').replaceChildren(...proposals.map((x,i)=>{const label=make('label'),box=make('input');box.type='checkbox';box.checked=true;box.value=i;label.append(box,make('span',x.label+' — '+categories[x.category]+', '+(x.mandatory?'obligatoire':'facultatif')+(x.page?', page '+x.page:'')));return label}));
   byId('proposals').hidden=!proposals.length&&!d.inconsistencies.length;byId('proposals-add').hidden=!proposals.length;
-  tell(proposals.length?proposals.length+' exigence(s) repérée(s). Décochez celles qui ne conviennent pas.':'Aucune exigence repérée dans ce texte.')}
- catch(x){tell(x.message)}};
+  tell(proposals.length?proposals.length+' exigence(s) repérée(s). Décochez celles qui ne conviennent pas.':'Aucune exigence repérée dans ce document.')}
+ catch(x){tell(x.message)}finally{go.disabled=false}};
 byId('proposals').onsubmit=async e=>{
  e.preventDefault();const items=[...byId('proposal-list').querySelectorAll('input:checked')].map(x=>proposals[x.value]);if(!items.length){tell('Sélectionnez au moins une exigence.');return}
  try{const d=await api('/'+current.id+'/requirements',{method:'POST',body:JSON.stringify({items})});byId('proposals').hidden=true;byId('extract').reset();await loadMatrix();tell(d.added+' exigence(s) ajoutée(s).')}catch(x){tell(x.message)}};
 byId('requirements-export').onclick=()=>{
  // Une cellule commençant par =, +, - ou @ serait exécutée par un tableur.
  const field=v=>{v=String(v);if(/^\s*[=+\-@]/.test(v))v="'"+v;return '"'+v.replaceAll('"','""')+'"'};
- const lines=[['Exigence','Catégorie','Obligatoire','Évaluation','Justification','Évaluée par','Évaluée le (UTC)'],...matrix.map(x=>[x.label,categories[x.category],x.mandatory?'Oui':'Non',reviews[x.status],x.evidence,x.reviewer,x.reviewed_at])];
+ const lines=[['Exigence','Catégorie','Obligatoire','Évaluation','Justification','Évaluée par','Évaluée le (UTC)','Page'],...matrix.map(x=>[x.label,categories[x.category],x.mandatory?'Oui':'Non',reviews[x.status],x.evidence,x.reviewer,x.reviewed_at,x.page??''])];
  const url=URL.createObjectURL(new Blob(['﻿'+lines.map(l=>l.map(field).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'})),a=make('a');a.href=url;a.download='matrice-conformite.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
