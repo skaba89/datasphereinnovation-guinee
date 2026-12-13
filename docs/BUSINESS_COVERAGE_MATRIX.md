@@ -49,6 +49,7 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 | Paiements | `billing/payments` | billing | id. | X (référence) | P | K (double, partiel, référence) | T | browser_prospect_to_paid | B finance |
 | Avoirs sur créances | `billing/credit-notes` | billing, client-portal | test_credit_notes | test_credit_notes (dépassement, devise, référence) | — | test_credit_notes (avoirs simultanés) | test_credit_notes | — | test_credit_notes |
 | Relances | `billing/reminders` | billing | SRV | test_billing_automation | — | — | n/a | — | test_quote_followups |
+| Étapes commerciales sans suite, doublons | `notifications`, `crm` | crm | test_commercial_followups | X (doublon) | — | — | n/a | duplicate_opportunity_and_followup_reminder | — |
 | Décaissements, trésorerie | `billing/expenses`, `planned-expenses` | billing | SRV finance_page_sizes | SRV mission_lifecycle | — | — | n/a | fixed_price_milestones | B finance |
 | Rapprochement | `billing/reconciliation` | billing, direction | test_rec_reconciliation (handler) | id. (quatre yeux) | — | — | n/a | — | B finance |
 | SaaS : offres, abonnements, factures | `crm/saas-*`, `billing/saas-*` | crm, billing | SRV saas_offer_lifecycle | SRV saas_billing_boundaries | — | — | test_rec_saas_isolation | saas_offer_draft | SRV |
@@ -59,6 +60,7 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 | RH : consultants | `consultants` | consultants | SRV consultant_lifecycle | V, X | P | K | n/a | consultant_live_search | SRV |
 | RH : recrutement | `recruitment` | recruitment | SRV recruitment_route | test_recruitment | — | — | n/a | recruitment_lifecycle | test_recruitment |
 | Appels d'offres | `tenders` | tenders | SRV tender_lifecycle | X | — | — | n/a | tender_pipeline | SRV |
+| Exigences d'appels d'offres | `tenders/ID/requirements*`, `tenders/requirements/ID` | tenders | test_tender_requirements | test_tender_requirements | — | K (version) | T (matrice des rôles) | tender_requirement_matrix | — |
 | Documents chiffrés | `documents` | documents | SRV private_documents | T (liens croisés), X | P | K | T, B | private_document_lifecycle | SRV document_rotation |
 | Publication de documents au client | `documents/ID/publication`, `client-portal/documents/ID` | documents, client-portal | test_client_documents | test_client_documents (CV, mauvais destinataire, antivirus, intégrité) | — | test_client_documents (une publication active par version) | T, test_client_documents | client_portal_session | test_client_documents |
 | Alertes, notifications | `alerts`, `notifications` | alerts, notifications | SRV business_alerts | SRV scheduled_notifications | — | — | n/a | contract_renewal_alerts | test_notification_automation |

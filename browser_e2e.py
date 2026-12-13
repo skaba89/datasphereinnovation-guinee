@@ -840,6 +840,63 @@ class BrowserTests(unittest.TestCase):
         expect(self.page.locator('#rows')).to_contain_text('SOUMIS')
         self.assertEqual(self.errors, [])
 
+    def test_tender_requirement_matrix(self):
+        from test_business_routes import BusinessServer
+        from test_tender_requirements import TEXT
+        api = BusinessServer(self)
+        tender = api.ok('POST', '/api/admin/tenders', dict(title='SI fictif', client='Ministère fictif', reference='DAO-2027-04',
+                        deadline='2027-03-20', owner='', notes='', currency='EUR', budget='1000', stage='PREPARATION'), status=201)['id']
+        self.page.goto(api.origin + '/tenders.html')
+        self.page.locator('#token').fill(api.admin_token)
+        self.page.locator('#login-form button').click()
+        self.page.get_by_role('button', name='Exigences : SI fictif').click()
+        panel, notice = self.page.locator('#requirements'), self.page.locator('#requirements-notice')
+        expect(panel).to_contain_text('Aucune exigence enregistrée')
+        panel.locator('#extract textarea').fill(TEXT)
+        panel.get_by_role('button', name='Repérer les exigences').click()
+        expect(notice).to_contain_text('6 exigence(s) repérée(s)')
+        expect(panel.locator('#inconsistencies')).to_contain_text('2027-03-15')
+        panel.locator('#proposal-list label').filter(has_text='Plaquette').locator('input').uncheck()
+        panel.get_by_role('button', name='Ajouter la sélection').click()
+        expect(notice).to_contain_text('5 exigence(s) ajoutée(s)')
+        expect(panel.locator('#requirements-missing')).to_contain_text('Pièces obligatoires manquantes (3)')
+        panel.get_by_label('Évaluation : Copie du RCCM').select_option('CONFORME')
+        panel.get_by_role('button', name='Valider : Copie du RCCM').click()
+        expect(notice).to_contain_text('Indiquez la justification')
+        panel.get_by_label('Justification : Copie du RCCM').fill('=Pièce 4')
+        panel.get_by_role('button', name='Valider : Copie du RCCM').click()
+        expect(notice).to_contain_text('Évaluation enregistrée')
+        expect(panel.locator('#requirements-missing')).to_contain_text('Pièces obligatoires manquantes (2)')
+        with self.page.expect_download() as download:
+            panel.get_by_role('button', name='Exporter en CSV').click()
+        text = Path(download.value.path()).read_text(encoding='utf-8-sig')
+        self.assertIn('"Copie du RCCM";"Pièce à fournir";"Oui";"Conforme";"\'=Pièce 4"', text)
+        self.page.set_viewport_size({'width': 360, 'height': 800})
+        # On a phone every field is reachable without scrolling the table sideways.
+        self.assertFalse(self.page.evaluate("(e=>e.scrollWidth>e.clientWidth+1)(document.querySelector('#requirements .table-wrap'))"))
+        self.assertFalse(self.page.evaluate('document.documentElement.scrollWidth>innerWidth+1'))
+        if os.environ.get('DSIG_SHOTS'):
+            panel.screenshot(path=f"{os.environ['DSIG_SHOTS']}/exigences-360.png")
+        self.page.set_viewport_size({'width': 1280, 'height': 900})
+        if os.environ.get('DSIG_SHOTS'):
+            panel.screenshot(path=f"{os.environ['DSIG_SHOTS']}/exigences-1280.png")
+        panel.get_by_role('button', name='Fermer').click()
+        expect(panel).to_be_hidden()
+        expect(self.page.get_by_role('button', name='Exigences : SI fictif')).to_be_focused()
+        # DIRECTION reads the matrix without any way to change it.
+        direction = api.session('DIRECTION')
+        self.assertFalse(api.ok('GET', f'/api/admin/tenders/{tender}/requirements', session=direction)['can_write'])
+        reader = self.page.context.browser.new_context()
+        self.addCleanup(reader.close)
+        reader.add_cookies([{'name': 'dsig_session', 'value': direction, 'url': api.origin}])
+        page = reader.new_page()
+        page.goto(api.origin + '/tenders.html')
+        page.get_by_role('button', name='Exigences : SI fictif').click()
+        expect(page.locator('#requirement-rows tr')).to_have_count(5)
+        expect(page.locator('#extract')).to_be_hidden()
+        expect(page.locator('#requirement-rows button:visible')).to_have_count(0)
+        self.assertEqual(self.errors, [])
+
     def test_tender_pipeline_and_appointment_conflicts(self):
         opportunity = self.seed('/api/admin/crm', {'company':'Client V86 fictif','contact':'Contact fictif','email':'v86@example.invalid','title':'Mission V86','mode':'CONSEIL','skills':'Data','consultant_id':'','next_action':'','followup':'','notes':'','status':'QUALIFIE'})
         self.activate('commercial.v86', 'COMMERCIAL')
@@ -1310,6 +1367,33 @@ class BrowserTests(unittest.TestCase):
             self.page.set_viewport_size({'width': 360, 'height': 900})
             self.page.screenshot(path=f"{os.environ['DSIG_SHOTS']}/ticket-360.png", full_page=True)
         self.assertEqual(self.errors, [])
+
+    def test_duplicate_opportunity_and_followup_reminder(self):
+        from datetime import date, timedelta
+        import notifications
+        from test_business_routes import BusinessServer
+        api = BusinessServer(self)
+        self.page.goto(api.origin + '/crm.html')
+        self.page.locator('#token').fill(api.admin_token)
+        self.page.locator('#login-form button').click()
+        expect(self.page.locator('#workspace')).to_be_visible()
+        editor = self.page.locator('#editor')
+        for expected in ('Démo V293', 'Une opportunité ouverte porte déjà ce titre'):
+            editor.locator('[name=company]').fill('Prospect V293 fictif')
+            editor.locator('[name=title]').fill('Démo V293')
+            self.page.locator('#save').click()
+            expect(self.page.locator('#rows' if expected == 'Démo V293' else '#notice')).to_contain_text(expected)
+        expect(editor.locator('[name=title]')).to_have_value('Démo V293')
+        with api.db() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM opportunities").fetchone()[0], 1)
+            notifications.run(db, date.today() + timedelta(days=9))
+        self.page.goto(api.origin + '/notifications.html')
+        self.page.locator('#token').fill(api.admin_token)
+        self.page.locator('#login-form button').click()
+        row = self.page.locator('#rows tr').filter(has_text='Démo V293')
+        expect(row).to_contain_text('Opportunité sans suite prévue')
+        expect(row).to_contain_text('sans relance, tâche ni rendez-vous prévus')
+        self.assertEqual([e for e in self.errors if '409' not in e], [])
 
     def test_crm_qualification_editor(self):
         self.page.goto('/crm.html')
