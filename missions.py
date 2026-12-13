@@ -11,6 +11,7 @@ def schema(db):
     db.execute('''CREATE TABLE IF NOT EXISTS activity(id TEXT PRIMARY KEY, mission_id TEXT NOT NULL, consultant_id TEXT NOT NULL, work_date TEXT NOT NULL, worked TEXT NOT NULL, billable TEXT NOT NULL, expenses TEXT NOT NULL, description TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'SOUMIS', UNIQUE(mission_id,consultant_id,work_date))''')
     db.execute('''CREATE TABLE IF NOT EXISTS mission_events(id INTEGER PRIMARY KEY, entity_id TEXT NOT NULL, event TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
     db.execute('''CREATE TABLE IF NOT EXISTS mission_members(mission_id TEXT NOT NULL, consultant_id TEXT NOT NULL, PRIMARY KEY(mission_id,consultant_id))''')
+    db.execute('''CREATE TABLE IF NOT EXISTS activity_authors(activity_id TEXT PRIMARY KEY, actor_id TEXT NOT NULL, actor TEXT NOT NULL)''')
     if 'consultant_id' not in {r[1] for r in db.execute('PRAGMA table_info(activity)')}:
         with db:
             db.execute('BEGIN IMMEDIATE')
@@ -37,7 +38,19 @@ def amounts(m, entries):
     revenue=money(billable*Decimal(m['rate'])) if m['mode']=='REGIE' else None
     return {'worked':str(worked),'billable':str(billable),'actual_cost':str(cost),'billable_revenue':str(revenue) if revenue is not None else None,'actual_margin':str(revenue-cost) if revenue is not None else None, 'planned_margin':quotes.calculate(m)['margin']}
 
-def submit_activity(db,mission,consultant,v):
+def review(db,activity,role,actor_id):
+    """May this account approve the entry? OUI, NON, or SEUL when an administrator approves their own entry.
+
+    Nobody approves an entry they typed. The only exception is an administrator with no other enabled ADMIN or
+    PROJET account; it is recorded in the audit. Entries without a known author (older ones, or those typed with
+    the shared key of the test environments) stay approvable.
+    """
+    author=db.execute('SELECT actor_id FROM activity_authors WHERE activity_id=?',(activity,)).fetchone()
+    if not author or author[0]!=actor_id:return 'OUI'
+    if role!='ADMIN' or db.execute("SELECT 1 FROM accounts WHERE enabled=1 AND role IN ('ADMIN','PROJET') AND id<>?",(actor_id,)).fetchone():return 'NON'
+    return 'SEUL'
+
+def submit_activity(db,mission,consultant,v,actor,actor_id):
     """Record one day. A refused day may be entered again; a submitted or approved one may not.
 
     The corrected entry gets a new identifier: a page still showing the refused one cannot approve it unseen.
@@ -49,6 +62,7 @@ def submit_activity(db,mission,consultant,v):
         db.execute("DELETE FROM activity WHERE id=? AND status='REFUSE'",(old[0],))
         db.execute('INSERT INTO mission_events(entity_id,event) VALUES(?,?)',(old[0],'CRA_REMPLACE '+json.dumps(dict(par=oid,worked=old[1],billable=old[2],expenses=old[3],description=old[4]),ensure_ascii=False)))
     db.execute('INSERT INTO activity(id,mission_id,consultant_id,work_date,worked,billable,expenses,description) VALUES(?,?,?,?,?,?,?,?)',(oid,mission,consultant,v['work_date'],v['worked'],v['billable'],v['expenses'],v['description']))
+    if actor_id:db.execute('INSERT INTO activity_authors VALUES(?,?,?)',(oid,actor_id,actor))
     return oid
 
 
@@ -71,7 +85,7 @@ def handle(h,connect,method):
             match=re.fullmatch(r'/api/admin/missions/([0-9a-f-]{36})/activity',path)
             if match:
                 if not db.execute('SELECT 1 FROM missions WHERE id=?',(match[1],)).fetchone():return h.json_response(404,{'error':'Mission introuvable.'})
-                return h.json_response(200,{'items':[dict(r) for r in db.execute('SELECT * FROM activity WHERE mission_id=? ORDER BY work_date DESC LIMIT 25 OFFSET ?',(match[1],(page-1)*25))],'total':db.execute('SELECT count(*) FROM activity WHERE mission_id=?',(match[1],)).fetchone()[0]})
+                return h.json_response(200,{'items':[dict(r,can_approve=review(db,r['id'],h.role,h.actor_id)!='NON') for r in db.execute('SELECT * FROM activity WHERE mission_id=? ORDER BY work_date DESC LIMIT 25 OFFSET ?',(match[1],(page-1)*25))],'total':db.execute('SELECT count(*) FROM activity WHERE mission_id=?',(match[1],)).fetchone()[0]})
             rows=[]
             search=query.get('q',[''])[0].strip()[:120]
             source=' FROM missions m JOIN quotes q ON q.id=m.quote_id JOIN opportunities o ON o.id=m.opportunity_id JOIN consultants c ON c.id=m.consultant_id WHERE instr(lower(q.title),lower(?))>0 OR instr(lower(o.company),lower(?))>0 OR instr(lower(m.contract_ref),lower(?))>0 OR instr(lower(m.status),lower(?))>0 OR instr(lower(c.name),lower(?))>0 OR EXISTS(SELECT 1 FROM mission_members x JOIN consultants cm ON cm.id=x.consultant_id WHERE x.mission_id=m.id AND instr(lower(cm.name),lower(?))>0)'
@@ -113,12 +127,15 @@ def handle(h,connect,method):
                 if any(not re.fullmatch(r'\d{1,12}(?:\.\d{1,2})?',v[k]) for k in ('worked','billable','expenses')):raise ValueError()
                 w,b,e=(Decimal(v[k]) for k in ('worked','billable','expenses'))
                 if not 0<w<=1 or not 0<=b<=w or (m['mode']=='FORFAIT' and b!=0) or (m['currency'] in ('GNF','XOF') and e%1):raise ValueError()
-                oid=submit_activity(db,mid,cid,v);event='CRA_SOUMIS'
+                oid=submit_activity(db,mid,cid,v,h.actor,h.actor_id);event='CRA_SOUMIS'
             elif method=='PATCH' and '/activity/' in path:
                 oid=path.rsplit('/',1)[-1]
                 if set(v)!={'status'} or v['status'] not in ('VALIDE','REFUSE'):raise ValueError()
+                verdict=review(db,oid,h.role,h.actor_id) if v['status']=='VALIDE' else 'OUI'
+                if verdict=='NON':return h.json_response(403,{'error':'Vous avez saisi ce CRA : une autre personne doit le valider.'})
                 result=db.execute("UPDATE activity SET status=? WHERE id=? AND status='SOUMIS'",(v['status'],oid))
                 if result.rowcount!=1:return h.json_response(409,{'error':'CRA absent ou déjà traité.'})
+                if verdict=='SEUL':accounts.event(db,h.actor,'CRA_AUTOVALIDE',oid)
                 event='CRA_'+v['status']
             elif method=='PATCH':
                 oid=path.rsplit('/',1)[-1]
