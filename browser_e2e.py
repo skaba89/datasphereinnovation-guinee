@@ -397,6 +397,7 @@ class BrowserTests(unittest.TestCase):
         self.page.locator('#opportunity').select_option(index=1)
         fill('#editor', {'title':'Audit navigateur V81','scope':'Diagnostic fictif','days':'10','rate':'600','daily_cost':'400','valid_until':'2099-01-01','terms':'Recette fictive'})
         self.page.locator('#editor [name=currency]').select_option('EUR')
+        self.assertEqual(self.page.locator('#editor [name=status] option').evaluate_all('(nodes) => nodes.map(o => o.value)'),['BROUILLON','PROPOSE'])
         self.page.locator('#editor [name=status]').select_option('PROPOSE')
         self.page.locator('#save').click()
         quote = self.page.locator('#rows tr').filter(has_text='Audit navigateur V81')

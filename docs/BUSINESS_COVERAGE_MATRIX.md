@@ -85,7 +85,7 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 
 ## Écarts connus, non corrigés
 
-- `quotes` accepte le statut `ACCEPTE` saisi directement (parcours historique) : la mission ne requiert alors pas de contrat signé.
+- Les devis passés à `ACCEPTE` par le formulaire avant V324 restent utilisables : leur mission ne requiert pas de contrat signé. Depuis V324, seule la décision avec preuve donne ce statut.
 - Les limites de débit (connexion, formulaire) portent sur l'adresse du pair TCP : derrière un proxy, elles sont globales.
 - Pas de verrouillage par compte : seules la limite par adresse (10/min) et la limite globale (120/min) freinent les essais.
 - L'interface n'a pas été réexécutée localement pour ce lot ; la preuve UI est le job CI `browser-acceptance`.

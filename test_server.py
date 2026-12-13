@@ -887,6 +887,16 @@ class IntakeTests(unittest.TestCase):
             db.execute("INSERT INTO activity VALUES('b','m','c2','2020-01-01','1','1','0','Test','SOUMIS')")
             self.assertEqual(db.execute('SELECT count(*) FROM activity').fetchone()[0],2)
 
+    def accepted_quote(self,v,auth,contract=''):
+        """Accepted through the only allowed path: proposed, transmitted, decided, then optionally signed."""
+        code,body,_=self.request('POST','/api/admin/quotes',v|{'status':'PROPOSE','valid_until':'2099-12-31','terms':'Recette'},auth);self.assertEqual(code,201,body)
+        qid=json.loads(body)['id'];path='/api/admin/quotes/'+qid
+        for action in ('TRANSMIS','ACCEPTE'):
+            self.assertEqual(self.request('POST',path+'/transmission',{'version':1,'action':action,'evidence':'Preuve fictive'},auth)[0],200)
+        if contract:
+            self.assertEqual(self.request('POST',path+'/contract',{'version':2,'reference':contract,'signed_date':'2020-01-01','evidence':'Signature fictive'},auth)[0],201)
+        return qid
+
     def test_mission_lifecycle(self):
         auth={'Authorization':'Bearer '+server.ADMIN_TOKEN,'Content-Type':'application/json'}
         path='/api/admin/missions'
@@ -895,8 +905,8 @@ class IntakeTests(unittest.TestCase):
         _,body,_=self.request('POST','/api/admin/consultants',profile,auth);cid=json.loads(body)['id']
         opp={'company':'Test','contact':'','email':'','title':'Analytics','mode':'REGIE','skills':'','consultant_id':cid,'next_action':'','followup':'','notes':'','status':'GAGNE'}
         _,body,_=self.request('POST','/api/admin/crm',opp,auth);oid=json.loads(body)['id']
-        v=dict(opportunity_id=oid,title='Analytics',scope='Audit',mode='REGIE',currency='EUR',days='10',rate='600',daily_cost='400',expenses='50',fixed_price='0',status='ACCEPTE')
-        _,body,_=self.request('POST','/api/admin/quotes',v,auth);qid=json.loads(body)['id']
+        v=dict(opportunity_id=oid,title='Analytics',scope='Audit',mode='REGIE',currency='EUR',days='10',rate='600',daily_cost='400',expenses='50',fixed_price='0')
+        qid=self.accepted_quote(v,auth,'FICTIF-01')
         m=dict(quote_id=qid,consultant_id=cid,contract_ref='FICTIF-01',start_date='2020-01-01',end_date='2020-01-31')
         s,body,_=self.request('POST',path,m,auth);self.assertEqual(s,201);mid=json.loads(body)['id']
         for term,count in [('fictif-01',1),('analytics',1),('absent-test',0)]:
@@ -1012,8 +1022,8 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(self.request('POST',route,a|{'work_date':'2020-01-09'},auth)[0],400)
         self.assertEqual(self.request('GET','/missions.html')[0],200)
         _,body,_=self.request('POST','/api/admin/crm',opp|{'mode':'FORFAIT'},auth);oid2=json.loads(body)['id']
-        _,body,_=self.request('POST','/api/admin/quotes',v|{'opportunity_id':oid2,'mode':'FORFAIT','fixed_price':'1000'},auth);qid2=json.loads(body)['id']
-        s,body,_=self.request('POST',path,m|{'quote_id':qid2},auth);self.assertEqual(s,201);mid2=json.loads(body)['id']
+        qid2=self.accepted_quote(v|{'opportunity_id':oid2,'mode':'FORFAIT','fixed_price':'1000'},auth,'FICTIF-02')
+        s,body,_=self.request('POST',path,m|{'quote_id':qid2,'contract_ref':'FICTIF-02'},auth);self.assertEqual(s,201);mid2=json.loads(body)['id']
         j={'mission_id':mid2,'title':'Livrable','amount':'600'}
         s,body,_=self.request('POST',finance+'/milestones',j,auth);self.assertEqual(s,201);jid=json.loads(body)['id']
         self.assertEqual(self.request('POST',finance+'/milestones',j|{'amount':'401'},auth)[0],409)
@@ -1045,8 +1055,8 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(len(control['clients']),1)
         self.assertEqual(self.request('GET','/api/admin/direction',headers=own)[0],403)
         _,body,_=self.request('POST','/api/admin/crm',opp,auth);oid3=json.loads(body)['id']
-        _,body,_=self.request('POST','/api/admin/quotes',v|{'opportunity_id':oid3,'currency':'GNF'},auth);qid3=json.loads(body)['id']
-        self.assertEqual(self.request('POST',path,m|{'quote_id':qid3,'consultant_id':cid2},auth)[0],201)
+        qid3=self.accepted_quote(v|{'opportunity_id':oid3,'currency':'GNF'},auth,'FICTIF-03')
+        self.assertEqual(self.request('POST',path,m|{'quote_id':qid3,'consultant_id':cid2,'contract_ref':'FICTIF-03'},auth)[0],201)
         control=json.loads(self.request('GET','/api/admin/direction',headers=auth)[1])['controlling']
         self.assertEqual([x['currency'] for x in control['currencies']],['EUR','GNF'])
         self.assertEqual(control['currencies'][0]['budget_revenue'],'7000.00')
@@ -1153,15 +1163,15 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(self.request('GET',path,headers=auth|{'Origin':'https://other.invalid'})[0],403)
         opp={'company':'Test','contact':'','email':'','title':'Analytics','mode':'REGIE','skills':'','consultant_id':'','next_action':'','followup':'2000-01-01','notes':'','status':'QUALIFIE'}
         _,body,_=self.request('POST','/api/admin/crm',opp,auth)
-        v=dict(opportunity_id=json.loads(body)['id'],title='Analytics',scope='Audit',mode='REGIE',currency='EUR',days='10',rate='600',daily_cost='400',expenses='50',fixed_price='0',status='ACCEPTE')
-        self.assertEqual(self.request('POST','/api/admin/quotes',v,auth)[0],201)
+        v=dict(opportunity_id=json.loads(body)['id'],title='Analytics',scope='Audit',mode='REGIE',currency='EUR',days='10',rate='600',daily_cost='400',expenses='50',fixed_price='0')
+        self.accepted_quote(v,auth)
         d=json.loads(self.request('GET',path,headers=auth)[1]); self.assertEqual(d['overdue'],1); self.assertEqual(d['financial'][0]['margin'],'1950.00')
         self.assertEqual(d['strategic']['pipeline_open'],1)
         self.assertEqual(d['strategic']['urgent_by_kind']['RELANCE'],1)
         self.assertIsNone(d['strategic']['win_rate'])
         self.assertIsNone(d['strategic']['last_notification_run'])
         self.assertEqual(d['strategic']['cash'],[])
-        self.assertEqual(self.request('POST','/api/admin/quotes',v|{'currency':'GNF'},auth)[0],201)
+        self.accepted_quote(v|{'currency':'GNF'},auth)
         d=json.loads(self.request('GET',path,headers=auth)[1]); self.assertEqual(d['ambiguous_opportunities'],1); self.assertEqual(d['financial'],[])
         from datetime import date
         import notifications
@@ -1243,23 +1253,30 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(self.request('POST',path,v|{'rate':'NaN'},auth)[0],400)
         self.assertEqual(self.request('POST',path,v|{'opportunity_id':'00000000-0000-0000-0000-000000000000'},auth)[0],400)
         self.assertEqual(self.request('POST',path,v|{'valid_until':'2027-02-30'},auth)[0],400)
-        status,body,_=self.request('POST',path,v|{'valid_until':'2027-01-31','terms':'Acompte à confirmer'},auth)
+        status,body,_=self.request('POST',path,v|{'valid_until':'2099-01-31','terms':'Acompte à confirmer'},auth)
         self.assertEqual(status,201)
         d=json.loads(body); self.assertEqual(d['revenue'],'6300.11'); self.assertEqual(d['margin'],'2050.11')
         item=path+'/'+d['id']
         self.assertEqual(self.request('PATCH',item,v|{'version':2},auth)[0],409)
-        status,body,_=self.request('PATCH',item,v|{'version':1,'mode':'FORFAIT','fixed_price':'9000','status':'ACCEPTE'},auth)
+        priced=v|{'mode':'FORFAIT','fixed_price':'9000'}
+        # A decision is never a form value: no evidence, no acceptance or refusal.
+        for decided in ('ACCEPTE','REFUSE'):
+            self.assertEqual(self.request('POST',path,v|{'status':decided},auth)[0],409)
+            self.assertEqual(self.request('PATCH',item,priced|{'version':1,'status':decided},auth)[0],409)
+        status,body,_=self.request('PATCH',item,priced|{'version':1,'status':'PROPOSE'},auth)
         self.assertEqual(status,200); self.assertEqual(json.loads(body)['margin'],'4750.00')
-        self.assertEqual(self.request('PATCH',item,v|{'version':2},auth)[0],409)
+        for action in ('TRANSMIS','ACCEPTE'):
+            self.assertEqual(self.request('POST',item+'/transmission',{'version':2,'action':action,'evidence':'Preuve fictive'},auth)[0],200)
+        self.assertEqual(self.request('PATCH',item,v|{'version':3},auth)[0],409)
         self.assertEqual(json.loads(self.request('GET',path,headers=auth)[1])['total'],1)
         proposal=json.loads(self.request('GET',path,headers=auth)[1])['items'][0]
-        self.assertEqual(proposal['valid_until'],'2027-01-31')
+        self.assertEqual(proposal['valid_until'],'2099-01-31')
         for term,total in [('analytics',1),('EUR',1),('absent-test',0)]:
             result=json.loads(self.request('GET',path+'?page_size=10&q='+term,headers=auth)[1])
             self.assertEqual(result['total'],total);self.assertEqual(len(result['items']),total)
         self.assertEqual(proposal['terms'],'Acompte à confirmer')
         with server.connect() as db:
-            self.assertEqual(db.execute('SELECT count(*) FROM quote_events').fetchone()[0],2)
+            self.assertEqual(db.execute('SELECT count(*) FROM quote_events').fetchone()[0],3)
             self.assertEqual(json.loads(db.execute('SELECT snapshot FROM quote_events ORDER BY version DESC LIMIT 1').fetchone()[0])['terms'],'Acompte à confirmer')
 
     def test_quote_transmission_tracking(self):
