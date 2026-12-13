@@ -1,4 +1,43 @@
-# Qualification technique — 12 décembre 2026
+# Qualification technique
+
+# Candidat `ce0470b` — 13 décembre 2026 (V349)
+
+Application figée au commit `ce0470bcb1e3ff93cb390d1be3859224e98b0d54`, image `sha256:c175e84838c7f0ffd71f133b9c751922542416b9d6673bf3fae4420ea0fb7bf7` construite par la CI (exécution 49141419366). Les fusions suivantes n'entrent pas dans ce candidat. Environnements jetables sur le VPS, sans accès réseau, données synthétiques. Rien n'a été activé ni déployé.
+
+| Contrôle | Résultat |
+|---|---|
+| CI du commit exact | quatre workflows verts |
+| Identité : empreinte de l'archive, image chargée, commit | identiques |
+| Recette métier isolée (`rec-candidate-business.py`) | 8/8, antivirus émulé, **non signée** |
+| Dépendances Python (pip-audit, CI) | 0 vulnérabilité connue |
+| Paquets de l'image (Trivy) | 0 critique ; 47 élevées, **aucune corrigeable** à ce jour ; 5 moyennes sur `pip`, inutilisé en service |
+| Secrets dans l'image | 0 trouvé |
+| Release Gate, 18:21 UTC | **BLOCKED, 11/18 PASS, 0 FAIL, 7 MISSING** : `local_backup`, `remote_backup`, `independent_restore`, `data_compatibility`, `business_validation`, `authorization_readiness`, `supervision` |
+
+**Données, mise à jour et retour arrière.** Bases produites par les tests serveur de chaque version, ouvertes tour à tour par les images exactes, avec une écriture à l'étape du milieu.
+
+| Parcours | Bases | Lignes contrôlées | Perdues ou modifiées | Intégrité |
+|---|---:|---:|---:|---|
+| `a30df6c5` (REC) → candidat → `a30df6c5` | 49 | 1 023, dans 77 tables | 0 | `ok` partout |
+| candidat → `a30df6c5` → candidat | 49 | 1 059, dans 80 tables | 0 | `ok` partout |
+
+Aucun objet de la base n'est retiré ni redéfini ; les nouveautés sont des ajouts. Après un retour arrière, l'ancienne version ignore les corrections d'encaissement (voir `MASTER_PROGRAM.md`). Ce n'est pas une restauration de la vraie sauvegarde REC.
+
+**Charge** (2 CPU, 512 Mo, 90 % lectures et 10 % écritures, 300 opportunités au départ, plus de 2 000 à la fin, une minute par palier).
+
+| Utilisateurs | Essais | Req/s | Erreurs | p95 | p99 |
+|---:|---:|---:|---:|---:|---:|
+| 10 | 1 | 9,5 | 0 | 46 ms | 78 ms |
+| 25 | 1 | 23,9 | 0 | 59 ms | 89 ms |
+| 50 | 2 | 46 | 0 | 166 et 189 ms | 298 et 501 ms |
+| 100 | 3 | 61 à 63 | 0, 0 et 0,03 % | 1 821, 1 872 et 2 000 ms | 3 108 à 3 615 ms |
+
+Capacité retenue : **50 utilisateurs simultanés**. À 100, le p95 est au niveau du seuil de 2 s. Mémoire : 257 Mo. Arrêt brutal après la charge : prêt en 0,7 s, intégrité `ok`, aucune erreur serveur. 250 utilisateurs non testés, pour ménager l'hôte partagé.
+
+**Constat mineur.** Une ligne de devis ou d'offre SaaS illisible, insérée hors de l'application, empêche l'affichage de toute la liste : le serveur coupe la réponse. L'interface refuse ce type de ligne et l'ancienne version se comporte de même. À corriger après ce candidat.
+
+# Campagne du 12 décembre 2026 — commit `f592bdc`
+
 
 Commit `f592bdc`. Environnements jetables sur le VPS, réseau interne, données synthétiques, puis nettoyage. Hôte partagé et chargé (moyenne de 10 à 15 sur 6 cœurs) : les temps sont pessimistes. Tout est à refaire sur le candidat final.
 
