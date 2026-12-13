@@ -71,6 +71,16 @@ python contact_service.py --confirm-crm < accuse       # service public : seul c
 5. Après preuve d'un envoi et d'une notification réels : `DSIG_CONTACT_ENABLED=1`.
 6. Planifier `--notify` (toutes les 2 min) et `--purge --apply` (mensuel), sauvegarde chiffrée du volume.
 
+## Essai local du parcours (données fictives)
+
+```bash
+python scripts/preview_public_contact.py      # http://127.0.0.1:8095/offres-saas.html, Ctrl+C efface tout
+```
+
+Écoute sur la boucle locale uniquement, avec le vrai code du service, une clé et une base jetables et une boîte de test. Aucun prestataire d'e-mail ni CRM n'est appelé. Les mentions juridiques y sont fictives et marquées comme telles : cet aperçu n'est pas publiable, et l'export public refuse toujours le formulaire tant qu'un champ juridique manque.
+
+Les pages d'offres mènent au formulaire prérempli (`/?offre=saas&demande=devis#request`) et gardent le lien e-mail. Le sujet est transmis dans le champ existant `solution`.
+
 ## Vérification
 
 ```bash

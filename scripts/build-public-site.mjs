@@ -155,17 +155,19 @@ const sectorPath=(lang,slug='')=>(lang==='en'?'/sectors':'/secteurs')+(slug?'-'+
 const offerPath=(lang,slug='')=>(lang==='en'?'/offers':'/offres')+(slug?'-'+slug:'')+'.html';
 const productPath=(lang,slug='')=>(lang==='en'?'/products':'/produits')+(slug?'-'+slug:'')+'.html';
 const productName=(product,lang)=>lang==='en'&&product.nameEn?product.nameEn:product.name;
-function buildOffers(out,contact,offerEditorial,solutionEditorial,catalogue){
+function buildOffers(out,contact,offerEditorial,solutionEditorial,catalogue,form){
  for(const lang of ['fr','en']){
   const en=lang==='en',index=offerPath(lang),title=en?'Digital consulting and SaaS offers | DSIG':'Offres de conseil et SaaS en Guinée | DSIG',description=en?'Explore consulting, project delivery, training and business application options.':'Découvrez nos prestations de conseil, régie, forfait, formation et solutions métiers.';
   const request=(label,subject)=>'<a class="btn" href="mailto:'+esc(contact)+'?subject='+encodeURIComponent(subject)+'">'+esc(label)+'</a>';
+  // With the form: prefilled request on the home page, and the same prefilled email kept as a fallback.
+  const ask=(slug,kind,label,subject)=>form?'<a class="btn" href="'+home(lang)+'?offre='+slug+'&amp;demande='+kind+'#request">'+esc(label)+'</a></p><p>'+(en?'Or by email: ':'Ou par e-mail : ')+'<a href="mailto:'+esc(contact)+'?subject='+encodeURIComponent(subject)+'">'+esc(contact)+'</a>':request(label,subject);
   const note=en?'Scope, availability, price and timing are confirmed after review. Please do not send personal or sensitive data.':'Périmètre, disponibilité, prix et délais à confirmer après étude. Ne transmettez aucune donnée personnelle ou sensible.';
   const save=(slug,t,d,body)=>{const url=offerPath(lang,slug),fr=offerPath('fr',slug),english=offerPath('en',slug);put(out,url.slice(1),structuredData(metadata(blogTemplate(lang,body,en?fr:english),t,d,fr,english,lang),lang,url,t,d,contact));pages.push(url);};
   for(const offer of offers){const {name,description:desc,deliverables,examples}=resolveOfferEditorial(offer,lang,offerEditorial);
    if(!examples||examples.length!==3)throw Error('Missing public offer use cases: '+offer.slug);
    const solutionCatalogue=offer.slug==='saas'?'<div class="public-solution-catalogue"><h2>'+(en?'Business solution families':'Familles de solutions métiers')+'</h2><p>'+(en?'Indicative areas for assessment, not a list of available products.':'Domaines à étudier avec vous, et non un inventaire de produits disponibles.')+'</p><div class="expertise-grid sector-directory">'+publicSolutionFamilies.map(f=>{if(!sectors.some(sector=>sector.slug===f.sector))throw Error('Unknown solution sector: '+f.sector);const item=resolveSolutionEditorial(f,lang,solutionEditorial);return '<article><h3>'+esc(item.title)+'</h3><p><strong>'+(en?'For: ':'Pour : ')+ '</strong>'+esc(item.audience)+'</p><p>'+esc(item.benefit)+'</p><a class="service-link" href="'+sectorPath(lang,f.sector)+'">'+(en?'Explore the sector':'Découvrir le secteur')+'</a></article>';}).join('')+'</div></div>':'';
    const productLinks=offer.slug==='saas'&&catalogue.products.length?'<div class="public-solution-catalogue public-product-links"><h2>'+(en?'Product sheets':'Fiches produits')+'</h2>'+(catalogue.preview?'<p><strong>'+esc(previewNotice[lang])+'</strong></p>':'')+'<p>'+(en?'Scopes to be confirmed in a private presentation.':'Périmètres à confirmer lors d’une présentation privée.')+'</p><ul>'+catalogue.products.map(product=>'<li><a href="'+productPath(lang,product.slug)+'">'+esc(productName(product,lang))+'</a></li>').join('')+'</ul><p><a class="service-link" href="'+productPath(lang)+'">'+(en?'View the product catalogue':'Voir le catalogue des produits')+'</a></p></div>':'';
-   const body='<nav class="sector-breadcrumb" aria-label="'+(en?'Breadcrumb':'Fil d’Ariane')+'"><a href="'+index+'">'+(en?'Offers':'Offres')+'</a> / <span aria-current="page">'+esc(name)+'</span></nav><article class="policy sector-detail offer-detail"><div class="sector-intro"><span class="tag">'+(en?'DSIG SERVICES':'LES OFFRES DSIG')+'</span><h1>'+esc(name)+'</h1><p>'+esc(desc)+'</p></div><section class="sector-insight"><h2>'+(en?'Possible deliverables':'Livrables possibles')+'</h2><p>'+esc(deliverables)+'</p></section><section class="sector-insight public-offer-use-cases"><h2>'+(en?'Illustrative use cases':'Exemples de besoins')+'</h2><ul>'+examples.map(example=>'<li>'+esc(example)+'</li>').join('')+'</ul><p>'+(en?'Examples are indicative and subject to assessment.':'Exemples indicatifs, sous réserve d’étude.')+'</p></section>'+solutionCatalogue+productLinks+'<section class="sector-insight"><h2>'+(en?'Discuss your requirements':'Parlons de votre besoin')+'</h2><p>'+esc(note)+'</p><p>'+request(en?'Request a quote':'Demander un devis',(en?'Quote request: ':'Demande de devis : ')+name)+'</p>'+(offer.slug==='saas'?'<p>'+request(en?'Request a demonstration':'Demander une démonstration',(en?'Demonstration request: ':'Demande de démonstration : ')+name)+'</p>':'')+'</section></article>';
+   const body='<nav class="sector-breadcrumb" aria-label="'+(en?'Breadcrumb':'Fil d’Ariane')+'"><a href="'+index+'">'+(en?'Offers':'Offres')+'</a> / <span aria-current="page">'+esc(name)+'</span></nav><article class="policy sector-detail offer-detail"><div class="sector-intro"><span class="tag">'+(en?'DSIG SERVICES':'LES OFFRES DSIG')+'</span><h1>'+esc(name)+'</h1><p>'+esc(desc)+'</p></div><section class="sector-insight"><h2>'+(en?'Possible deliverables':'Livrables possibles')+'</h2><p>'+esc(deliverables)+'</p></section><section class="sector-insight public-offer-use-cases"><h2>'+(en?'Illustrative use cases':'Exemples de besoins')+'</h2><ul>'+examples.map(example=>'<li>'+esc(example)+'</li>').join('')+'</ul><p>'+(en?'Examples are indicative and subject to assessment.':'Exemples indicatifs, sous réserve d’étude.')+'</p></section>'+solutionCatalogue+productLinks+'<section class="sector-insight"><h2>'+(en?'Discuss your requirements':'Parlons de votre besoin')+'</h2><p>'+esc(note)+'</p><p>'+ask(offer.slug,'devis',en?'Request a quote':'Demander un devis',(en?'Quote request: ':'Demande de devis : ')+name)+'</p>'+(offer.slug==='saas'?'<p>'+ask(offer.slug,'demonstration',en?'Request a demonstration':'Demander une démonstration',(en?'Demonstration request: ':'Demande de démonstration : ')+name)+'</p>':'')+'</section></article>';
    save(offer.slug,name+' | DSIG',desc,body);
   }
   save('',title,description,'<div class="sector-intro"><span class="tag">'+(en?'OUR SERVICES':'NOS PRESTATIONS')+'</span><h1>'+(en?'Expertise for every stage of your project':'Un accompagnement adapté à chaque étape de votre projet')+'</h1><p>'+esc(description)+'</p></div><div class="expertise-grid sector-directory offer-directory">'+offers.map((o,i)=>'<article><span class="tag">0'+(i+1)+'</span><h2><a href="'+offerPath(lang,o.slug)+'">'+esc(o[lang][0])+'</a></h2><p>'+esc(resolveOfferEditorial(o,lang,offerEditorial).description)+'</p><a class="service-link" href="'+offerPath(lang,o.slug)+'">'+esc((en?'Explore: ':'Découvrir : ')+o[lang][0])+'</a></article>').join('')+'</div><p>'+esc(note)+'</p><p>'+request(en?'Discuss your project':'Parlons de votre projet',en?'Project enquiry':'Demande de projet')+'</p>');
@@ -287,32 +289,45 @@ const publicNeeds=[['Demande de devis','Demande de devis','Quote request'],['Dem
 function publicForm(lang,contact){
  const en=lang==='en',t=(fr,english)=>en?english:fr;
  const field=(label,input)=>'<label>'+label+input+'</label>';
- return '<form id="request" data-fallback="'+esc(contact)+'" novalidate>'+
+ const subjects=Object.fromEntries(offers.map(offer=>[offer.slug,offer[lang][0]]));
+ // The button is enabled by the script: without it, a native submission would put personal data in the address bar.
+ return '<form id="request" method="post" action="/api/contact" data-fallback="'+esc(contact)+'" data-subjects="'+esc(JSON.stringify(subjects))+'" novalidate>'+
   field(t('Nom et prénom','Full name'),'<input name="nom" required maxlength="120" autocomplete="name">')+
   field(t('Entreprise / organisation','Company / organisation'),'<input name="org" required maxlength="180" autocomplete="organization">')+
   field(t('E-mail','Email'),'<input name="email" type="email" required maxlength="254" autocomplete="email">')+
   field(t('Téléphone / WhatsApp <small>(facultatif)</small>','Phone / WhatsApp <small>(optional)</small>'),'<input name="telephone" type="tel" maxlength="30" autocomplete="tel" inputmode="tel" pattern="\\+?[0-9][0-9 \\(\\)\\.\\-]{5,28}">')+
   field(t('Type de demande','Type of request'),'<select name="besoin" required>'+publicNeeds.map(([value,fr,english])=>'<option value="'+esc(value)+'">'+esc(en?english:fr)+'</option>').join('')+'</select>')+
+  field(t('Sujet <small>(facultatif)</small>','Subject <small>(optional)</small>'),'<input name="solution" maxlength="160">')+
   field('Message','<textarea name="message" rows="5" required maxlength="4000"></textarea>')+
   '<p class="footnote">'+t('Ne transmettez ni données sensibles, ni CV, ni document personnel. Vos données servent uniquement à répondre à votre demande : ','Do not send sensitive data, CVs or personal documents. Your data is only used to answer your request: ')+'<a href="'+legalPaths[lang].privacy+'">'+t('notice de confidentialité','privacy notice')+'</a>.</p>'+
   '<label class="consent-label"><input type="checkbox" name="consent" required> '+t('J’ai lu la notice de confidentialité.','I have read the privacy notice.')+'</label>'+
   '<label class="request-honeypot" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>'+
-  '<button class="btn" type="submit">'+t('Envoyer ma demande','Send my request')+'</button>'+
+  '<button class="btn" type="submit" disabled>'+t('Envoyer ma demande','Send my request')+'</button>'+
+  '<p class="footnote" id="request-unavailable">'+t('Si le bouton reste inactif, écrivez-nous par e-mail.','If the button stays inactive, please email us.')+'</p>'+
   '<p id="request-status" role="status" aria-live="polite" tabindex="-1"></p></form><p><a href="mailto:'+esc(contact)+'">'+esc(contact)+'</a></p>';
 }
 const publicContactScript=`// Public contact form: same-origin API only, double-submit protection, accessible status messages.
 (()=>{const form=document.getElementById('request');if(!form)return;
 const status=document.getElementById('request-status'),button=form.querySelector('[type=submit]'),en=document.documentElement.lang==='en';
 const mail=form.dataset.fallback,fallback=(en?'Sending is unavailable right now. Please email ':'Envoi momentanément indisponible. Écrivez-nous à ')+mail+'.';
-let busy=false;
+let busy=false;button.disabled=false;document.getElementById('request-unavailable')?.remove();
+// Prefill from an offer page (?offre=saas&demande=devis) or a home page button: known values only, never free text from the address.
+const subjects=JSON.parse(form.dataset.subjects),query=new URLSearchParams(location.search),offer=query.get('offre');
+const need={devis:'Demande de devis',demonstration:'Demande de démonstration'}[query.get('demande')];
+if(need)form.elements.besoin.value=need;
+if(offer&&Object.hasOwn(subjects,offer))form.elements.solution.value=subjects[offer];
+document.addEventListener('click',e=>{const value=e.target.closest?.('[data-need]')?.dataset.need;if(!value)return;
+ if([...form.elements.besoin.options].some(option=>option.value===value))form.elements.besoin.value=value;
+ else if(!en)form.elements.solution.value=value});
 form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;
  if(!form.checkValidity()){form.reportValidity();status.textContent=en?'Please check the highlighted fields.':'Vérifiez les champs signalés.';return}
  busy=true;button.disabled=true;status.textContent=en?'Sending…':'Envoi en cours…';
  const data=Object.fromEntries(new FormData(form).entries());data.consent=data.consent==='on';data.language=en?'en':'fr';
- try{const response=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),credentials:'omit'});
+ try{const response=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),credentials:'omit',signal:AbortSignal.timeout?.(20000)});
   const body=await response.json().catch(()=>({}));
   if((response.status===200||response.status===201)&&typeof body?.id==='string'&&body.id.length>0&&typeof body.message==='string'&&body.message.includes(body.id)){form.reset();status.textContent=body.message}
-  else status.textContent=response.status>=500||typeof body?.error!=='string'?fallback:body.error;
+  else if(response.status>=500||typeof body?.error!=='string')status.textContent=fallback;
+  else status.textContent=!en?body.error:response.status===429?'Too many requests. Please try again in a few minutes.':'Please check your details and try again.';
  }catch{status.textContent=fallback}
  finally{busy=false;button.disabled=false;status.focus?.()}
 });})();
@@ -525,7 +540,7 @@ export function build(out,contact,options={}){
  }
  if(publishBlog)buildBlog(out,contact,blogEditorial);
  buildSectors(out,contact,sectorEditorial);
- buildOffers(out,contact,offerEditorial,solutionEditorial,catalogue);
+ buildOffers(out,contact,offerEditorial,solutionEditorial,catalogue,form);
  buildProducts(out,contact,catalogue);
  if(seoEditorial!==null)for(const [route,copy] of Object.entries(seoEditorial)){
   if(!publishBlog&&/^\/blog(?:-[a-z0-9-]+)?\.html$/.test(route))continue;

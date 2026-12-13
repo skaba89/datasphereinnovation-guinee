@@ -39,6 +39,7 @@ def validate(payload, needs=None, demo_requires_solution=True):
         raise ValueError("Type de demande invalide.")
     if demo_requires_solution and values["besoin"] == "Demande de démonstration" and not values["solution"]:
         raise ValueError("Sélectionnez une solution.")
-    if values["besoin"] != "Demande de démonstration":
+    # REC: a solution only makes sense for a demonstration. Public form: the same field carries the free subject.
+    if demo_requires_solution and values["besoin"] != "Demande de démonstration":
         values["solution"] = ""
     return values
