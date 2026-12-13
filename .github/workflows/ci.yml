@@ -140,6 +140,8 @@ jobs:
           python scripts/test-public-design-preview-browser.py -v
           python scripts/test-public-design-editor-browser.py -v
           python scripts/test-public-preview-server-browser.py -v
+      - name: Public contact journey, fictitious data and test mailbox
+        run: python scripts/test-public-contact-browser.py -v
   docker-smoke:
     runs-on: ubuntu-latest
     steps:

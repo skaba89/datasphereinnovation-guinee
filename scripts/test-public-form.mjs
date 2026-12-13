@@ -33,15 +33,25 @@ try{
   assert(form,page+': form rendered');
   assert(html.includes('href="mailto:'+email+'"'),page+': fallback mailbox');
   assert(form.includes('tabindex="-1"'));
-  for(const name of ['nom','org','email','telephone','besoin','message','consent','website'])assert(form.includes('name="'+name+'"'),page+': '+name);
+  for(const name of ['nom','org','email','besoin','solution','message','consent','website'])assert(form.includes('name="'+name+'"'),page+': '+name);
   assert.deepEqual([...form.matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]),needs);
-  assert(form.includes('pattern="\\+?[0-9][0-9 \\(\\)\\.\\-]{5,28}"'),page+': phone pattern');
+  // No phone number is collected (data minimisation, 13 Dec 2026), and the privacy notice agrees.
+  assert(!/telephone|type="tel"|WhatsApp/i.test(form),page+': phone field');
+  assert(!/WhatsApp|téléphone|phone/i.test(read(lang==='en'?'privacy-en.html':'confidentialite.html')),page+': phone in the privacy notice');
   assert(form.includes('href="'+(lang==='en'?'/privacy-en.html':'/confidentialite.html')+'"'));
   assert(form.includes('class="request-honeypot" aria-hidden="true"'));
   assert(!/ on[a-z]+=|style="/.test(form),page+': CSP-safe markup');
   assert(html.includes('<script defer src="public-contact.js"></script>'));
   assert(!html.includes('app.js')&&!html.includes('/api/requests'),page+': no REC code or API');
  }
+ // Offer pages lead to the prefilled form and keep the email link; the default export keeps email only.
+ for(const [page,target] of [['offres-saas.html','/?offre=saas&amp;demande=devis#request'],['offres-saas.html','/?offre=saas&amp;demande=demonstration#request'],['offers-regie.html','/en.html?offre=regie&amp;demande=devis#request']]){
+  assert(read(page).includes('href="'+target+'"'),page+': '+target);
+  assert(read(page).includes('href="mailto:'+email+'?subject='),page+': email fallback');
+  assert(!plain(page).includes('#request')&&plain(page).includes('class="btn" href="mailto:'+email+'?subject='),page+': email only by default');
+ }
+ assert(!read('index.html').includes('type="file"'));
+ assert(/<button class="btn" type="submit" disabled>/.test(read('index.html')),'no native submission without the script');
  const script=read('public-contact.js');
  assert(script.includes("fetch('/api/contact'")&&script.includes("credentials:'omit'"));
  assert(script.includes('body.message.includes(body.id)'));

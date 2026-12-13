@@ -94,6 +94,15 @@ class ContactServiceTests(unittest.TestCase):
         # Another visitor (different first hop) is not affected.
         self.assertEqual(self.post(FORM | {'message': 'Autre visiteur'}, {'X-Forwarded-For': '198.51.100.9, 10.0.0.2'})[0], 201)
 
+    def test_subject_kept_for_every_public_request(self):
+        status, body = self.post(FORM | {'solution': 'Conseil & audit'})
+        self.assertEqual(status, 201)
+        self.assertEqual(contact_service.show(body['id'], Fernet(self.key.encode()))['solution'], 'Conseil & audit')
+        self.assertEqual(self.post(FORM | {'solution': 'x' * 161})[0], 400)
+        # REC rule unchanged: the solution only belongs to a demonstration request.
+        rec = {key: value for key, value in FORM.items()} | {'solution': 'Kora Finance'}
+        self.assertEqual(contact_service.contact_form.validate(rec)['solution'], '')
+
     def test_duplicate_json_fields_rejected(self):
         raw = json.dumps(FORM)[:-1] + ', "consent": true}'
         self.assertEqual(self.post(None, raw=raw)[0], 400)

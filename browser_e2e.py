@@ -152,7 +152,7 @@ class PublicContactFormBrowserTests(unittest.TestCase):
                     form.locator('[type=submit]').click()
                     expect(status).to_have_text('Vérifiez les champs signalés.')
                     self.assertEqual(calls, [])
-                    for name, value in {'nom':'Visiteur fictif','org':'Org fictive','email':'visiteur@example.invalid','telephone':'+224 620 00 00 00','message':'Demande fictive'}.items():
+                    for name, value in {'nom':'Visiteur fictif','org':'Org fictive','email':'visiteur@example.invalid','message':'Demande fictive'}.items():
                         form.locator(f'[name={name}]').fill(value)
                     form.locator('[name=besoin]').select_option('Formation')
                     form.locator('[name=consent]').check()
@@ -161,8 +161,9 @@ class PublicContactFormBrowserTests(unittest.TestCase):
                     page.evaluate("() => { const b = document.querySelector('#request [type=submit]'); b.click(); b.click(); }")
                     expect(status).to_have_text('Votre demande a bien été reçue. Référence : ref-1')
                     self.assertEqual(len(calls), 1)
-                    self.assertEqual({k: calls[0][k] for k in ('besoin','telephone','consent','language','website')},
-                                     {'besoin':'Formation','telephone':'+224 620 00 00 00','consent':True,'language':'fr','website':''})
+                    self.assertEqual({k: calls[0][k] for k in ('besoin','consent','language','website')},
+                                     {'besoin':'Formation','consent':True,'language':'fr','website':''})
+                    self.assertNotIn('telephone', calls[0])  # no phone number is collected
                     expect(form.locator('[name=nom]')).to_have_value('')  # reset after success
                     # Server-side refusal and outage: explicit messages, email fallback.
                     for name, value in {'nom':'Visiteur','org':'Org','email':'v@example.invalid','message':'Encore'}.items():
