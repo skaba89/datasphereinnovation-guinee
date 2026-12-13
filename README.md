@@ -1,6 +1,42 @@
-# DSIG — recette locale
+# DSIG Consulting
 
-Version de travail non publiée. Python 3.10+ suffit ; aucune dépendance à installer.
+Site public bilingue et application de gestion interne : CRM, devis, contrats, missions, finance, abonnements SaaS, support, portail client, recrutement et appels d'offres. L'application est en **recette (REC)** ; le mode `PROD` refuse de démarrer.
+
+**Ce dépôt est public.** N'y mettre ni secret, ni donnée réelle, ni faiblesse de sécurité non corrigée.
+
+## Architecture
+
+- `server.py` : serveur HTTP Python et SQLite, un module par domaine (`crm.py`, `billing.py`, `missions.py`…).
+- `dist/` : pages et scripts sans étape de compilation.
+- `scripts/` : construction et contrôle du site public, CMS privé, exploitation.
+- `Dockerfile` (application), `Dockerfile.public` (site public), `Dockerfile.contact` (formulaire).
+
+## Lancer et tester
+
+Python 3.10 ou plus récent. Données fictives uniquement.
+
+```sh
+python -m pip install -r requirements.txt
+python server.py                          # http://127.0.0.1:8080
+python -m unittest                        # suite complète, environ 15 minutes
+python -m unittest test_business_routes   # droits de chaque rôle sur chaque route
+```
+
+Les parcours navigateur (`browser_e2e.py`) demandent `requirements-dev.txt` et Chromium. La CI exécute l'ensemble.
+
+## Où trouver quoi
+
+| Sujet | Document |
+|---|---|
+| Avancement, décisions attendues | `docs/prod-readiness/MASTER_PROGRAM.md` |
+| Mise en production | `docs/prod-readiness/GO_NO_GO.md`, `docs/RELEASE_GATE.md` |
+| Fonctions présentes et absentes | `docs/BUSINESS_COVERAGE_MATRIX.md` |
+| Déploiement et retour arrière | `docs/DEPLOYMENT_RUNBOOK.md`, `docs/ROLLBACK_RUNBOOK.md` |
+| Sécurité | `SECURITY.md` |
+
+# Historique des versions
+
+Les sections suivantes décrivent chaque version **au moment de sa livraison**. Elles ne sont pas mises à jour : en cas d'écart, le code et les documents ci-dessus font foi.
 
 ## V14 — Intégration Git et CI
 

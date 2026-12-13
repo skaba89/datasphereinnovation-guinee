@@ -20,7 +20,7 @@ Statuts : `VERIFIED` prouvé, `MERGED` dans `main` (ne vaut pas qualification), 
 | V330 Tarification | MERGED (#880) | grille versionnée, validation humaine | aucun tarif saisi ni approuvé |
 | V331 Kora Finance | BLOCKED | côté DSIG : préparation, approbation, signature, rapprochement d'un accusé | Kora (`8b57026`) n'a pas d'import de créances ; aucun transfert réel |
 | V332 Mobile Money | IN_REVIEW | import CSV, doublons, partiels, écarts, validation par un tiers | jamais essayé sur un vrai relevé ; aucun accès opérateur |
-| V333 Portail client | MERGED, partiel | contrats, factures, documents publiés, isolation testée | gestion des utilisateurs du client, préférences |
+| V333 Portail client | IN_REVIEW | contrats, factures, documents publiés, isolation testée ; liste des accès et demande de changement par le support | création des comptes réservée à l'administrateur |
 | V334 Support | IN_REVIEW, PR séparée | conversation, notes internes hors du portail, affectation, échéances, réouverture, avis du client | pièces jointes, durée de conservation des échanges ; délais 1/3/7/14 jours à valider |
 | V335 Documents | IN_REVIEW, partiel | quotas global et par organisation | stockage objet, rétention, qualification antivirus |
 | V336 CMS | IN_REVIEW | CMS privé utilisable : brouillon, revue, approbation, aperçu, publication locale, retour arrière | texte seul ; la mise en ligne reste une PR |
@@ -28,7 +28,7 @@ Statuts : `VERIFIED` prouvé, `MERGED` dans `main` (ne vaut pas qualification), 
 | V338 Onze SaaS | IN_PROGRESS | dépôts, commits et CI relevés (`SAAS_CATALOG_EVIDENCE_MATRIX.md`) | parcours, captures, approbations |
 | V339 Assistant commercial | MERGED (#898) | aide au tri, décision humaine, désactivée par défaut | testé avec une passerelle **simulée** |
 | V340 AI Gateway | BLOCKED | client, quotas, disjoncteur testés en simulation | aucune instance en service : qualification réelle à faire |
-| V341 Appels d'offres | MERGED, partiel | exigences et matrice de conformité par règles fixes | import PDF, OCR, citations |
+| V341 Appels d'offres | MERGED (exigences) ; IN_REVIEW (PDF) | import PDF et citation de la page, lecture isolée après antivirus | PDF numérisés (OCR), essai sur de vrais dossiers |
 | V342 Services communs | NOT_STARTED | — | dépend de V331 et V340 |
 | V343 Performance | VERIFIED le 12 décembre | 50 utilisateurs avec #887 ; WAL désactivé | à refaire sur le candidat final |
 | V344 Cybersécurité | IN_PROGRESS | matrice des rôles sur toutes les routes, CSRF, isolation, limites par visiteur ; texte piégé sans effet sur les écrans privés (PR V334) | qualification antivirus, test d'intrusion |
