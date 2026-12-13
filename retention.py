@@ -34,6 +34,7 @@ def candidates(db, today, days):
     limit = (today - timedelta(days=days)).isoformat()
     return [r[0] for r in db.execute(f'''SELECT r.id FROM requests r
         WHERE r.email<>'' AND NOT EXISTS(SELECT 1 FROM request_opportunities o WHERE o.request_id=r.id)
+          AND NOT EXISTS(SELECT 1 FROM request_attachments a WHERE a.request_id=r.id)
           AND date(max(r.created_at,
               COALESCE((SELECT max(e.created_at) FROM request_events e WHERE e.request_id=r.id),''),
               COALESCE((SELECT max(w.created_at) FROM request_workflow_events w WHERE w.request_id=r.id),'')))<?

@@ -41,7 +41,8 @@ def compute(db, today):
         GROUP BY besoin ORDER BY count(*) DESC,besoin""", period).fetchall()
     report['auto_leads'] = one("SELECT count(*) FROM request_leads WHERE outcome='CREATED' AND date(created_at)>=? AND date(created_at)<?", period)
     report['duplicates'] = one("SELECT count(*) FROM request_leads WHERE outcome='DUPLICATE' AND date(created_at)>=? AND date(created_at)<?", period)
-    report['qualified'] = one("SELECT count(*) FROM request_opportunities WHERE date(created_at)>=? AND date(created_at)<?", period)
+    report['qualified'] = one("""SELECT count(*) FROM (SELECT created_at FROM request_opportunities
+        UNION ALL SELECT created_at FROM request_attachments) WHERE date(created_at)>=? AND date(created_at)<?""", period)
     report['pipeline'] = dict(db.execute('SELECT status,count(*) FROM opportunities GROUP BY status').fetchall())
     report['won'] = one("""SELECT count(DISTINCT opportunity_id) FROM opportunity_events
         WHERE status='GAGNE' AND date(created_at)>=? AND date(created_at)<?""", period)

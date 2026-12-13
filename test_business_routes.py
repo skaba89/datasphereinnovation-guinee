@@ -64,7 +64,8 @@ for line in textwrap.dedent('''
     GET AU audit
     GET AC requests/ID/triage
     POST AC requests/ID/triage
-    GET AD alerts notifications
+    GET AD alerts
+    GET ADCPF notifications
     GET N my-activity
     GET L client-portal client-portal/documents/ID
     POST AC crm crm/appointments crm/tasks crm/emails crm/emails/preview crm/organizations crm/organizations/ID/convert
@@ -85,7 +86,7 @@ for line in textwrap.dedent('''
     POST AF billing/kora-batches billing/kora-batches/ID/decision billing/kora-batches/ID/receipt
     POST AF billing/mobile-payments billing/mobile-payments/ID/decision
     POST AF billing/partner-commissions billing/partner-targets billing/partner-costs
-    POST AD notifications
+    POST ADCPF notifications
     POST N my-activity
     POST L client-portal
     PATCH AC requests/ID requests/ID/triage requests/ID/workflow crm/ID crm/appointments/ID crm/tasks/ID crm/organizations/ID quotes/ID tenders/ID tenders/requirements/ID

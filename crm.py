@@ -11,6 +11,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from datetime import date, timedelta
 from urllib.parse import parse_qs, urlsplit
 import commercial_followups
+import text_search
 
 STATUSES=("PROSPECT","QUALIFIE","PROPOSITION","NEGOCIATION","GAGNE","EN_MISSION","TERMINE","PERDU")
 FIELDS={"company":180,"contact":120,"email":254,"title":180,"mode":20,"skills":1000,
@@ -1197,9 +1198,10 @@ def handle(h,connect,method):
             sort=query.get('sort',['followup'])[0]
             if sort not in ('followup','score'): raise ValueError()
         except ValueError: return h.json_response(400,{"error":"Filtre invalide."})
-        where=" WHERE (?='' OR o.status=?) AND (instr(lower(o.company),lower(?))>0 OR instr(lower(o.title),lower(?))>0 OR instr(lower(o.skills),lower(?))>0)"
-        args=(status,status,q,q,q)
+        where=" WHERE (?='' OR o.status=?) AND found(?,o.company,o.title,o.skills)"
+        args=(status,status,text_search.fold(q))
         with connect() as db:
+            text_search.register(db)
             db.row_factory=sqlite3.Row
             total=db.execute("SELECT count(*) FROM opportunities o"+where,args).fetchone()[0]
             if sort=='score' and total>SCORE_SORT_LIMIT:return h.json_response(400,{'error':'Tri par score limité à %d dossiers : précisez les filtres.'%SCORE_SORT_LIMIT})

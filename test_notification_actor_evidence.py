@@ -9,7 +9,7 @@ class NotificationActorEvidenceTests(unittest.TestCase):
         s = BusinessServer(self)
         first = s.session("ADMIN")
         second = s.session("DIRECTION")
-        forbidden = s.session("COMMERCIAL")
+        forbidden, other_domain = s.session("CONTROLE"), s.session("COMMERCIAL")
         ident = str(uuid.uuid4())
         with s.db() as db, db:
             db.execute("INSERT INTO notifications(id,kind,entity_id,due,priority,label,details) VALUES(?,?,?,?,?,?,?)",
@@ -21,6 +21,7 @@ class NotificationActorEvidenceTests(unittest.TestCase):
             return json.loads(raw)["unread"]
         self.assertEqual((unread(first), unread(second)), (1, 1))
         self.assertEqual(s.call("POST", path, {"id": ident}, session=forbidden)[0], 403)
+        self.assertEqual(s.call("POST", path, {"id": ident}, session=other_domain)[0], 404)
         for _ in range(2):
             self.assertEqual(s.call("POST", path, {"id": ident}, session=first)[0], 200)
         self.assertEqual((unread(first), unread(second)), (0, 1))

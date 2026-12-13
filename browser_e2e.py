@@ -397,6 +397,7 @@ class BrowserTests(unittest.TestCase):
         self.page.locator('#opportunity').select_option(index=1)
         fill('#editor', {'title':'Audit navigateur V81','scope':'Diagnostic fictif','days':'10','rate':'600','daily_cost':'400','valid_until':'2099-01-01','terms':'Recette fictive'})
         self.page.locator('#editor [name=currency]').select_option('EUR')
+        self.assertEqual(self.page.locator('#editor [name=status] option').evaluate_all('(nodes) => nodes.map(o => o.value)'),['BROUILLON','PROPOSE'])
         self.page.locator('#editor [name=status]').select_option('PROPOSE')
         self.page.locator('#save').click()
         quote = self.page.locator('#rows tr').filter(has_text='Audit navigateur V81')
@@ -1349,6 +1350,27 @@ class BrowserTests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT priority FROM request_workflow').fetchone()[0], 'HAUTE')
         self.assertEqual(self.errors, [])
 
+    def test_request_conversion_says_what_it_does(self):
+        from test_business_routes import BusinessServer
+        api=BusinessServer(self)
+        form=dict(nom='Contact fictif',org='Client rattaché fictif',email='attach@example.invalid',besoin='Mission en régie',solution='',message='Fictif',consent=True,website='')
+        for _ in range(2):
+            rid=api.ok('POST','/api/requests',form,status=201)['id']
+            api.ok('PATCH','/api/admin/requests/'+rid,dict(status='QUALIFIEE',previous='NOUVELLE'))
+        with api.db() as db, db:db.execute("UPDATE opportunities SET status='PROPOSITION'")
+        self.page.goto(api.origin+'/admin.html')
+        self.page.locator('#token').fill(api.admin_token)
+        self.page.locator('#login-form button, #form button').first.click()
+        row=self.page.locator('#rows tr').first
+        expect(row).to_contain_text('L’opportunité existante garde son statut. Aucune deuxième opportunité.')
+        for width in (360,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),width)
+        row.get_by_role('button',name='Rattacher à l’opportunité CRM').click()
+        expect(self.page.locator('#rows tr').first).to_contain_text('Opportunité CRM : Mission en régie · PROPOSITION')
+        with api.db() as db:self.assertEqual(db.execute('SELECT count(*) FROM opportunities').fetchone()[0],1)
+        self.assertEqual(self.errors, [])
+
     def test_crm_prospect_conversion(self):
         org = self.seed('/api/admin/crm/organizations', {'name':'Prospect V126 fictif','kind':'PROSPECT','country':'Guinée','notes':'Historique'})
         opportunity = {'company':'Prospect V126 fictif','contact':'','email':'','title':'Mission V126','mode':'CONSEIL','skills':'','consultant_id':'','next_action':'','followup':'','notes':'','status':'GAGNE','organization_id':org['id']}
@@ -1610,11 +1632,11 @@ class BrowserTests(unittest.TestCase):
         # Independent business expectations, not derived from the implementation.
         matrix = {
             'DIRECTION': ({'direction','billing','missions','quotes','crm','tenders','alerts'}, {'notifications'}),
-            'COMMERCIAL': ({'consultants'}, {'requests','crm','quotes','tenders'}),
+            'COMMERCIAL': ({'consultants'}, {'requests','crm','quotes','tenders','notifications'}),
             'RH': ({'requests'}, {'consultants','recruitment'}),
-            'PROJET': ({'consultants','quotes'}, {'missions'}),
+            'PROJET': ({'consultants','quotes'}, {'missions','notifications'}),
             'CONTROLE': ({'direction','missions','billing','quotes'}, set()),
-            'COMPTABLE': ({'missions'}, {'billing'}),
+            'COMPTABLE': ({'missions'}, {'billing','notifications'}),
             'AUDITEUR': ({'direction','audit'}, set()),
         }
         pages = {
@@ -1929,6 +1951,57 @@ class BrowserTests(unittest.TestCase):
         expect(self.page.get_by_role('heading',name='Terminées (1)')).to_be_visible()
         self.assertEqual(self.errors, [])
 
+    def test_diary_owner_pages_and_opportunity_search(self):
+        from test_business_routes import BusinessServer
+        api=BusinessServer(self)
+        with api.db() as db, db:
+            for i in range(110):
+                db.execute("INSERT INTO opportunities(id,company,contact,email,title,mode,skills,consultant_id,next_action,followup,notes,status) VALUES(?,?,'','','Titre fictif','CONSEIL','','','','','','PROSPECT')",(f'opp-{i:03}',f'Client {i:03}'))
+                db.execute("INSERT INTO crm_tasks(id,title,kind,due_date,created_by) VALUES(?,?,'APPEL','2020-01-01','qa')",(f'task-{i:03}',f'Tâche {i:03}'))
+            db.execute("UPDATE opportunities SET company='Énergie fictive' WHERE id='opp-109'")
+            for i in range(30):
+                db.execute("INSERT INTO appointments VALUES(?,'opp-000',?,?,?,'PLANIFIE',1,'ancien')",(f'rdv-{i:02}',f'Ancien {i:02}',f'2098-01-01T09:00:{i:02}+00:00',f'2098-01-01T10:00:{i:02}+00:00'))
+        commercial,colleague=api.session('COMMERCIAL'),api.session('COMMERCIAL','collegue')
+        self.context.add_cookies([{'name':'dsig_session','value':commercial,'url':api.origin}])
+        self.page.goto(api.origin+'/appointments.html')
+        expect(self.page.locator('#pages')).to_have_text('Page 1 · 30 rendez-vous')
+        expect(self.page.locator('#rows section')).to_have_count(25)
+        expect(self.page.locator('#opportunity-count')).to_contain_text('100 opportunités proposées sur 110')
+        self.page.locator('#next').click()
+        expect(self.page.locator('#rows section')).to_have_count(5)
+        self.page.locator('#opportunity-search').fill('ENERGIE')
+        choice=self.page.locator('#editor [name=opportunity_id]')
+        expect(choice.locator('option')).to_have_count(1)
+        expect(choice).to_have_value('opp-109')
+        def schedule(title,owner):
+            self.page.locator('#editor [name=owner_id]').select_option(label=owner)
+            for name,value in {'title':title,'starts':'2099-05-01T09:00','ends':'2099-05-01T10:00'}.items():self.page.locator(f'#editor [name={name}]').fill(value)
+            self.page.locator('#editor button').click()
+        schedule('Réunion à moi','Moi')
+        expect(self.page.locator('#notice')).to_have_text('Rendez-vous planifié.')
+        schedule('Réunion en double','Moi')
+        expect(self.page.locator('#notice')).to_contain_text('ce responsable a déjà un rendez-vous')
+        schedule('Réunion du collègue','collegue')
+        expect(self.page.locator('#notice')).to_have_text('Rendez-vous planifié.')
+        self.page.locator('#prev').click()
+        expect(self.page.locator('#rows section').filter(has_text='Réunion du collègue')).to_contain_text('Responsable : collegue')
+        for page in ('appointments.html','taches.html'):
+            self.page.goto(api.origin+'/'+page)
+            expect(self.page.locator('#workspace')).to_be_visible()
+            for width in (360,1440):
+                self.page.set_viewport_size({'width':width,'height':900})
+                self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),(page,width))
+                if os.environ.get('DSIG_SHOTS'):self.page.screenshot(path=f"{os.environ['DSIG_SHOTS']}/{page}-{width}.png",full_page=True)
+        self.page.locator('#view').select_option('team')
+        expect(self.page.get_by_role('heading',name='En retard (110)')).to_be_visible()
+        expect(self.page.locator('.task-list li')).to_have_count(50)
+        self.page.locator('#next').click();self.page.locator('#next').click()
+        expect(self.page.locator('#pages')).to_have_text('Page 3 · 110 tâche(s)')
+        expect(self.page.locator('.task-list li')).to_have_count(10)
+        self.page.goto(api.origin+'/taches.html?opportunity=opp-108')
+        expect(self.page.locator('#task-opportunity')).to_have_value('opp-108')
+        self.assertEqual(self.errors, [])
+
     def test_mobile_shell_and_installable_app(self):
         server.authentication.ATTEMPTS.clear()
         self.activate('commercial.mobile', 'COMMERCIAL')
@@ -1946,7 +2019,7 @@ class BrowserTests(unittest.TestCase):
         expect(toggle).to_be_focused()
         bar=self.page.locator('.app-bottombar')
         expect(bar).to_be_visible()
-        self.assertEqual(bar.locator('a').evaluate_all('(nodes) => nodes.map(a => a.textContent)'), ['Accueil','Tâches','CRM'])
+        self.assertEqual(bar.locator('a').evaluate_all('(nodes) => nodes.map(a => a.textContent)'), ['Accueil','Tâches','CRM','Notifications'])
         expect(bar.locator('a[aria-current="page"]')).to_have_text('Tâches')
         self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'))
         # Service worker: registered, and it never stores API responses (customer data).

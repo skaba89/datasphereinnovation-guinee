@@ -1,6 +1,6 @@
 // Commercial tasks: personal daily list, team view, quick actions. Permissions enforced server-side.
 const $=id=>document.getElementById(id);
-let token='',epoch=0,data=null;
+let token='',epoch=0,data=null,page=1,searchTimer;
 const KINDS={APPEL:'Appel',EMAIL:'E-mail',RELANCE:'Relance',RENDEZ_VOUS:'Rendez-vous',AUTRE:'Autre'};
 const GROUPS=[['late','En retard'],['today','Aujourd’hui'],['upcoming','À venir'],['done','Terminées']];
 const preset=new URLSearchParams(location.search).get('opportunity')||'';
@@ -24,7 +24,7 @@ function render(){
  const root=$('task-groups');root.replaceChildren();
  for(const [bucket,title] of GROUPS){
   const items=data.items.filter(t=>t.bucket===bucket);if(!items.length)continue;
-  const s=el('section');s.append(el('h2','',title+' ('+items.length+')'));
+  const s=el('section');s.append(el('h2','',title+' ('+data.bucket_totals[bucket]+')'));
   const ul=el('ul','task-list');
   for(const t of items){
    const li=el('li',bucket),main=el('div','task-main');
@@ -48,20 +48,23 @@ function render(){
   s.append(ul);root.append(s);
  }
  if(!root.children.length)root.append(el('p','muted',$('state').value==='done'?'Aucune tâche terminée.':'Aucune tâche à faire. Bon travail !'));
+ $('pages').textContent='Page '+page+' · '+data.total+' tâche(s)';$('prev').disabled=page===1;$('next').disabled=page*data.page_size>=data.total;
 }
 
 async function load(){
  const mine=++epoch;
- const d=await api('GET','?view='+$('view').value+'&state='+$('state').value);
+ const chosen=$('task-opportunity').value||(data?'':preset);
+ const d=await api('GET','?'+new URLSearchParams({view:$('view').value,state:$('state').value,page,opportunity_q:$('opportunity-search').value,opportunity:chosen}));
  if(mine!==epoch||!token)return;
+ if(page>1&&!d.items.length){page--;return load()}
  data=d;
  $('task-new').hidden=!d.can_write;
  if(d.can_write){
   const form=$('task-form');
   if(!form.due_date.value)form.due_date.value=d.today;
-  const chosen=$('task-opportunity').value||preset;
   fillSelect($('task-opportunity'),d.opportunities,x=>x.company+' · '+x.title,1);
   $('task-opportunity').value=d.opportunities.some(x=>x.id===chosen)?chosen:'';
+  $('opportunity-count').textContent=d.opportunities_total>d.opportunities.length?d.opportunities.length+' opportunités proposées sur '+d.opportunities_total+' : précisez la recherche.':'';
   const owner=$('task-owner').value;
   const owners=$('task-owner');owners.replaceChildren();
   const option=(value,label)=>{const o=el('option','',label);o.value=value;owners.append(o)};
@@ -87,5 +90,7 @@ $('login-form').onsubmit=async e=>{
  e.preventDefault();token=$('token').value;$('token').value='';
  try{await load();$('login').hidden=true;$('workspace').hidden=false;if(preset&&!$('task-new').hidden)$('task-form').title.focus()}catch(err){token='';notice(err.message)}
 };
-for(const id of ['view','state'])$(id).onchange=()=>load().catch(err=>notice(err.message));
-$('logout').onclick=()=>{epoch++;token='';data=null;for(const id of ['task-kpis','task-groups'])$(id).replaceChildren();$('workspace').hidden=true;$('login').hidden=false;notice('Déconnecté.')};
+for(const id of ['view','state'])$(id).onchange=()=>{page=1;load().catch(err=>notice(err.message))};
+for(const [id,step] of [['prev',-1],['next',1]])$(id).onclick=()=>{page+=step;load().catch(err=>notice(err.message))};
+$('opportunity-search').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{if(token)load().catch(err=>notice(err.message))},350)};
+$('logout').onclick=()=>{epoch++;page=1;token='';data=null;for(const id of ['task-kpis','task-groups'])$(id).replaceChildren();$('workspace').hidden=true;$('login').hidden=false;notice('Déconnecté.')};

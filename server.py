@@ -448,6 +448,7 @@ class Handler(SimpleHTTPRequestHandler):
                         row["ai_triage"] = ai_triage and bool(row["email"]) and row["besoin"] not in request_triage.EXCLUDED_NEEDS
                         row["conversion"] = request_conversion.read(db, row["id"])
                         row["lead"] = lead_automation.read(db, row["id"])
+                        row["conversion_plan"] = None if row["conversion"] else request_conversion.plan(db, row["id"])
                         row["lead_score"] = scores[row["id"]]
             self.json_response(200, {"items": rows, "total": total, "page": page, "counts": counts, "commercial_metrics": metrics, "workflow_owners": owners, "workload": workload, "can_manage_workflow": can_manage, "can_filter_mine": self.role == "COMMERCIAL"})
         else:
