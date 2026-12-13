@@ -28,7 +28,7 @@ Statuts : `VERIFIED` prouvé, `MERGED` dans `main` (ne vaut pas qualification), 
 | V338 Onze SaaS | IN_PROGRESS | dépôts, commits et CI relevés (`SAAS_CATALOG_EVIDENCE_MATRIX.md`) | parcours, captures, approbations |
 | V339 Assistant commercial | MERGED (#898) | aide au tri, décision humaine, désactivée par défaut | testé avec une passerelle **simulée** |
 | V340 AI Gateway | BLOCKED | client, quotas, disjoncteur testés en simulation | aucune instance en service : qualification réelle à faire |
-| V341 Appels d'offres | MERGED, partiel | exigences et matrice de conformité par règles fixes | import PDF, OCR, citations |
+| V341 Appels d'offres | MERGED (exigences) ; IN_REVIEW (PDF) | import PDF et citation de la page, lecture isolée après antivirus | PDF numérisés (OCR), essai sur de vrais dossiers |
 | V342 Services communs | NOT_STARTED | — | dépend de V331 et V340 |
 | V343 Performance | VERIFIED le 12 décembre | 50 utilisateurs avec #887 ; WAL désactivé | à refaire sur le candidat final |
 | V344 Cybersécurité | IN_PROGRESS | matrice des rôles sur toutes les routes, CSRF, isolation, limites par visiteur ; texte piégé sans effet sur les écrans privés (PR V334) | qualification antivirus, test d'intrusion |

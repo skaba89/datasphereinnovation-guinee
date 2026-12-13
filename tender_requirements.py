@@ -1,9 +1,10 @@
 """Tender requirements: rule-based extraction, compliance matrix and human validation (V312).
 
-The pasted text is analysed in memory and never stored. Proposals become requirements only when a
+The pasted text or the PDF (V341) is analysed in memory and never stored; only its page numbers are kept. Proposals become requirements only when a
 person adds them, and a requirement is compliant only when a person records the supporting evidence.
 No model, no external call, no submission.
 """
+import base64
 import json
 import re
 import sqlite3
@@ -13,6 +14,8 @@ from datetime import date
 from urllib.parse import urlsplit
 
 import accounts
+import documents
+import tender_pdf
 
 CATEGORIES = ('PIECE', 'TECHNIQUE', 'FINANCIER', 'DELAI', 'ADMINISTRATIF')
 STATES = ('A_ANALYSER', 'CONFORME', 'PARTIEL', 'NON_CONFORME', 'SANS_OBJET')
@@ -43,6 +46,13 @@ def schema(db):
         mandatory INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'A_ANALYSER', evidence TEXT NOT NULL DEFAULT '',
         reviewer TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 1,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, reviewed_at TEXT NOT NULL DEFAULT '')''')
+    # V341: page of the source document (additive column; older images ignore it).
+    if 'page' not in {row[1] for row in db.execute('PRAGMA table_info(tender_requirements)')}:
+        with db:
+            # Another connection may have migrated since the check: look again under the write lock.
+            db.execute('BEGIN IMMEDIATE')
+            if 'page' not in {row[1] for row in db.execute('PRAGMA table_info(tender_requirements)')}:
+                db.execute('ALTER TABLE tender_requirements ADD COLUMN page INTEGER')
     db.execute('CREATE INDEX IF NOT EXISTS tender_requirements_tender ON tender_requirements(tender_id)')
     db.execute('''CREATE TABLE IF NOT EXISTS tender_requirement_events(
         id INTEGER PRIMARY KEY, requirement_id TEXT NOT NULL, status TEXT NOT NULL, evidence TEXT NOT NULL,
@@ -58,10 +68,14 @@ def category(text):
     return next((name for name, rule in KINDS if rule.search(text)), 'TECHNIQUE')
 
 
-def extract(text):
-    """Proposed requirements, in document order. A bullet inherits the obligation of the heading above it."""
+def extract(text, pages=None):
+    """Proposed requirements, in document order. A bullet inherits the obligation of the heading above it.
+
+    With `pages` (the text of each page), every proposal names the page it comes from.
+    """
     found, seen, heading = [], set(), None
-    for line in text.splitlines():
+    numbered = [(n, line) for n, page in enumerate(pages, 1) for line in page.splitlines()] if pages else [(None, line) for line in text.splitlines()]
+    for number, line in numbered:
         if not line.strip():
             continue
         bullet = BULLET.match(line)
@@ -85,7 +99,7 @@ def extract(text):
             kind = category(rule)
             if heading and kind == 'TECHNIQUE' and KINDS[0][1].search(heading):
                 kind = 'PIECE'
-            found.append({'label': label, 'category': kind, 'mandatory': not soft})
+            found.append({'label': label, 'category': kind, 'mandatory': not soft} | ({'page': number} if number else {}))
             if len(found) == MAX_ITEMS:
                 return found
     return found
@@ -115,8 +129,8 @@ def inconsistencies(text, tender):
 
 
 def rows(db, tid):
-    return [dict(zip(('id', 'label', 'category', 'mandatory', 'status', 'evidence', 'reviewer', 'version', 'reviewed_at'), row))
-            for row in db.execute('''SELECT id,label,category,mandatory,status,evidence,reviewer,version,reviewed_at
+    return [dict(zip(('id', 'label', 'category', 'mandatory', 'status', 'evidence', 'reviewer', 'version', 'reviewed_at', 'page'), row))
+            for row in db.execute('''SELECT id,label,category,mandatory,status,evidence,reviewer,version,reviewed_at,page
                 FROM tender_requirements WHERE tender_id=? ORDER BY mandatory DESC,category,rowid''', (tid,))]
 
 
@@ -142,8 +156,11 @@ def add(db, tid, v, actor):
         raise ValueError()
     added = 0
     for item in v['items']:
-        if not isinstance(item, dict) or set(item) != {'label', 'category', 'mandatory'} or item['category'] not in CATEGORIES \
+        if not isinstance(item, dict) or set(item) - {'page'} != {'label', 'category', 'mandatory'} or item['category'] not in CATEGORIES \
                 or type(item['mandatory']) is not bool or not isinstance(item['label'], str):
+            raise ValueError()
+        page = item.get('page')
+        if page is not None and (type(page) is not int or not 1 <= page <= tender_pdf.MAX_PAGES):
             raise ValueError()
         label = ' '.join(item['label'].split())
         if not 3 <= len(label) <= MAX_LABEL or any(ord(c) < 32 for c in label):
@@ -151,8 +168,8 @@ def add(db, tid, v, actor):
         if plain(label) in known:
             continue
         known.add(plain(label))
-        db.execute('INSERT INTO tender_requirements(id,tender_id,label,category,mandatory) VALUES(?,?,?,?,?)',
-                   (str(uuid.uuid4()), tid, label, item['category'], int(item['mandatory'])))
+        db.execute('INSERT INTO tender_requirements(id,tender_id,label,category,mandatory,page) VALUES(?,?,?,?,?,?)',
+                   (str(uuid.uuid4()), tid, label, item['category'], int(item['mandatory']), page))
         added += 1
     accounts.event(db, actor, 'EXIGENCES_AJOUTEES', tid)
     return added
@@ -181,6 +198,21 @@ def body(h, limit):
     return json.loads(h.rfile.read(size))
 
 
+def from_pdf(h, connect, oid, tender, content):
+    """Proposals of an uploaded PDF: scanned, read in a bounded process, then forgotten."""
+    data = base64.b64decode(content, validate=True)
+    if not 0 < len(data) <= tender_pdf.MAX_BYTES or not data.startswith(b'%PDF-'):
+        raise tender_pdf.Refused('Choisissez un fichier PDF de 5 Mio au maximum.')
+    if not documents.safe_scan(h, connect, data, oid):
+        return
+    pages, truncated = tender_pdf.pages(data)
+    text = '\n'.join(pages)
+    with connect() as db:
+        accounts.event(db, h.actor, 'EXIGENCES_PDF_ANALYSE', oid)
+    return h.json_response(200, {'proposals': extract(text, pages), 'inconsistencies': inconsistencies(text, tender), 'ai_generated': False, 'stored': False,
+                                 'pages': len(pages), 'truncated': truncated, 'empty_pages': [n for n, page in enumerate(pages, 1) if not page.strip()]})
+
+
 def handle(h, connect, method, action, oid):
     """action: 'matrix' (GET, POST), 'extract' (POST) for a tender; 'review' (PATCH) for a requirement."""
     if not h.admin_authorized():
@@ -206,7 +238,9 @@ def handle(h, connect, method, action, oid):
                 return h.json_response(200, {'title': tender['title'], 'items': items, 'summary': summary(items),
                                              'can_write': accounts.allowed(h.role, 'tenders', 'POST')})
         if action == 'extract':
-            v = body(h, 4 * MAX_TEXT)
+            v = body(h, tender_pdf.MAX_BYTES * 4 // 3 + 4096)
+            if isinstance(v, dict) and set(v) == {'pdf'}:
+                return from_pdf(h, connect, oid, tender, v['pdf'])
             if not isinstance(v, dict) or set(v) != {'text'} or not isinstance(v['text'], str) or not v['text'].strip() or len(v['text']) > MAX_TEXT:
                 raise ValueError()
             return h.json_response(200, {'proposals': extract(v['text']), 'inconsistencies': inconsistencies(v['text'], tender),
@@ -216,6 +250,8 @@ def handle(h, connect, method, action, oid):
             db.execute('BEGIN IMMEDIATE')
             added = add(db, oid, v, h.actor)
         return h.json_response(201, {'added': added})
+    except tender_pdf.Refused as refused:
+        return h.json_response(422, {'error': str(refused)})
     except (ValueError, TypeError, UnicodeError):
         return h.json_response(400, {'error': 'Exigence invalide. Une évaluation demande une justification.'})
     except LookupError:
