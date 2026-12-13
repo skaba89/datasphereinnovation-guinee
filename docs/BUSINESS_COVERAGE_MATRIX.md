@@ -30,6 +30,7 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 |---|---|---|---|---|---|---|---|---|---|
 | Formulaire public | `POST /api/requests` | index, en, expertise | SRV valid_request_persists | F, X, SRV invalid_requests | P | F, R | F (aucune lecture publique) | public_intake_and_catalogue | test_form_fields |
 | Demandes | `requests*` | admin | SRV admin_filter_workflow_and_audit | SRV request_workflow_assignment | P | R | n/a | crm_prospect_conversion | test_lead_automation, test_retention |
+| Aide au tri par IA (V310), désactivée par défaut : suggestion jamais appliquée, décision humaine tracée | `requests/ID/triage` | admin | test_request_triage | test_request_triage (échec, refus, candidatures exclues) | P | test_request_triage (une à la fois, reprise) | n/a | ai_request_triage | test_request_triage, effacement compris |
 | Authentification, MFA, sessions | `/api/auth/*` | connexion | SRV mfa_and_shared_session | S | SRV login_session_committed | S | S | admin_mfa_all_modules | test_rec_named_auth / session_lifecycle |
 | Comptes et rôles | `accounts` | accounts | SRV named_accounts | SRV account_deletion_and_archive | — | S (activation) | n/a | account_lifecycle | test_rec_rbac_matrix |
 | Audit | `audit` | audit | B audit_read | SRV (filtres) | — | — | n/a | admin_mfa_all_modules | B |
