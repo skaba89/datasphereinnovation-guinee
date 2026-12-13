@@ -1,6 +1,7 @@
 // Public theme registry. No secrets, network calls or application dependencies.
-// origine: navy and teal of the historical public site (production dsig-public e9cfe4a7), restored by decision of 2 Dec 2026.
-export const defaultPalette='origine';
+// violet: official DSIG violet and gold identity (#437), default again by decision of 13 Dec 2026. It is the family served by
+// production e9cfe4a7 (#350950 header, violet buttons), measured on the live site. origine (navy and teal, #745) stays selectable.
+export const defaultPalette='violet';
 export const palettes=Object.freeze(Object.fromEntries(Object.entries({
  origine:{night:'#101F36',primary:'#0F776B',accent:'#087F79',gold:'#56E2BE',surface:'#F5F4EF'},
  violet:{night:'#350950',primary:'#4A1590',accent:'#622A96',gold:'#C6A467',surface:'#F3EFFB'},
