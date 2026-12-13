@@ -4,6 +4,7 @@ from datetime import date
 from decimal import Decimal
 from urllib.parse import urlsplit,parse_qs
 import billing
+import text_search
 import reporting
 
 CURRENCIES=('GNF','XOF','EUR','USD')
@@ -44,7 +45,7 @@ def handle(h,connect,method):
             page_size=int(query.get('page_size',['25'])[0])
             if page_size not in (10,25,50):raise ValueError()
         except ValueError:return h.json_response(400,{'error':'Page invalide.'})
-        search=query.get('q',[''])[0].strip().casefold()
+        search=text_search.fold(query.get('q',[''])[0])
         if len(search)>180:return h.json_response(400,{'error':'Filtre invalide.'})
         with connect() as db:
             db.row_factory=sqlite3.Row;db.execute('BEGIN')

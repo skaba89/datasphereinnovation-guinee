@@ -1,5 +1,6 @@
 """Local-only DSIG request intake; no mail or external integrations."""
 import argparse
+import text_search
 import csv
 import hmac
 import json
@@ -381,8 +382,8 @@ class Handler(SimpleHTTPRequestHandler):
             need = query.get("besoin", [""])[0]
             if need and need not in NEEDS:
                 return self.json_response(400, {"error": "Type de demande invalide."})
-            where = "WHERE (? = '' OR status = ?) AND (? = '' OR besoin = ?) AND (instr(lower(nom), lower(?)) > 0 OR instr(lower(org), lower(?)) > 0 OR instr(lower(email), lower(?)) > 0 OR instr(lower(solution), lower(?)) > 0 OR instr(lower(besoin), lower(?)) > 0)"
-            args = (status, status, need, need, search, search, search, search, search)
+            where = "WHERE (? = '' OR status = ?) AND (? = '' OR besoin = ?) AND found(?,nom,org,email,solution,besoin)"
+            args = (status, status, need, need, text_search.fold(search))
             period = query.get("period", ["all"])[0]
             if period not in ("all", "30", "90"):
                 return self.json_response(400, {"error": "Période invalide."})
@@ -410,6 +411,7 @@ class Handler(SimpleHTTPRequestHandler):
                     where += " AND status NOT IN ('GAGNEE','PERDUE') AND EXISTS (SELECT 1 FROM request_workflow WHERE request_id=requests.id AND due_date<>'' AND due_date<date('now'))"
             with connect() as db:
                 db.row_factory = sqlite3.Row
+                text_search.register(db)
                 counts = dict((x["status"], x["n"]) for x in db.execute("SELECT status,count(*) n FROM requests GROUP BY status"))
                 total = db.execute("SELECT count(*) FROM requests " + where, args).fetchone()[0]
                 rows = [dict(x) for x in db.execute("SELECT * FROM requests " + where + " ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?", (*args, page_size, (page-1)*page_size))]

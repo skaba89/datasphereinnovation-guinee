@@ -1,5 +1,6 @@
 """Private consultant register for local acceptance testing."""
 import json
+import text_search
 import re
 import sqlite3
 import uuid
@@ -55,10 +56,10 @@ def handle(h,connect,method):
             if status and status not in STATUSES: raise ValueError()
         except ValueError:
             return h.json_response(400,{"error":"Filtre invalide."})
-        where=" WHERE (?='' OR status=?) AND (instr(lower(name),lower(?))>0 OR instr(lower(role),lower(?))>0 OR instr(lower(skills),lower(?))>0 OR instr(lower(location),lower(?))>0)"
-        args=(status,status,q,q,q,q)
+        where=" WHERE (?='' OR status=?) AND found(?,name,role,skills,location)"
+        args=(status,status,text_search.fold(q))
         with connect() as db:
-            db.row_factory=sqlite3.Row
+            db.row_factory=sqlite3.Row;text_search.register(db)
             total=db.execute("SELECT count(*) FROM consultants"+where,args).fetchone()[0]
             rows=[dict(row) for row in db.execute("SELECT * FROM consultants"+where+" ORDER BY name,id LIMIT ? OFFSET ?",(*args,page_size, (page-1)*page_size))]
             counts=dict(db.execute("SELECT status,count(*) FROM consultants GROUP BY status").fetchall())

@@ -5,6 +5,7 @@ from datetime import date
 from decimal import Decimal
 from urllib.parse import parse_qs,urlsplit
 import credit_notes
+import text_search
 import missions
 import reconciliation
 
@@ -62,12 +63,12 @@ def consolidation(h,connect):
     if not h.admin_authorized():return
     today=date.today().isoformat()
     try:
-        q=parse_qs(urlsplit(h.path).query);year=q.get('year',[today[:4]])[0];page=int(q.get('page',['1'])[0]);search=q.get('q',[''])[0].strip().casefold();fmt=q.get('format',['json'])[0]
+        q=parse_qs(urlsplit(h.path).query);year=q.get('year',[today[:4]])[0];page=int(q.get('page',['1'])[0]);search=text_search.fold(q.get('q',[''])[0]);fmt=q.get('format',['json'])[0]
         if len(year)!=4 or not year.isascii() or not year.isdigit() or not 2000<=int(year)<=2099 or not 1<=page<=10000 or len(search)>120 or fmt not in ('json','csv'):raise ValueError()
     except ValueError:return h.json_response(400,{'error':'Filtre invalide.'})
     with connect() as db:
         db.execute('BEGIN');rows,annual=consolidated(db,year,today)
-    rows=[r for r in rows if search in ' '.join(str(v) for v in r.values()).casefold()]
+    rows=[r for r in rows if search in text_search.fold(' '.join(str(v) for v in r.values()))]
     if fmt=='json':return h.json_response(200,{'year':year,'as_of':today,'annual':annual,'items':rows[(page-1)*10:page*10],'total':len(rows),'page':page})
     output=io.StringIO();writer=csv.DictWriter(output,fieldnames=('period','currency',*FLOW_FIELDS,'received','outflows','net_flow'),delimiter=';');writer.writeheader();writer.writerows(rows)
     body=output.getvalue().encode('utf-8-sig');h.send_response(200);h.send_header('Content-Type','text/csv; charset=utf-8');h.send_header('Content-Disposition',f'attachment; filename="consolidation-{year}.csv"');h.send_header('Cache-Control','no-store');h.send_header('Content-Length',str(len(body)));h.end_headers();h.wfile.write(body)

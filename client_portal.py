@@ -1,5 +1,6 @@
 """Client-only read projections and support intake, scoped by the session's organization."""
 import json
+import text_search
 import sqlite3
 import time
 from datetime import date
@@ -142,7 +143,7 @@ def handle(h,connect,method):
         query=parse_qs(urlsplit(h.path).query,keep_blank_values=True)
         if set(query)-{'kind','page','q'} or any(len(v)!=1 for v in query.values()):raise ValueError()
         if method=='POST' and query:raise ValueError()
-        kind=query.get('kind',['contracts'])[0];page=int(query.get('page',['1'])[0]);q=query.get('q',[''])[0].strip().casefold()
+        kind=query.get('kind',['contracts'])[0];page=int(query.get('page',['1'])[0]);q=text_search.fold(query.get('q',[''])[0])
         if kind not in ('contracts','subscriptions','invoices','tickets','documents') or not 1<=page<=10000 or len(q)>120:raise ValueError()
         if method=='POST':
             size=int(h.headers.get('Content-Length','0'))
@@ -158,7 +159,7 @@ def handle(h,connect,method):
         org=bound_organization(db,h)
         if not org:return h.json_response(403,{'error':'Rattachement client ou session invalide.'})
         if method=='GET':
-            items=[r for r in records(db,org['id'],kind) if q in ' '.join(str(v) for v in r.values()).casefold()]
+            items=[r for r in records(db,org['id'],kind) if q in text_search.fold(' '.join(str(v) for v in r.values()))]
             result={'organization':org['name'],'items':items[(page-1)*10:page*10],'total':len(items),'page':page}
             if kind=='invoices':
                 totals={}

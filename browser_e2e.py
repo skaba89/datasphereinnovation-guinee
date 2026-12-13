@@ -7,6 +7,7 @@ import threading
 import time
 import unittest
 import subprocess
+from datetime import date
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -1931,6 +1932,60 @@ class BrowserTests(unittest.TestCase):
             self.assertFalse(self.page.evaluate('document.documentElement.scrollWidth>innerWidth+1'), (name, width))
             if os.environ.get('DSIG_SHOTS'):
                 self.page.locator(target).screenshot(path=f"{os.environ['DSIG_SHOTS']}/{name}-{width}.png")
+
+    def test_stored_markup_stays_text_on_every_private_page(self):
+        """Markup stored in every free-text column is shown as text: no element, no script, no blocked attempt."""
+        from test_business_routes import BusinessServer
+        api = BusinessServer(self)
+        chain = api.chain('xss')
+        day = '2020-02-01'
+        api.ok('POST', '/api/admin/billing/expenses', dict(reference='D', currency='EUR', amount='5', paid_date=day, category='AUTRE', description='D', mission_id=chain['mission']), status=201)
+        api.ok('POST', '/api/admin/billing/payments', dict(invoice_id=chain['invoice'], reference='P', amount='10', paid_date=day), status=201)
+        client = api.session('CLIENT', 'client.xss', organization=chain['organization'])
+        ticket = api.ok('POST', '/api/admin/client-portal', dict(title='T', description='D'), client, 201)['id']
+        api.ok('POST', f'/api/admin/client-portal/tickets/{ticket}/messages', dict(body='M'), client, 201)
+        people = {'admin': api.session('ADMIN', 'admin.xss'), 'client': client, 'consultant': api.session('CONSULTANT', 'consultant.xss', consultant=chain['consultant'])}
+        free = {'name', 'company', 'contact', 'title', 'skills', 'next_action', 'notes', 'role', 'location', 'experience', 'availability', 'scope', 'terms', 'evidence', 'description',
+                'reference', 'contract_ref', 'nom', 'org', 'solution', 'message', 'telephone', 'client', 'owner', 'body', 'request_text', 'reply', 'details', 'label', 'reason', 'comment'}
+        mark = '"><img data-xss src=x onerror="window.xss=1"><script data-xss>window.xss=1</script><a data-xss href="javascript:window.xss=1">'
+        poisoned = set()
+        with api.db() as db, db:
+            db.execute("INSERT INTO requests(id,nom,org,email,besoin,solution,message) VALUES('11111111-1111-4111-8111-111111111111','N','O','n@example.invalid','Autre demande','S','M')")
+            db.execute("INSERT INTO requests(id,nom,org,email,besoin,solution,message) VALUES('22222222-2222-4222-8222-222222222222','N','O','n@example.invalid','Candidature spontanée','S','M')")
+            db.execute("INSERT INTO tenders(id,title,client,reference,deadline,owner,notes,currency,budget) VALUES('33333333-3333-4333-8333-333333333333','T','C','R','2099-01-01','O','N','EUR','')")
+            db.commit()
+            server.notifications.run(db, date.today())
+            for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchall():
+                if table in ('accounts', 'credentials', 'mfa', 'sessions'):
+                    continue
+                for column in free & {c[1] for c in db.execute(f'PRAGMA table_info("{table}")')}:
+                    # rowid keeps unique columns unique.
+                    if db.execute(f'UPDATE "{table}" SET "{column}"=? || rowid', (mark,)).rowcount:
+                        poisoned.add((table, column))
+        self.assertGreaterEqual(len(poisoned), 40, sorted(poisoned))
+        self.context.add_init_script("window.blocked=[];addEventListener('securitypolicyviolation',e=>blocked.push(e.violatedDirective+' '+e.blockedURI))")
+        pages = {'client': ['client-portal'], 'consultant': ['my-activity'], 'admin': sorted(
+            x.stem for x in Path('dist').glob('*.html') if 'id="workspace"' in x.read_text(encoding='utf-8') or x.stem in ('admin', 'audit', 'rapport', 'modeles-email'))}
+        pages['admin'] = [x for x in pages['admin'] if x not in ('client-portal', 'my-activity', 'connexion')] + ['client']
+        shown = set()
+        for person, names in pages.items():
+            self.context.clear_cookies()
+            self.context.add_cookies([{'name': 'dsig_session', 'value': people[person], 'url': api.origin}])
+            for name in names:
+                with self.subTest(page=name):
+                    self.page.goto(f'{api.origin}/{name}.html' + (f"?id={chain['organization']}" if name == 'client' else ''))
+                    self.page.wait_for_load_state('networkidle')
+                    self.page.evaluate("document.querySelectorAll('details').forEach(d=>{d.open=true})")
+                    self.page.wait_for_load_state('networkidle')
+                    self.assertEqual(self.page.evaluate("[document.querySelectorAll('[data-xss]').length,window.xss??null,blocked]"), [0, None, []])
+                    if self.page.evaluate("document.documentElement.textContent.includes('data-xss') || [...document.querySelectorAll('input,textarea')].some(e=>e.value.includes('data-xss'))"):
+                        shown.add(name)
+        self.assertEqual(self.errors, [])
+        # The check means something only where stored text is really displayed.
+        self.assertLessEqual({'admin', 'alerts', 'billing', 'client', 'client-portal', 'consultants', 'crm', 'documents', 'missions', 'my-activity', 'notifications',
+                              'quotes', 'recruitment', 'support', 'tenders'}, shown)
+        # Control: the same text inserted as HTML is detected.
+        self.assertGreater(self.page.evaluate("t=>{document.body.insertAdjacentHTML('beforeend',t);return document.querySelectorAll('[data-xss]').length}", mark), 0)
 
     def test_anonymous_private_routes_and_crm_workspace(self):
         # A public static shell must not grant access to private records.
