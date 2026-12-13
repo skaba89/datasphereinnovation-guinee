@@ -5,11 +5,11 @@ import sqlite3
 import uuid
 import calendar
 import accounts
-import commercial_followups
 import lead_scoring
 from decimal import Decimal, ROUND_HALF_UP
 from datetime import date, timedelta
 from urllib.parse import parse_qs, urlsplit
+import commercial_followups
 
 STATUSES=("PROSPECT","QUALIFIE","PROPOSITION","NEGOCIATION","GAGNE","EN_MISSION","TERMINE","PERDU")
 FIELDS={"company":180,"contact":120,"email":254,"title":180,"mode":20,"skills":1000,
