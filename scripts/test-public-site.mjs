@@ -162,6 +162,8 @@ try{
    const en=html.includes('<html lang="en"');
    for(const target of [en?'/en.html#services':'/#services',en?'/offers-saas.html':'/offres-saas.html',en?'/offers.html':'/offres.html',en?'/sectors.html':'/secteurs.html',en?'/blog-en.html':'/blog.html',en?'/en.html#contact':'/#contact'])assert(header.includes('href="'+target+'"'),url+' missing '+target);
    assert(html.includes('<footer class="public-editorial-footer">'));
+   // The base mobile menu is a column: the editorial links must stay on compact rows above the content.
+   assert(read(html.match(/href="\/(public-[a-f0-9]+\.css)"/)[1]).includes('.public-editorial-header nav{position:static;display:flex;flex-flow:row wrap;'),url+' mobile navigation');
   }
   if(url.startsWith('/expertise-')){
    assert(html.includes('class="corporate-expertise"'));
