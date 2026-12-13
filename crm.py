@@ -5,10 +5,12 @@ import sqlite3
 import uuid
 import calendar
 import accounts
+import price_grid
 import lead_scoring
 from decimal import Decimal, ROUND_HALF_UP
 from datetime import date, timedelta
 from urllib.parse import parse_qs, urlsplit
+import commercial_followups
 
 STATUSES=("PROSPECT","QUALIFIE","PROPOSITION","NEGOCIATION","GAGNE","EN_MISSION","TERMINE","PERDU")
 FIELDS={"company":180,"contact":120,"email":254,"title":180,"mode":20,"skills":1000,
@@ -1062,6 +1064,7 @@ def saas_offers(h,connect,method):
                 history=[dict(e) for e in db.execute('SELECT version,status,actor,evidence,created_at FROM saas_offer_events WHERE offer_id=? ORDER BY version',(row['id'],))]
                 row['history']=history;row['status']=history[-1]['status'] if history else 'BROUILLON';row['version']=history[-1]['version'] if history else 1
                 row['actions']=saas_actions(row['status'],row['valid_until'],h.role)
+                row['price_check']=price_grid.check(db,row['inputs'],date.today().isoformat()) if row['status']=='BROUILLON' else None
                 subscription=db.execute('SELECT id FROM saas_subscriptions WHERE offer_id=?',(row['id'],)).fetchone()
                 row['subscription_id']=subscription[0] if subscription else None
                 row['can_register_subscription']=h.role=='ADMIN' and row['status']=='ACCEPTEE' and not subscription
@@ -1205,6 +1208,8 @@ def handle(h,connect,method):
             match=db.execute("SELECT status FROM consultants WHERE id=?",(values["consultant_id"],)).fetchone()
             if not match: return h.json_response(400,{"error":"Consultant introuvable."})
         if method=="POST":
+            if commercial_followups.duplicate(db,values,organization_id):
+                return h.json_response(409,{'error':'Une opportunité ouverte porte déjà ce titre pour ce client. Complétez-la ou changez le titre.'})
             oid=str(uuid.uuid4())
             db.execute("INSERT INTO opportunities(id,"+",".join(keys)+") VALUES("+",".join("?" for _ in range(len(keys)+1))+")",(oid,*values.values()))
             version=1
