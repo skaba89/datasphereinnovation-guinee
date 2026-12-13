@@ -3,6 +3,7 @@ from datetime import date
 import json
 import sqlite3
 import uuid
+import tender_requirements
 from tender_assistant import prepare_brief
 from urllib.parse import parse_qs, urlsplit
 
@@ -109,6 +110,8 @@ def handle(handler, connect, method):
                 return handler.json_response(404, {"error": "Appel d’offres introuvable."})
             if row[0] != version:
                 return handler.json_response(409, {"error": "Dossier modifié. Actualisez."})
+            if values["stage"] == "DEPOSE" and (waiting := tender_requirements.unreviewed(db, tid)):
+                return handler.json_response(409, {"error": f"Dépôt impossible : {waiting} exigence(s) obligatoire(s) à évaluer."})
             version += 1
             db.execute("UPDATE tenders SET "+",".join(k+"=?" for k in columns)+",version=? WHERE id=?",(*values.values(),version,tid))
         else:
