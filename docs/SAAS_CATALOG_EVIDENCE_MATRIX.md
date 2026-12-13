@@ -47,7 +47,7 @@ Contrôles GitHub du dernier commit de `main`. Une CI verte ne prouve ni les fon
 | Rights360 Africa | `rights360-africa` | `dd935aff` | 5/5 |
 | Adressage intelligent | `guinea-address-360` | `c744434d` | 22/22 |
 
-La correspondance entre nom commercial et dépôt est déduite du contenu des dépôts : à confirmer.
+La correspondance entre nom commercial et dépôt est confirmée par DSIG pour FretSignal et DossierGO. Les autres sont déduites du contenu des dépôts : à confirmer.
 
 ## Noms commerciaux au 13 décembre 2026
 
@@ -58,8 +58,8 @@ Décision du responsable. Les slugs, adresses et dépôts ne changent pas. Les f
 | Académie Guinéenne | `gestion-scolaire-pro` | Gestion Scolaire Pro | Instance en ligne, titrée « Academy Guinée » | Graphie unique du nom |
 | Kora Finance | `kora-finance` | inchangé | Instance en ligne | Offre commerciale |
 | MineFleet360 | `minefleet-360` | MineFleet 360 | Instance en ligne, titrée « MINEFLEET 360 » | Offre commerciale |
-| FretSignal | `logistiq-360-africa` | LogistiQ 360 Africa | Aucune instance joignable constatée | Correspondance avec ce produit : nom absent des dépôts |
-| DossierGO | `tender360-africa` | Tender360 Africa | Aucune instance joignable constatée | Correspondance avec ce produit : nom absent des dépôts |
+| FretSignal | `logistiq-360-africa` | LogistiQ 360 Africa | Aucune instance joignable constatée | Rien : correspondance confirmée par DSIG le 13 décembre 2026 |
+| DossierGO | `tender360-africa` | Tender360 Africa | Aucune instance joignable constatée | Rien : correspondance confirmée par DSIG le 13 décembre 2026 |
 
 Une instance en ligne ne prouve pas une disponibilité commerciale : l'état affiché reste « non vérifié » jusqu'à une décision enregistrée.
 
