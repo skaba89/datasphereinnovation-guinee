@@ -295,7 +295,6 @@ function publicForm(lang,contact){
   field(t('Nom et prénom','Full name'),'<input name="nom" required maxlength="120" autocomplete="name">')+
   field(t('Entreprise / organisation','Company / organisation'),'<input name="org" required maxlength="180" autocomplete="organization">')+
   field(t('E-mail','Email'),'<input name="email" type="email" required maxlength="254" autocomplete="email">')+
-  field(t('Téléphone / WhatsApp <small>(facultatif)</small>','Phone / WhatsApp <small>(optional)</small>'),'<input name="telephone" type="tel" maxlength="30" autocomplete="tel" inputmode="tel" pattern="\\+?[0-9][0-9 \\(\\)\\.\\-]{5,28}">')+
   field(t('Type de demande','Type of request'),'<select name="besoin" required>'+publicNeeds.map(([value,fr,english])=>'<option value="'+esc(value)+'">'+esc(en?english:fr)+'</option>').join('')+'</select>')+
   field(t('Sujet <small>(facultatif)</small>','Subject <small>(optional)</small>'),'<input name="solution" maxlength="160">')+
   field('Message','<textarea name="message" rows="5" required maxlength="4000"></textarea>')+

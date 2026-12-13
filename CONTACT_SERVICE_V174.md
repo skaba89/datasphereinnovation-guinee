@@ -79,7 +79,7 @@ python scripts/preview_public_contact.py      # http://127.0.0.1:8095/offres-saa
 
 Écoute sur la boucle locale uniquement, avec le vrai code du service, une clé et une base jetables et une boîte de test. Aucun prestataire d'e-mail ni CRM n'est appelé. Les mentions juridiques y sont fictives et marquées comme telles : cet aperçu n'est pas publiable, et l'export public refuse toujours le formulaire tant qu'un champ juridique manque.
 
-Les pages d'offres mènent au formulaire prérempli (`/?offre=saas&demande=devis#request`) et gardent le lien e-mail. Le sujet est transmis dans le champ existant `solution`.
+Les pages d'offres mènent au formulaire prérempli (`/?offre=saas&demande=devis#request`) et gardent le lien e-mail. Le sujet est transmis dans le champ existant `solution`. Le formulaire public ne demande pas de numéro de téléphone ; le service garde ce champ facultatif, partagé avec l'application.
 
 ## Vérification
 

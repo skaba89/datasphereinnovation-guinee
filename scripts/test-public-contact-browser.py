@@ -73,13 +73,14 @@ class PublicContactTests(unittest.TestCase):
                 prefilled = page.locator('[name=solution]').input_value()
                 self.assertTrue(prefilled if subject is None else prefilled == subject)
                 self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth-innerWidth'), 0)
-                self.assertEqual(page.locator('input[type=file]').count(), 0)
+                self.assertEqual(page.locator('input[type=file], input[type=tel], [name=telephone]').count(), 0)
                 self.fill(page)
                 page.locator('#request [type=submit]').click()
                 expect(page.locator('#request-status')).to_contain_text(received)
                 request, = self.stored()
                 self.assertIn(request['id'], page.locator('#request-status').inner_text())
                 self.assertEqual((request['besoin'], request['solution'], request['org']), (need, prefilled, 'Organisation fictive'))
+                self.assertEqual(request['telephone'], '')
                 # Test mailbox: one internal notification, without personal data. No CRM transfer.
                 self.assertEqual(self.site.notify(), {'sent': 1, 'retry': 0, 'failed': 0})
                 self.assertIn(request['id'], self.site.mailbox[0]['text'])
@@ -100,7 +101,7 @@ class PublicContactTests(unittest.TestCase):
     def test_keyboard_only(self):
         page = self.open('?offre=saas&demande=devis#request')
         page.locator('[name=nom]').focus()
-        for value in ('Awa Fictive', 'Organisation fictive', 'awa@example.invalid', '', None, None, 'Besoin fictif'):
+        for value in ('Awa Fictive', 'Organisation fictive', 'awa@example.invalid', None, None, 'Besoin fictif'):
             if value:
                 page.keyboard.type(value)
             page.keyboard.press('Tab')
