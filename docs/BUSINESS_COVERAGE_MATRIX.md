@@ -47,10 +47,12 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 | Activité consultant | `my-activity` | my-activity | T | T | — | — | T | consultant_scope | test_rec_object_isolation |
 | Créances, jalons, échéancier | `billing/*` | billing | SRV end_to_end_prospect_to_paid | SRV mission_lifecycle | P | K | T | fixed_price_milestones | test_rec_billing_payment |
 | Paiements | `billing/payments` | billing | id. | X (référence) | P | K (double, partiel, référence) | T | browser_prospect_to_paid | B finance |
+| Correction d'encaissement (V328), prestations et SaaS : contre-écriture demandée puis validée par une autre personne | `billing/payment-corrections` | billing | test_treasury_corrections | test_treasury_corrections (montant, devise, solde, refus) | — | test_treasury_corrections (validations simultanées) | T (matrice des rôles) | payment_correction_and_suspended_subscription | test_treasury_corrections |
+| Suspension SaaS (V329) : hors MRR actif, aucune préparation pour une période débutant pendant la suspension | `crm/saas-subscriptions*` | crm, direction | test_treasury_corrections | test_treasury_corrections | — | K (version) | n/a | payment_correction_and_suspended_subscription | test_treasury_corrections |
 | Avoirs sur créances | `billing/credit-notes` | billing, client-portal | test_credit_notes | test_credit_notes (dépassement, devise, référence) | — | test_credit_notes (avoirs simultanés) | test_credit_notes | — | test_credit_notes |
 | Relances | `billing/reminders` | billing | SRV | test_billing_automation | — | — | n/a | — | test_quote_followups |
 | Étapes commerciales sans suite, doublons | `notifications`, `crm` | crm | test_commercial_followups | X (doublon) | — | — | n/a | duplicate_opportunity_and_followup_reminder | — |
-| Décaissements, trésorerie | `billing/expenses`, `planned-expenses` | billing | SRV finance_page_sizes | SRV mission_lifecycle | — | — | n/a | fixed_price_milestones | B finance |
+| Décaissements, trésorerie (prestations et SaaS) | `billing/expenses`, `planned-expenses` | billing | SRV finance_page_sizes, test_treasury_corrections | SRV mission_lifecycle | — | — | n/a | fixed_price_milestones | B finance |
 | Rapprochement | `billing/reconciliation` | billing, direction | test_rec_reconciliation (handler) | id. (quatre yeux) | — | — | n/a | — | B finance |
 | SaaS : offres, abonnements, factures | `crm/saas-*`, `billing/saas-*` | crm, billing | SRV saas_offer_lifecycle | SRV saas_billing_boundaries | — | — | test_rec_saas_isolation | saas_offer_draft | SRV |
 | Changement d'offre SaaS | `crm/saas-subscriptions/ID/change` | crm | test_saas_changes | test_saas_changes | P | K (version) | T (matrice des rôles) | saas_offer_change | — |

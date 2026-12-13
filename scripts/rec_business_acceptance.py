@@ -452,8 +452,9 @@ class Acceptance:
         def cash():
             totals = self.c.json(api, s)['totals']
             rows = self.c.json(api + '/expenses', s)['cash']
-            return (all(D(r['received']) - D(r['outflows']) == D(r['net_flow']) for r in rows)
-                    and {r['currency']: D(r['received']) for r in rows if D(r['received'])}
+            return (all(D(r['received']) - D(r['outflows']) == D(r['net_flow'])
+                        and D(r['received']) == D(r['mission_received']) + D(r['saas_received']) for r in rows)
+                    and {r['currency']: D(r['mission_received']) for r in rows if D(r['mission_received'])}
                     == {c: D(t['paid']) for c, t in totals.items() if D(t['paid'])})
         p('cash', cash)
 

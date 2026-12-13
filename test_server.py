@@ -1084,7 +1084,7 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(json.loads(self.request('GET',budget+'?q=bud-002',headers=auth)[1])['total'],1)
         self.assertEqual(json.loads(self.request('GET',budget+'?q=absent',headers=auth)[1])['total'],0)
         cash=json.loads(self.request('GET',expenses,headers=auth)[1])['cash']
-        self.assertEqual(cash,[{'currency':'EUR','received':'100','outflows':'80','net_flow':'20'},{'currency':'GNF','received':'0','outflows':'1000','net_flow':'-1000'}])
+        self.assertEqual(cash,[{'currency':'EUR','received':'100','mission_received':'100','saas_received':'0','outflows':'80','commissions_outside':'0','net_flow':'20'},{'currency':'GNF','received':'0','mission_received':'0','saas_received':'0','outflows':'1000','commissions_outside':'0','net_flow':'-1000'}])
         control=json.loads(self.request('GET','/api/admin/direction',headers=auth)[1])['controlling']
         self.assertEqual(control['cash'],cash)
         contract=next(x for x in control['missions'] if x['mission_id']==mid)

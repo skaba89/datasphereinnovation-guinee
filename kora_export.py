@@ -18,7 +18,7 @@ def export_receivables(db):
         value=Decimal(amount)
         if not value.is_finite() or value<=0 or date.fromisoformat(due).isoformat()!=due:
             raise ValueError("invalid receivable")
-        paid=sum((Decimal(r[0]) for r in db.execute("SELECT amount FROM payments WHERE invoice_id=?",(ident,))),Decimal(0))
+        paid=credit_notes.paid(db,ident)
         credit=credit_notes.credited(db,ident)
         if not paid.is_finite() or not credit.is_finite() or paid<0 or credit<0 or paid+credit>value:
             raise ValueError("invalid balance")

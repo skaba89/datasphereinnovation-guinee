@@ -8,7 +8,7 @@ import credit_notes
 import missions
 import reconciliation
 
-FIELDS=('period','currency','worked','billable','validated_revenue','validated_cost','margin','invoiced','received','outflows','net_flow')
+FIELDS=('period','currency','worked','billable','validated_revenue','validated_cost','margin','invoiced','received','outflows','net_flow','saas_received')
 NUMERIC=FIELDS[2:]
 
 FLOW_FIELDS=('mission_received','saas_received','expenses','commission_paid','commission_overlap','conflicts','reviewed_conflicts')
@@ -20,8 +20,8 @@ def consolidated(db,year,today):
         if day.startswith(year+'-') and day<=today:
             return groups[(day[:7],currency)]
     queries={
-        'mission_received':'''SELECT p.paid_date,q.currency,p.amount FROM payments p JOIN invoices i ON i.id=p.invoice_id JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id''',
-        'saas_received':'''SELECT r.paid_on,p.currency,r.amount FROM saas_receipts r JOIN saas_invoice_register i ON i.id=r.invoice_id JOIN saas_billing_preparations p ON p.subscription_id=i.subscription_id AND p.period_start=i.period_start''',
+        'mission_received':'''SELECT p.paid_date,q.currency,p.amount FROM payment_movements p JOIN invoices i ON i.id=p.invoice_id JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id''',
+        'saas_received':'''SELECT r.paid_on,p.currency,r.amount FROM saas_receipt_movements r JOIN saas_invoice_register i ON i.id=r.invoice_id JOIN saas_billing_preparations p ON p.subscription_id=i.subscription_id AND p.period_start=i.period_start''',
         'expenses':'SELECT paid_date,currency,amount FROM expenses'}
     for key,sql in queries.items():
         for day,currency,amount in db.execute(sql):
@@ -89,8 +89,11 @@ def report(db,start,end):
     for r in db.execute('''SELECT q.currency,j.amount,date(min(e.created_at)) AS day FROM milestones j JOIN billing_events e ON e.entity_id=j.id AND e.event='JALON_VALIDE'
         JOIN missions m ON m.id=j.mission_id JOIN quotes q ON q.id=m.quote_id WHERE j.status='VALIDE' GROUP BY j.id HAVING day BETWEEN ? AND ?''',(start,end)):
         bucket(r['day'],r['currency'])['validated_revenue']+=Decimal(r['amount'])
-    for key,sql in [('invoiced',"SELECT q.currency,i.amount,date(i.created_at) AS day FROM invoices i JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id WHERE date(i.created_at) BETWEEN ? AND ?"),('received',"SELECT q.currency,p.amount,p.paid_date AS day FROM payments p JOIN invoices i ON i.id=p.invoice_id JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id WHERE p.paid_date BETWEEN ? AND ?"),('outflows',"SELECT currency,amount,paid_date AS day FROM expenses WHERE paid_date BETWEEN ? AND ?")]:
+    for key,sql in [('invoiced',"SELECT q.currency,i.amount,date(i.created_at) AS day FROM invoices i JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id WHERE date(i.created_at) BETWEEN ? AND ?"),('received',"SELECT q.currency,p.amount,p.paid_date AS day FROM payment_movements p JOIN invoices i ON i.id=p.invoice_id JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id WHERE p.paid_date BETWEEN ? AND ?"),('outflows',"SELECT currency,amount,paid_date AS day FROM expenses WHERE paid_date BETWEEN ? AND ?")]:
         for r in db.execute(sql,(start,end)):bucket(r['day'],r['currency'])[key]+=Decimal(r['amount'])
+    for r in db.execute('''SELECT p.currency,r.amount,r.paid_on AS day FROM saas_receipt_movements r JOIN saas_invoice_register i ON i.id=r.invoice_id
+        JOIN saas_billing_preparations p ON p.subscription_id=i.subscription_id AND p.period_start=i.period_start WHERE r.paid_on BETWEEN ? AND ?''',(start,end)):
+        for key in ('received','saas_received'):bucket(r['day'],r['currency'])[key]+=Decimal(r['amount'])
     # A credit note reduces the invoiced total of the month it is issued in; past months are not rewritten.
     for r in db.execute('''SELECT q.currency,c.amount,c.issued_date AS day FROM credit_notes c JOIN invoices i ON i.id=c.invoice_id
         JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id WHERE c.issued_date BETWEEN ? AND ?''',(start,end)):
