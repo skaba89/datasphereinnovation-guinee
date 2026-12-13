@@ -9,6 +9,7 @@ import sqlite3
 import sys
 import time
 import uuid
+from contextlib import closing
 import tenders
 import tender_requirements
 import consultants
@@ -90,6 +91,7 @@ def connect(path=None):
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     db = sqlite3.connect(target, timeout=10)
     try:
+        db.execute('PRAGMA synchronous=FULL')  # a confirmed write survives a power cut, in both journal modes
         os.chmod(target, 0o600)
         key = os.path.abspath(target)
         if SCHEMA_READY.get(key) != schema_state(db, target):
@@ -99,6 +101,24 @@ def connect(path=None):
         db.close()
         raise
     return db
+
+
+def apply_journal_mode(path=None):
+    """Set the journal mode once at start-up: it is stored in the database file, so every later connection shares it.
+
+    WAL is opt-in (DSIG_SQLITE_WAL=1); removing the variable and restarting folds the log back into one file.
+    A database held by another process keeps its current mode, which stays safe, and the gap is logged.
+    """
+    wanted = 'wal' if os.environ.get('DSIG_SQLITE_WAL') == '1' else 'delete'
+    with closing(connect(path)) as db:
+        current = db.execute('PRAGMA journal_mode').fetchone()[0]
+        if current != wanted:
+            try:
+                current = db.execute('PRAGMA journal_mode=' + wanted).fetchone()[0]
+            except sqlite3.OperationalError:
+                pass
+            log_event('journal_mode', wanted=wanted, current=current)
+    return current
 
 
 def ensure_schema(db):
@@ -615,6 +635,7 @@ def backup_database(destination):
     try:
         with sqlite3.connect(DB) as source, sqlite3.connect(path) as target:
             source.backup(target)
+            target.execute('PRAGMA journal_mode=DELETE')  # the copy inherits WAL; a backup must be one self-contained file
             if target.execute('PRAGMA integrity_check').fetchone()[0]!='ok':
                 raise ValueError('Contrôle intégrité échoué.')
     except Exception:
@@ -757,6 +778,7 @@ def main():
         return
     with connect():
         pass
+    apply_journal_mode()
     mode=os.environ.get('DSIG_ENV','REC')
     if mode not in ('DEV','REC'):
         raise SystemExit('Production bloquée : validation de sécurité requise.')
