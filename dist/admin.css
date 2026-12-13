@@ -155,7 +155,7 @@ body.app-shell>header>a:not([href="index.html"]){display:none}
 }
 @media print{.app-bottombar,.sidebar-toggle{display:none!important}}
 .section-closed>*:not(.section-head){display:none}
-.section-toggle,.section-toggle:hover{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;margin:0;padding:0;border:0;background:none;box-shadow:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:left}
+.section-toggle,.section-toggle:hover:not(:disabled){display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;margin:0;padding:0;border:0;background:none;box-shadow:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:left}
 .section-toggle:after{content:"+";flex-shrink:0;font-size:24px;line-height:1}
 .section-toggle[aria-expanded=true]:after{content:"−"}
 .section-head,.section-head h2{flex:1 1 100%}
