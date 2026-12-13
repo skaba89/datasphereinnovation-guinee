@@ -42,7 +42,7 @@ class MonitorTests(unittest.TestCase):
                   '/sitemap.xml':'https://dsig-consulting.com/en.html',
                   '/blog.html':'Not found', '/blog-en.html':'Not found'}
         def fixture(path):
-            return (404 if path.startswith('/blog') else 200, bodies[path], 30*86400, 100, '')
+            return (301 if path.startswith('/blog') else 200, bodies[path], 30*86400, 100, '')
         self.assertEqual(module.monitor(fixture, now=0, without_blog=True)['status'], 'PASS')
         for path, body in [('/', '<a href="/blog.html">Blog</a>'),
                            ('/en.html', '<a href="/blog-en.html">Blog</a>'),
@@ -51,7 +51,7 @@ class MonitorTests(unittest.TestCase):
                 status, text, expiry, elapsed, robots = fixture(p)
                 return status, text + body if p == path else text, expiry, elapsed, robots
             self.assertEqual(module.monitor(bad, now=0, without_blog=True)['status'], 'FAIL')
-        for status in (200, 301, 503):
+        for status in (200, 302, 404, 503):
             def bad_route(p):
                 original = fixture(p)
                 return (status, *original[1:]) if p == '/blog.html' else original

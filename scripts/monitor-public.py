@@ -44,7 +44,8 @@ def monitor(check=probe, now=None, *, without_blog=False):
                 days = round((expires-now)/86400, 2)
                 retired = path in ('/blog.html', '/blog-en.html')
                 if retired:
-                    valid = status in (404, 410)
+                    # Permanent redirect; its target is checked by public-postdeploy-smoke.mjs.
+                    valid = status == 301
                 elif path == '/sitemap.xml':
                     valid = status == 200 and 'https://dsig-consulting.com/en.html' in body and not re.search(r'https://dsig-consulting[.]com/blog(?:[-./<]|$)', body)
                 else:
