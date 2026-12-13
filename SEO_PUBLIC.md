@@ -66,6 +66,13 @@ existants ne déclarent pas de date tant que la publication réelle n'est pas
 confirmée. Pour ajouter un guide, compléter les deux langues et conserver les
 slugs des articles déjà publiés ; lancer le test SEO avant livraison.
 
+### V355 — Adresses du blog retiré
+
+Le site publié est construit sans blog. Les dix anciennes adresses sont redirigées
+(301) par `deploy/public/Caddyfile` : chaque article vers l'expertise associée dans
+la même langue, les deux index vers l'accueil. Avant de publier à nouveau le blog,
+retirer ces redirections, sinon elles masqueraient les articles.
+
 ## V118 — Pages sectorielles
 
 Six secteurs disposent de pages dédiées en français et en anglais : mines,

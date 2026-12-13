@@ -20,6 +20,18 @@
     # Pages are revalidated on every visit (ETag), so a publication is seen at once.
     @pages path / *.html
     header @pages Cache-Control "no-cache"
+    # Retired blog (public export built with --without-blog): shared links lead to the related page.
+    # Remove these lines before publishing the blog again. Checked by scripts/test-public-blog-redirects.mjs.
+    redir /blog.html / 301
+    redir /blog-en.html /en.html 301
+    redir /blog-data-engineering-guinee.html /expertise-data-engineering.html 301
+    redir /blog-en-data-engineering-guinee.html /expertise-en-data-engineering.html 301
+    redir /blog-ia-entreprises-afrique.html /expertise-intelligence-artificielle-data-science.html 301
+    redir /blog-en-ia-entreprises-afrique.html /expertise-en-intelligence-artificielle-data-science.html 301
+    redir /blog-cybersecurite-pme-guinee.html /expertise-cybersecurite-devsecops.html 301
+    redir /blog-en-cybersecurite-pme-guinee.html /expertise-en-cybersecurite-devsecops.html 301
+    redir /blog-transformation-digitale-guinee.html /expertise-transformation-digitale-strategie.html 301
+    redir /blog-en-transformation-digitale-guinee.html /expertise-en-transformation-digitale-strategie.html 301
     @health path /healthz
     handle @health {
         respond "ok" 200
