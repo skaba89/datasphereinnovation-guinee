@@ -30,6 +30,7 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 |---|---|---|---|---|---|---|---|---|---|
 | Formulaire public | `POST /api/requests` | index, en, expertise | SRV valid_request_persists | F, X, SRV invalid_requests | P | F, R | F (aucune lecture publique) | public_intake_and_catalogue | test_form_fields |
 | Demandes | `requests*` | admin | SRV admin_filter_workflow_and_audit | SRV request_workflow_assignment | P | R | n/a | crm_prospect_conversion | test_lead_automation, test_retention |
+| Aide au tri par IA (V310), désactivée par défaut : suggestion jamais appliquée, décision humaine tracée | `requests/ID/triage` | admin | test_request_triage | test_request_triage (échec, refus, candidatures exclues) | P | test_request_triage (une à la fois, reprise) | n/a | ai_request_triage | test_request_triage, effacement compris |
 | Authentification, MFA, sessions | `/api/auth/*` | connexion | SRV mfa_and_shared_session | S | SRV login_session_committed | S | S | admin_mfa_all_modules | test_rec_named_auth / session_lifecycle |
 | Comptes et rôles | `accounts` | accounts | SRV named_accounts | SRV account_deletion_and_archive | — | S (activation) | n/a | account_lifecycle | test_rec_rbac_matrix |
 | Audit | `audit` | audit | B audit_read | SRV (filtres) | — | — | n/a | admin_mfa_all_modules | B |
@@ -52,12 +53,14 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 | Décaissements, trésorerie | `billing/expenses`, `planned-expenses` | billing | SRV finance_page_sizes | SRV mission_lifecycle | — | — | n/a | fixed_price_milestones | B finance |
 | Rapprochement | `billing/reconciliation` | billing, direction | test_rec_reconciliation (handler) | id. (quatre yeux) | — | — | n/a | — | B finance |
 | SaaS : offres, abonnements, factures | `crm/saas-*`, `billing/saas-*` | crm, billing | SRV saas_offer_lifecycle | SRV saas_billing_boundaries | — | — | test_rec_saas_isolation | saas_offer_draft | SRV |
+| Grille tarifaire SaaS interne (V296) : proposée, puis validée par un administrateur, jamais publiée | `crm/price-grid*` | crm | test_price_grid | test_price_grid (montants, dates, chevauchement) | P | test_price_grid (validations simultanées) | n/a | price_grid_journey | test_price_grid |
 | Partenaires, commissions | `crm/partners`, `billing/partner-*` | crm, billing | SRV partner_referrals | SRV partner_referrals | — | — | n/a | — | SRV |
 | Support, croissance client | `crm/customer-*` | crm | SRV customer_success, customer_growth | id. | P (tickets) | — | T | — | SRV |
 | Portail client | `client-portal` | client-portal | T, B | T | — | — | T, B | client_portal_session | test_rec_object / saas_isolation |
 | RH : consultants | `consultants` | consultants | SRV consultant_lifecycle | V, X | P | K | n/a | consultant_live_search | SRV |
 | RH : recrutement | `recruitment` | recruitment | SRV recruitment_route | test_recruitment | — | — | n/a | recruitment_lifecycle | test_recruitment |
 | Appels d'offres | `tenders` | tenders | SRV tender_lifecycle | X | — | — | n/a | tender_pipeline | SRV |
+| Exigences d'appels d'offres | `tenders/ID/requirements*`, `tenders/requirements/ID` | tenders | test_tender_requirements | test_tender_requirements | — | K (version) | T (matrice des rôles) | tender_requirement_matrix | — |
 | Documents chiffrés | `documents` | documents | SRV private_documents | T (liens croisés), X | P | K | T, B | private_document_lifecycle | SRV document_rotation |
 | Publication de documents au client | `documents/ID/publication`, `client-portal/documents/ID` | documents, client-portal | test_client_documents | test_client_documents (CV, mauvais destinataire, antivirus, intégrité) | — | test_client_documents (une publication active par version) | T, test_client_documents | client_portal_session | test_client_documents |
 | Alertes, notifications | `alerts`, `notifications` | alerts, notifications | SRV business_alerts | SRV scheduled_notifications | — | — | n/a | contract_renewal_alerts | test_notification_automation |

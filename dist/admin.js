@@ -28,7 +28,7 @@ function workflowEditor(container,item,owners){
  for(const [label,input] of [['Commercial',owner],['Priorité',priority],['Échéance',due],['Action / note interne',note]]){const l=document.createElement('label');l.textContent=label;l.append(input);form.append(l)}
  const save=document.createElement('button');save.textContent='Enregistrer le suivi';form.append(save);
  form.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{await api('/api/admin/requests/'+encodeURIComponent(item.id)+'/workflow',{method:'PATCH',body:JSON.stringify({owner_id:owner.value,priority:priority.value,due_date:due.value,revision:w.revision,note:note.value})});await load();notice('Suivi enregistré.')}catch(err){notice(err.message);save.disabled=false}};
- panel.append(form);const history=document.createElement('ul');for(const h of w.history){const li=document.createElement('li');li.textContent=h.created_at+' UTC · '+h.actor+' · '+(h.owner||'Non affectée')+' · '+h.priority+' · '+(h.due_date||'Sans échéance')+' · '+h.note;history.append(li)}panel.append(history);container.append(panel);
+ panel.append(form);const history=document.createElement('ul');for(const h of w.history){const li=document.createElement('li');li.textContent=h.created_at+' UTC · '+h.actor+' · '+(h.owner||'Non affectée')+' · '+h.priority+' · '+(h.due_date||'Sans échéance')+' · '+h.note;history.append(li)}panel.append(history);container.append(panel);if(item.ai_triage)triageEditor(container,item,{panel,priority,note});
 }
 function renderCommercial(metrics){
  const totals={total:0,won:0,lost:0,untreated:0,overdue:0,treated:0,treatment_hours:0};
