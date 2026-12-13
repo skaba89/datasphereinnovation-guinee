@@ -29,12 +29,15 @@ import reporting
 import reconciliation
 import client_portal
 import documents
+import document_publications
 import alerts
 import notifications
 import contact_mail
 import request_workflow
 import request_conversion
 import lead_automation
+import lead_scoring
+import acquisition_cockpit
 import client_overview
 import global_search
 import weekly_report
@@ -69,11 +72,34 @@ def configured_origin():
     return origin
 
 
+# Database file -> (device, inode, SQLite schema version) last left complete by this process.
+SCHEMA_READY = {}
+
+
+def schema_state(db, target):
+    """Changes when the file is replaced or restored, and when any process alters a table or index."""
+    info = os.stat(target)
+    return info.st_dev, info.st_ino, db.execute('PRAGMA schema_version').fetchone()[0]
+
+
 def connect(path=None):
     target = DB if path is None else Path(path)
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     db = sqlite3.connect(target, timeout=10)
-    os.chmod(target, 0o600)
+    try:
+        os.chmod(target, 0o600)
+        key = os.path.abspath(target)
+        if SCHEMA_READY.get(key) != schema_state(db, target):
+            ensure_schema(db)
+            SCHEMA_READY[key] = schema_state(db, target)
+    except BaseException:
+        db.close()
+        raise
+    return db
+
+
+def ensure_schema(db):
+    """Create or complete every table and index. Costly: connect() runs it once per database state."""
     db.execute("""CREATE TABLE IF NOT EXISTS requests (
         id TEXT PRIMARY KEY, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         nom TEXT NOT NULL, org TEXT NOT NULL, email TEXT NOT NULL,
@@ -108,6 +134,7 @@ def connect(path=None):
     client_portal.schema(db)
     accounts.schema(db)
     documents.schema(db)
+    document_publications.schema(db)
     notifications.schema(db)
     contact_mail.schema(db)
     request_workflow.schema(db)
@@ -118,7 +145,6 @@ def connect(path=None):
     # outside any transaction and can open their own (BEGIN IMMEDIATE).
     if db.in_transaction:
         db.commit()
-    return db
 
 
 def guarded(method):
@@ -241,6 +267,7 @@ class Handler(SimpleHTTPRequestHandler):
         if urlsplit(self.path).path=='/api/admin/notifications':return notifications.handle(self,connect,'GET')
         if urlsplit(self.path).path=='/api/admin/alerts':return alerts.handle(self,connect)
         if re.fullmatch(r'/api/admin/documents(?:/[0-9a-f-]{36})?',urlsplit(self.path).path):return documents.handle(self,connect,'GET')
+        if re.fullmatch(r'/api/admin/documents/[0-9a-f-]{36}/publication',urlsplit(self.path).path):return document_publications.handle(self,connect,'GET')
         if urlsplit(self.path).path=='/api/admin/direction/reporting':return reporting.handle(self,connect)
         if urlsplit(self.path).path=='/api/admin/direction/weekly-report':return weekly_report.handle(self,connect)
         if urlsplit(self.path).path=='/api/admin/direction/financial-consolidation':return reporting.consolidation(self,connect)
@@ -249,6 +276,7 @@ class Handler(SimpleHTTPRequestHandler):
         if urlsplit(self.path).path in ('/api/admin/direction/saas-commercial','/api/admin/crm/saas-commercial','/api/admin/crm/saas-renewals','/api/admin/direction/saas-renewals','/api/admin/crm/customer-success','/api/admin/direction/customer-success','/api/admin/crm/customer-growth','/api/admin/direction/customer-growth','/api/admin/crm/partners','/api/admin/direction/partners','/api/admin/billing/partner-commissions','/api/admin/direction/partner-commissions','/api/admin/direction/partner-profitability','/api/admin/billing/partner-targets','/api/admin/direction/partner-targets','/api/admin/billing/partner-costs'):return crm.handle(self,connect,'GET')
         if urlsplit(self.path).path=='/api/admin/billing/expenses':return treasury.handle(self,connect,'GET')
         if re.fullmatch(r'/api/admin/missions/[0-9a-f-]{36}/renewals',urlsplit(self.path).path):return contracts.handle(self,connect,'GET')
+        if urlsplit(self.path).path=='/api/admin/crm/acquisition':return acquisition_cockpit.handle(self,connect)
         if urlsplit(self.path).path=='/api/admin/crm/search':return global_search.handle(self,connect)
         overview_match=re.fullmatch(r'/api/admin/crm/organizations/([0-9a-f-]{36})/overview',urlsplit(self.path).path)
         if overview_match:return client_overview.handle(self,connect,overview_match.group(1))
@@ -261,6 +289,7 @@ class Handler(SimpleHTTPRequestHandler):
         if urlsplit(self.path).path=='/api/auth/me':return authentication.me(self,connect)
         if urlsplit(self.path).path=='/api/admin/my-activity':return own_activity.handle(self,connect,'GET')
         if urlsplit(self.path).path=='/api/admin/client-portal':return client_portal.handle(self,connect,'GET')
+        if re.fullmatch(r'/api/admin/client-portal/documents/[0-9a-f-]{36}',self.path):return client_portal.download(self,connect)
         if urlsplit(self.path).path in ('/api/admin/accounts','/api/admin/audit'):return accounts.handle(self,connect,'GET')
         if re.fullmatch(r'/api/admin/billing(?:/milestones|/contracts|/schedule|/receivables|/forecast|/planned-expenses|/saas-receivables|/saas-profitability|/saas-monthly)?',urlsplit(self.path).path): return billing.handle(self,connect,'GET')
         if re.fullmatch(r'/api/admin/missions(?:/eligible|/[0-9a-f-]{36}/activity)?',urlsplit(self.path).path):
@@ -367,12 +396,14 @@ class Handler(SimpleHTTPRequestHandler):
                     """,args)] if can_manage else []
                 owners = request_workflow.owners(db) if can_manage else []
                 history = contact_delivery.for_requests(db, [row["id"] for row in rows])
+                scores = lead_scoring.for_requests(db, [row["id"] for row in rows]) if can_manage else {}
                 for row in rows:
                     row["communications"] = history[row["id"]]
                     if can_manage:
                         row["workflow"] = request_workflow.read(db, row["id"])
                         row["conversion"] = request_conversion.read(db, row["id"])
                         row["lead"] = lead_automation.read(db, row["id"])
+                        row["lead_score"] = scores[row["id"]]
             self.json_response(200, {"items": rows, "total": total, "page": page, "counts": counts, "commercial_metrics": metrics, "workflow_owners": owners, "workload": workload, "can_manage_workflow": can_manage, "can_filter_mine": self.role == "COMMERCIAL"})
         else:
             super().do_GET()
@@ -456,6 +487,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path=='/api/admin/recruitment':return recruitment.handle(self,connect,'POST')
         if self.path=='/api/admin/notifications':return notifications.handle(self,connect,'POST')
         if self.path=='/api/admin/documents':return documents.handle(self,connect,'POST')
+        if re.fullmatch(r'/api/admin/documents/[0-9a-f-]{36}/publication',self.path):return document_publications.handle(self,connect,'POST')
         if self.path=='/api/admin/billing/expenses':return treasury.handle(self,connect,'POST')
         if re.fullmatch(r'/api/admin/missions/[0-9a-f-]{36}/renewals',self.path):return contracts.handle(self,connect,'POST')
         if self.path == '/api/admin/crm/organizations':
@@ -562,6 +594,9 @@ def backup_database(destination):
 class BoundedHTTPServer(ThreadingHTTPServer):
     """Cap simultaneous handlers; the reverse proxy must provide additional limits."""
     slots=BoundedSemaphore(32)
+    request_queue_size=128  # connections the system holds while every handler is busy
+    wait=0.5                # longest wait for a free handler
+    saturated=False
     def handle_error(self,request,client_address):
         # The default traceback carries the peer address and possibly request data.
         error = sys.exc_info()[1]
@@ -570,9 +605,25 @@ class BoundedHTTPServer(ThreadingHTTPServer):
         else:
             log_event('error', error=type(error).__name__)
     def process_request(self,request,client_address):
-        if not self.slots.acquire(blocking=False):self.shutdown_request(request);return
+        # Once a wait has failed, refuse at once until a handler is free: stuck clients must not stall the queue.
+        if not self.slots.acquire(timeout=0 if self.saturated else self.wait):
+            if not self.saturated:self.saturated=True;log_event('server_busy')
+            self.refuse(request);return
+        self.saturated=False
         try:super().process_request(request,client_address)
         except BaseException:self.slots.release();raise
+    def refuse(self,request):
+        """Explicit 503 instead of a dropped connection."""
+        body=json.dumps({'error':'Service momentanément indisponible.'},ensure_ascii=False).encode()
+        head=('HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: %d\r\n'
+              'Retry-After: 2\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n'%len(body)).encode()
+        try:
+            request.settimeout(0.05)
+            try:request.recv(65536)  # closing with unread input would reset the connection and lose the answer
+            except TimeoutError:pass
+            request.sendall(head+body)
+        except OSError:pass
+        self.shutdown_request(request)
     def process_request_thread(self,request,client_address):
         try:super().process_request_thread(request,client_address)
         finally:self.slots.release()
