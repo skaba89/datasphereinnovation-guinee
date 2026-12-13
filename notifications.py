@@ -77,7 +77,7 @@ def saas_reminders(db,today):
     for iid,ref,due,currency,recurring,one_off,tax in db.execute('''SELECT i.id,i.reference,i.due_on,p.currency,p.recurring,p.one_off,i.tax
         FROM saas_invoice_register i JOIN saas_billing_preparations p
         ON p.subscription_id=i.subscription_id AND p.period_start=i.period_start WHERE i.due_on<=?''',(horizon,)):
-        paid=sum((Decimal(r[0]) for r in db.execute('SELECT amount FROM saas_receipts WHERE invoice_id=?',(iid,))),Decimal(0))
+        paid=sum((Decimal(r[0]) for r in db.execute('SELECT amount FROM saas_receipt_movements WHERE invoice_id=?',(iid,))),Decimal(0))
         balance=Decimal(recurring)+Decimal(one_off)+Decimal(tax)-paid
         if balance>0:add('SAAS_FACTURE',iid,ref,due,f'{balance} {currency} restant')
     return items
