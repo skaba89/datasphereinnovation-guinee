@@ -1799,6 +1799,53 @@ class BrowserTests(unittest.TestCase):
         expect(self.page.locator('#credit-invoice option')).to_have_count(1)
         self.assertEqual(self.errors, [])
 
+    def test_payment_correction_and_suspended_subscription(self):
+        import test_treasury_corrections as finance
+        case = finance.Finance()
+        case.setUp()
+        self.addCleanup(case.doCleanups)
+        case.pay('100')
+        case.subscribe(['18'])
+        api = case.s
+        self.page.on('dialog', lambda dialog: dialog.accept())
+
+        def open_as(session):
+            self.context.clear_cookies()
+            self.context.add_cookies([{'name': 'dsig_session', 'value': session, 'url': api.origin}])
+            self.page.goto(api.origin + '/billing.html')
+            entry = self.page.locator('#corrections-encaissements article').filter(has_text='P-1 —')
+            expect(entry).to_contain_text('Saisi : 100 EUR')
+            entry.locator('summary').click()
+            return entry
+
+        entry = open_as(case.clerk)
+        expect(self.page.locator('#cash-rows tr').first.locator('td')).to_have_text(['EUR', '118.00', '0', '118.00', '100', '18.00', '0'])
+        entry.get_by_label('Montant réellement encaissé (EUR)').fill('501')
+        entry.get_by_label('Motif de la correction').fill('Erreur de saisie fictive')
+        entry.get_by_label('Référence du justificatif').fill('Relevé fictif')
+        entry.get_by_role('button', name='Demander la correction').click()
+        expect(self.page.locator('#corrections-encaissements')).to_contain_text('supérieur au solde')
+        entry.get_by_label('Montant réellement encaissé (EUR)').fill('10')
+        entry.get_by_role('button', name='Demander la correction').click()
+        expect(self.page.locator('#corrections-encaissements')).to_contain_text('1 correction(s) en attente')
+        expect(self.page.locator('#rows tr').first.locator('td').nth(2)).to_have_text('100')
+        entry = open_as(case.boss)
+        self.shots('correction', '#corrections-encaissements')
+        entry.get_by_label('Motif de la décision').fill('Contrôle fictif')
+        entry.get_by_role('button', name='Enregistrer la décision').click()
+        expect(entry).to_contain_text('Après correction : 10.00 EUR')
+        expect(self.page.locator('#rows tr').first.locator('td').nth(3)).to_have_text('390.00')
+        case_sub = f'/api/admin/crm/saas-subscriptions/{case.sub}/decision'
+        api.ok('POST', case_sub, {'version': 0, 'action': 'SUSPENSION', 'effective_on': finance.TODAY, 'evidence': 'Fictif'})
+        self.page.goto(api.origin + '/crm.html')
+        expect(self.page.locator('#saas-subscription-metrics')).to_contain_text('MRR suspendu 100.00 EUR')
+        box = self.page.locator('#saas-subscription-rows > details').first
+        expect(box).to_contain_text('SUSPENDU')
+        box.locator('summary').first.click()
+        box.get_by_role('button', name='Voir l’échéancier de facturation').click()
+        expect(box).to_contain_text('Suspendu : aucune facturation')
+        self.assertEqual(self.errors, [])
+
     def shots(self, name, target):
         """No page overflow at phone and desktop widths; screenshots only when DSIG_SHOTS names a directory."""
         for width in (360, 1440):

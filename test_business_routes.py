@@ -54,7 +54,7 @@ for line in textwrap.dedent('''
     GET ADPKF missions missions/eligible missions/ID/activity missions/ID/renewals
     GET ADKF billing billing/milestones billing/contracts billing/schedule billing/receivables billing/forecast
     GET ADKF billing/planned-expenses billing/saas-receivables billing/saas-profitability billing/saas-monthly
-    GET ADKF billing/reconciliation billing/expenses billing/partner-commissions billing/partner-targets billing/partner-costs
+    GET ADKF billing/payment-corrections billing/reconciliation billing/expenses billing/partner-commissions billing/partner-targets billing/partner-costs
     GET ADKU direction direction/reporting direction/weekly-report direction/financial-consolidation direction/reconciliation
     GET ADKU direction/saas-monthly direction/saas-commercial direction/saas-renewals direction/customer-success
     GET ADKU direction/customer-growth direction/partners direction/partner-commissions direction/partner-profitability direction/partner-targets
@@ -78,6 +78,7 @@ for line in textwrap.dedent('''
     POST AP missions missions/ID/activity missions/ID/team missions/ID/renewals
     POST AF billing/milestones billing/invoices billing/payments billing/credit-notes billing/schedule billing/reminders billing/planned-expenses
     POST AF billing/saas-profitability billing/saas-budget billing/reconciliation billing/expenses
+    POST AF billing/payment-corrections
     POST AF billing/saas-receivables/1/receipt billing/saas-receivables/1/reminder
     POST AF billing/partner-commissions billing/partner-targets billing/partner-costs
     POST AD notifications

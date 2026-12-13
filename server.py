@@ -30,6 +30,7 @@ import billing
 import treasury
 import reporting
 import reconciliation
+import payment_corrections
 import client_portal
 import documents
 import document_publications
@@ -297,6 +298,7 @@ class Handler(SimpleHTTPRequestHandler):
         if urlsplit(self.path).path=='/api/admin/direction/weekly-report':return weekly_report.handle(self,connect)
         if urlsplit(self.path).path=='/api/admin/direction/financial-consolidation':return reporting.consolidation(self,connect)
         if urlsplit(self.path).path in ('/api/admin/billing/reconciliation','/api/admin/direction/reconciliation'):return reconciliation.handle(self,connect,'GET')
+        if urlsplit(self.path).path=='/api/admin/billing/payment-corrections':return payment_corrections.handle(self,connect,'GET')
         if urlsplit(self.path).path=='/api/admin/direction/saas-monthly':return billing.handle(self,connect,'GET')
         if urlsplit(self.path).path in ('/api/admin/direction/saas-commercial','/api/admin/crm/saas-commercial','/api/admin/crm/saas-renewals','/api/admin/direction/saas-renewals','/api/admin/crm/customer-success','/api/admin/direction/customer-success','/api/admin/crm/customer-growth','/api/admin/direction/customer-growth','/api/admin/crm/partners','/api/admin/direction/partners','/api/admin/billing/partner-commissions','/api/admin/direction/partner-commissions','/api/admin/direction/partner-profitability','/api/admin/billing/partner-targets','/api/admin/direction/partner-targets','/api/admin/billing/partner-costs'):return crm.handle(self,connect,'GET')
         if urlsplit(self.path).path=='/api/admin/billing/expenses':return treasury.handle(self,connect,'GET')
@@ -541,6 +543,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path=='/api/admin/my-activity':return own_activity.handle(self,connect,'POST')
         if self.path=='/api/admin/client-portal':return client_portal.handle(self,connect,'POST')
         if self.path=='/api/admin/accounts':return accounts.handle(self,connect,'POST')
+        if self.path=='/api/admin/billing/payment-corrections':return payment_corrections.handle(self,connect,'POST')
         if self.path=='/api/admin/billing/reconciliation':return reconciliation.handle(self,connect,'POST')
         if re.fullmatch(r'/api/admin/billing/(?:milestones|invoices|payments|credit-notes|schedule|reminders|planned-expenses|saas-profitability|saas-budget)',self.path): return billing.handle(self,connect,'POST')
         if re.fullmatch(r'/api/admin/billing/saas-receivables/[0-9]{1,18}/(?:receipt|reminder)',self.path):return billing.handle(self,connect,'POST')

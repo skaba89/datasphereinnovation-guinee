@@ -39,7 +39,7 @@ def snapshot(db,today):
         cost=Decimal(actual['actual_cost']);br=Decimal(budget['revenue']);bc=Decimal(budget['direct_cost'])
         billed=received=late=Decimal(0)
         for invoice in db.execute('SELECT id,amount,due_date FROM invoices WHERE mission_id=?',(mid,)):
-            amount=Decimal(invoice['amount'])-credit_notes.credited(db,invoice['id']);paid=sum((Decimal(x[0]) for x in db.execute('SELECT amount FROM payments WHERE invoice_id=?',(invoice['id'],))),Decimal(0))
+            amount=Decimal(invoice['amount'])-credit_notes.credited(db,invoice['id']);paid=credit_notes.paid(db,invoice['id'])
             billed+=amount;received+=paid
             if invoice['due_date']<today:late+=amount-paid
         outflows=sum((Decimal(x[0]) for x in db.execute('SELECT amount FROM expenses WHERE mission_id=? AND currency=?',(mid,m['currency']))),Decimal(0))

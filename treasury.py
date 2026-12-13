@@ -4,6 +4,7 @@ from datetime import date
 from decimal import Decimal
 from urllib.parse import urlsplit,parse_qs
 import billing
+import reporting
 
 CURRENCIES=('GNF','XOF','EUR','USD')
 CATEGORIES=('CONSULTANT','REMBOURSEMENT','FONCTIONNEMENT','AUTRE')
@@ -12,13 +13,26 @@ def schema(db):
     db.execute('''CREATE TABLE IF NOT EXISTS expenses(id TEXT PRIMARY KEY, reference TEXT NOT NULL UNIQUE COLLATE NOCASE, currency TEXT NOT NULL, amount TEXT NOT NULL, paid_date TEXT NOT NULL, category TEXT NOT NULL, description TEXT NOT NULL, mission_id TEXT NOT NULL, actor TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
 
 def cash(db):
+    """Recorded receipts (missions and SaaS, corrections included) and expenses, by currency.
+
+    Partner commissions never recorded as an expense are shown apart, not deducted: only the consolidation
+    nets them. None: an unresolved reconciliation conflict prevents the calculation.
+    """
     buckets={}
-    def bucket(c):return buckets.setdefault(c,{'received':Decimal(0),'outflows':Decimal(0)})
-    for r in db.execute('SELECT q.currency,p.amount FROM payments p JOIN invoices i ON i.id=p.invoice_id JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id'):
-        bucket(r[0])['received']+=Decimal(r[1])
+    def bucket(c):return buckets.setdefault(c,{k:Decimal(0) for k in ('received','mission_received','saas_received','outflows','commissions_outside')})
+    for key,sql in (('mission_received','SELECT q.currency,p.amount FROM payment_movements p JOIN invoices i ON i.id=p.invoice_id JOIN missions m ON m.id=i.mission_id JOIN quotes q ON q.id=m.quote_id'),
+                    ('saas_received','SELECT b.currency,r.amount FROM saas_receipt_movements r JOIN saas_invoice_register i ON i.id=r.invoice_id JOIN saas_billing_preparations b ON b.subscription_id=i.subscription_id AND b.period_start=i.period_start')):
+        for r in db.execute(sql):
+            bucket(r[0])['received']+=Decimal(r[1])
+            bucket(r[0])[key]+=Decimal(r[1])
     for r in db.execute('SELECT currency,amount FROM expenses'):
         bucket(r[0])['outflows']+=Decimal(r[1])
-    return [{'currency':c,**{k:str(v) for k,v in b.items()},'net_flow':str(b['received']-b['outflows'])} for c,b in sorted(buckets.items())]
+    today=date.today().isoformat();blocked=set()
+    for (year,) in db.execute('SELECT DISTINCT substr(paid_on,1,4) FROM partner_commission_payments').fetchall():
+        for r in reporting.consolidated(db,year,today)[1]:
+            bucket(r['currency'])['commissions_outside']+=Decimal(r['commission_paid'])-Decimal(r['commission_overlap'])
+            if r['conflicts']:blocked.add(r['currency'])
+    return [{'currency':c,**{k:None if k=='commissions_outside' and c in blocked else str(v) for k,v in b.items()},'net_flow':str(b['received']-b['outflows'])} for c,b in sorted(buckets.items())]
 
 def handle(h,connect,method):
     if not h.admin_authorized():return

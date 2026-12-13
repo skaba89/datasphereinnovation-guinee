@@ -3,7 +3,7 @@
 A credit note reduces what a client still owes on one receivable. It never changes the receivable or
 its payments, cannot be edited or deleted, and cannot exceed the open balance: refunding money already
 received is a separate operation that this register does not handle.
-The balance rule lives here only: receivable - payments - credit notes.
+The balance rule lives here only: receivable - payments (corrected, see payment_corrections) - credit notes.
 """
 from datetime import date
 from decimal import Decimal
@@ -26,9 +26,12 @@ def mission_credited(db, mission_id):
         WHERE i.mission_id=?''', (mission_id,))), Decimal(0))
 
 
+def paid(db, invoice_id):
+    return sum((Decimal(r[0]) for r in db.execute('SELECT amount FROM payment_movements WHERE invoice_id=?', (invoice_id,))), Decimal(0))
+
+
 def balance(db, invoice_id, amount):
-    paid = sum((Decimal(r[0]) for r in db.execute('SELECT amount FROM payments WHERE invoice_id=?', (invoice_id,))), Decimal(0))
-    return Decimal(amount) - paid - credited(db, invoice_id)
+    return Decimal(amount) - paid(db, invoice_id) - credited(db, invoice_id)
 
 
 def listed(db, invoice_id):

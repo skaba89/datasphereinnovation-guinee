@@ -1,4 +1,4 @@
-const reportFields=['period','currency','worked','billable','validated_revenue','validated_cost','margin','invoiced','received','outflows','net_flow'];
+const reportFields=['period','currency','worked','billable','validated_revenue','validated_cost','margin','invoiced','received','outflows','net_flow','saas_received'];
 let reportEpoch=0,reportQuery=null;
 function reportNotice(message){$('report-notice').textContent=message}
 function reportReset(){reportEpoch++;reportQuery=null;$('report-rows').replaceChildren();$('report-export').disabled=true;reportNotice('')}
