@@ -17,6 +17,28 @@ from playwright.sync_api import sync_playwright, expect
 import server
 
 
+# WCAG 2.1 AA contrast of visible text over an opaque plain background (images and gradients are skipped).
+LOW_CONTRAST = """() => {
+ const parts = c => { const m = c.match(/[\\d.]+/g).map(Number); return m.length < 4 ? [...m, 1] : m };
+ const light = c => { const f = c.slice(0, 3).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2] };
+ const low = [], walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+ while (walker.nextNode()) {
+  const text = walker.currentNode.textContent.trim(), e = walker.currentNode.parentElement;
+  if (!text || !e.checkVisibility({opacityProperty: true, visibilityProperty: true}) || e.closest('.skip-link,.skip')) continue;
+  let back = [255, 255, 255, 1], plain = true;
+  for (let n = e; n; n = n.parentElement) {
+   const s = getComputedStyle(n), c = parts(s.backgroundColor);
+   if (s.backgroundImage !== 'none' || (c[3] > 0 && c[3] < 1)) { plain = false; break }
+   if (c[3] === 1) { back = c; break }
+  }
+  const s = getComputedStyle(e), front = parts(s.color);
+  if (!plain || front[3] < 1) continue;
+  const a = light(front), b = light(back), ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05), size = parseFloat(s.fontSize);
+  if (ratio < (size >= 24 || (size >= 18.66 && +s.fontWeight >= 700) ? 3 : 4.5)) low.push(ratio.toFixed(2) + ' ' + text.slice(0, 60));
+ }
+ return low }"""
+
+
 class PublicExportBrowserTests(unittest.TestCase):
     def test_export_styles_and_deferred_menu(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -55,6 +77,12 @@ class PublicExportBrowserTests(unittest.TestCase):
                                 expect(page.locator('#menu')).to_have_attribute('aria-expanded', 'true')
                                 page.keyboard.press('Escape')
                                 expect(page.locator('#menu')).to_have_attribute('aria-expanded', 'false')
+                    page.set_viewport_size({'width':1440,'height':900})
+                    for route in ('/', '/en.html', '/secteurs.html', '/sectors.html', '/secteurs-mines.html', '/expertise-data-engineering.html', '/offres-saas.html', '/blog.html'):
+                        with self.subTest(contrast=route):
+                            page.goto(f'http://127.0.0.1:{http.server_port}{route}')
+                            self.assertEqual(page.evaluate(LOW_CONTRAST), [])
+                    page.set_viewport_size({'width':390,'height':844})
                     # V161: legal and privacy notices reachable from the footer, responsive, explicit pending state.
                     for home, label, route in (('/', 'Mentions légales', '/mentions-legales.html'), ('/en.html', 'Legal notice', '/legal-en.html'),
                                                ('/', 'Confidentialité', '/confidentialite.html'), ('/en.html', 'Privacy notice', '/privacy-en.html')):
@@ -1888,6 +1916,52 @@ class BrowserTests(unittest.TestCase):
         stale=self.context.request.patch('/api/admin/crm/'+first['id'],data={**base,'company':'Kanban A fictif','title':'Opportunité Kanban A','followup':'2020-01-01','status':'GAGNE','version':1},headers={'Authorization':'Bearer '+server.ADMIN_TOKEN})
         self.assertEqual(stale.status,409)
         self.assert_responsive('/crm.html kanban')
+        self.assertEqual(self.errors, [])
+
+    def test_crm_score_and_acquisition(self):
+        hostile='<img src=x onerror=alert(1)>'
+        for i in range(2):
+            server.RATE.clear()
+            self.assertEqual(self.context.request.post('/api/requests',data={'nom':'Contact score','org':hostile,'email':f'score{i}@example.invalid','besoin':'Data & IA','solution':'','message':'Urgent','consent':True,'website':''}).status,201)
+        self.page.goto('/crm.html')
+        self.page.locator('#token').fill(server.ADMIN_TOKEN)
+        self.page.locator('#login-form button').click()
+        section=self.page.locator('#acquisition')
+        expect(section.locator('#acquisition-status')).to_contain_text('2 demande(s) reçue(s)')
+        expect(section.locator('.acquisition-card')).to_have_count(7)
+        rates=section.get_by_role('region',name='Taux de conversion')
+        expect(rates).to_contain_text('2 sur 2')
+        expect(rates).to_contain_text('Non calculable')
+        row=self.page.locator('#rows tr').first
+        expect(row).to_contain_text(hostile)
+        summary=row.locator('.lead-score summary')
+        expect(summary).to_have_text('Score 26/100 · connu à 35 %')
+        summary.focus(); self.page.keyboard.press('Enter')
+        expect(row.locator('.lead-score')).to_contain_text('qualification humaine obligatoire')
+        expect(row.locator('.lead-score')).to_contain_text('Informations manquantes')
+        self.page.locator('#sort').select_option('score')
+        expect(self.page.locator('#rows tr')).to_have_count(2)
+        self.assert_responsive('/crm.html acquisition')
+        # Empty period, refused period, unavailable service then retry.
+        section.get_by_label('Du',exact=True).fill('2020-01-01'); section.get_by_label('Au',exact=True).fill('2020-01-02')
+        section.get_by_role('button',name='Afficher').click()
+        expect(section.locator('#acquisition-status')).to_contain_text('Aucune demande commerciale reçue')
+        expect(section.locator('.acquisition-card')).to_have_count(0)
+        section.get_by_label('Au',exact=True).fill('2022-01-02')
+        section.get_by_role('button',name='Afficher').click()
+        expect(section.locator('#acquisition-status')).to_contain_text('Période invalide')
+        section.get_by_label('Au',exact=True).fill('2020-01-03')
+        section.get_by_role('button',name='Réessayer').click()
+        expect(section.locator('#acquisition-status')).to_contain_text('Aucune demande commerciale reçue')
+        section.locator('#acquisition-preset').select_option('30')
+        expect(section.locator('.acquisition-card')).to_have_count(7)
+        self.page.locator('#logout').click()
+        expect(section.locator('.acquisition-card')).to_have_count(0)
+        self.page.goto('/admin.html')
+        self.page.locator('#token').fill(server.ADMIN_TOKEN)
+        self.page.locator('#login-form button').click()
+        expect(self.page.locator('#rows .lead-score summary').first).to_have_text('Score 26/100 · connu à 35 %')
+        self.assert_responsive('/admin.html score')
         self.assertEqual(self.errors, [])
 
     def test_contract_renewal_alerts_and_notifications(self):
