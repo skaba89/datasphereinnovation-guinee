@@ -2076,6 +2076,71 @@ class BrowserTests(unittest.TestCase):
         expect(self.page.locator('#saas-results')).to_contain_text('60.00 EUR')
         self.assertEqual(self.errors, [])
 
+    def test_kora_and_mobile_money_four_eyes(self):
+        from test_business_routes import BusinessServer
+        api = BusinessServer(self)
+        env = patch.dict(os.environ, {'DSIG_KORA_SIGNING_KEY': 'ab' * 32}); env.start(); self.addCleanup(env.stop)
+        chain = api.chain('e2e')
+        people = {name: api.session(role, name) for name, role in (('comptable.fictif', 'COMPTABLE'), ('admin.fictif', 'ADMIN'))}
+
+        def sign_in(name):
+            self.context.clear_cookies()
+            self.context.add_cookies([{'name': 'dsig_session', 'value': people[name], 'url': api.origin}])
+            self.page.goto(api.origin + '/billing.html')
+            expect(self.page.locator('#workspace')).to_be_visible()
+
+        def shots(name):
+            for width in (360, 1440):
+                self.page.set_viewport_size({'width': width, 'height': 900})
+                self.assertFalse(self.page.evaluate('document.documentElement.scrollWidth>innerWidth+1'), width)
+                if os.environ.get('DSIG_SHOTS'):
+                    self.page.locator('#' + name).screenshot(path=f"{os.environ['DSIG_SHOTS']}/{name}-{width}.png")
+            self.page.set_viewport_size({'width': 1280, 'height': 900})
+
+        sign_in('comptable.fictif')
+        mobile, kora = self.page.locator('#mobile-money'), self.page.locator('#kora')
+        mobile.locator('[name=provider]').select_option('MTN_MOMO')
+        mobile.locator('input[type=file]').set_input_files({'name': 'releve.csv', 'mimeType': 'text/csv', 'buffer':
+            b'reference;date;montant;devise;facture\nTX-1;2020-02-10;150;EUR;I-e2e\nTX-2;2020-02-10;9;EUR;INCONNUE\n'})
+        mobile.get_by_role('button', name='Importer le relevé').click()
+        expect(mobile).to_contain_text('aucun encaissement enregistré : 1 à valider, 1 écart')
+        expect(mobile.locator('#mobile-rows')).to_contain_text('aucune créance ne porte cette référence')
+        expect(mobile.get_by_role('button', name='Valider et encaisser')).to_have_count(0)
+        shots('mobile-money')
+        sign_in('admin.fictif')
+        mobile.get_by_label('Motif pour TX-1').fill('Relevé fictif vérifié')
+        mobile.get_by_role('button', name='Valider et encaisser').click()
+        expect(mobile).to_contain_text('Encaissement enregistré.')
+        expect(self.page.locator('#rows')).to_contain_text('250')
+
+        sign_in('comptable.fictif')
+        kora.get_by_role('button', name='Préparer un lot').click()
+        expect(kora).to_contain_text('Une autre personne doit l’approuver')
+        kora.locator('summary').click()
+        expect(kora.get_by_role('button', name='Approuver et signer')).to_have_count(0)
+        sign_in('admin.fictif')
+        kora.get_by_label('Motif de la décision sur le lot').fill('Contrôle fictif')
+        kora.get_by_role('button', name='Approuver et signer').click()
+        expect(kora).to_contain_text('Il n’a pas été transmis')
+        kora.locator('summary').click()
+        with self.page.expect_download() as download:
+            kora.get_by_role('button', name='Télécharger le lot signé').click()
+        envelope = json.loads(Path(download.value.path()).read_text())
+        row = envelope['export']['items'][0]
+        self.assertEqual((row['source_id'], row['balance'], envelope['export']['transfer_executed']), (chain['invoice'], '250', False))
+        answer = dict(schema_version=1, source='KORA', correlation_id=envelope['correlation_id'], sha256=envelope['export']['sha256'],
+                      items=[{'source_id': row['source_id'], 'currency': 'EUR', 'amount': '400', 'balance': '200'}])
+        kora.locator('input[type=file]').set_input_files({'name': 'accuse.json', 'mimeType': 'application/json', 'buffer': json.dumps(answer).encode()})
+        kora.get_by_role('button', name='Rapprocher l’accusé').click()
+        expect(kora).to_contain_text('1 écart(s) avec le lot')
+        kora.locator('summary').click()
+        expect(kora).to_contain_text('I-e2e : solde différent, attendu 250, reçu 200')
+        shots('kora')
+        self.page.goto(api.origin + '/documents.html')
+        expect(self.page.locator('#vault-usage')).to_contain_text('utilisés sur 20 Mio.')
+        self.assert_responsive('/documents.html')
+        self.assertEqual(self.errors, [])
+
     def test_crm_kanban_pipeline(self):
         base={'contact':'Contact fictif','email':'kanban@example.invalid','mode':'CONSEIL','skills':'Python','consultant_id':'','next_action':'Relancer','notes':''}
         first=self.seed('/api/admin/crm',{**base,'company':'Kanban A fictif','title':'Opportunité Kanban A','followup':'2020-01-01','status':'PROSPECT'})

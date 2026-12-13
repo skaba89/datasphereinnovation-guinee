@@ -54,6 +54,8 @@ for line in textwrap.dedent('''
     GET ADPKF missions missions/eligible missions/ID/activity missions/ID/renewals
     GET ADKF billing billing/milestones billing/contracts billing/schedule billing/receivables billing/forecast
     GET ADKF billing/planned-expenses billing/saas-receivables billing/saas-profitability billing/saas-monthly
+    GET ADKF billing/kora-batches billing/mobile-payments
+    GET AF billing/kora-batches/ID/file
     GET ADKF billing/reconciliation billing/expenses billing/partner-commissions billing/partner-targets billing/partner-costs
     GET ADKU direction direction/reporting direction/weekly-report direction/financial-consolidation direction/reconciliation
     GET ADKU direction/saas-monthly direction/saas-commercial direction/saas-renewals direction/customer-success
@@ -79,6 +81,8 @@ for line in textwrap.dedent('''
     POST AF billing/milestones billing/invoices billing/payments billing/credit-notes billing/schedule billing/reminders billing/planned-expenses
     POST AF billing/saas-profitability billing/saas-budget billing/reconciliation billing/expenses
     POST AF billing/saas-receivables/1/receipt billing/saas-receivables/1/reminder
+    POST AF billing/kora-batches billing/kora-batches/ID/decision billing/kora-batches/ID/receipt
+    POST AF billing/mobile-payments billing/mobile-payments/ID/decision
     POST AF billing/partner-commissions billing/partner-targets billing/partner-costs
     POST AD notifications
     POST N my-activity
