@@ -1,7 +1,8 @@
 """Fail-closed ClamAV INSTREAM client over a private Unix socket."""
 import os,re,socket,struct,time,threading
 
-MAX_BYTES=1024*1024
+# Largest file any caller may send; the document vault keeps its own lower limit (documents.MAX_FILE).
+MAX_BYTES=5*1024*1024
 TIMEOUT=15
 SLOTS=threading.BoundedSemaphore(4)
 

@@ -882,6 +882,21 @@ class BrowserTests(unittest.TestCase):
         self.page.set_viewport_size({'width': 1280, 'height': 900})
         if os.environ.get('DSIG_SHOTS'):
             panel.screenshot(path=f"{os.environ['DSIG_SHOTS']}/exigences-1280.png")
+        # The same from a PDF: each proposal names its page, and a page without text is announced.
+        from test_tender_pdf import PAGES, pdf
+        panel.get_by_role('button', name='Repérer les exigences').click()
+        expect(notice).to_contain_text('Choisissez un PDF ou collez le texte')
+        panel.locator('#extract [name=pdf]').set_input_files({'name': 'dao.pdf', 'mimeType': 'application/pdf', 'buffer': pdf(PAGES)})
+        panel.get_by_role('button', name='Repérer les exigences').click()
+        expect(notice).to_contain_text('3 exigence(s) repérée(s)', timeout=30000)
+        expect(panel.locator('#inconsistencies')).to_contain_text('à lire dans le document : page 3')
+        for label in ('Attestation', 'Copie du RCCM'):
+            panel.locator('#proposal-list label').filter(has_text=label).locator('input').uncheck()
+        if os.environ.get('DSIG_SHOTS'):
+            panel.screenshot(path=f"{os.environ['DSIG_SHOTS']}/exigences-pdf-1280.png")
+        panel.get_by_role('button', name='Ajouter la sélection').click()
+        expect(notice).to_contain_text('1 exigence(s) ajoutée(s)')
+        expect(panel.locator('#requirement-rows')).to_contain_text('page 4')
         panel.get_by_role('button', name='Fermer').click()
         expect(panel).to_be_hidden()
         expect(self.page.get_by_role('button', name='Exigences : SI fictif')).to_be_focused()
@@ -894,7 +909,7 @@ class BrowserTests(unittest.TestCase):
         page = reader.new_page()
         page.goto(api.origin + '/tenders.html')
         page.get_by_role('button', name='Exigences : SI fictif').click()
-        expect(page.locator('#requirement-rows tr')).to_have_count(5)
+        expect(page.locator('#requirement-rows tr')).to_have_count(6)
         expect(page.locator('#extract')).to_be_hidden()
         expect(page.locator('#requirement-rows button:visible')).to_have_count(0)
         self.assertEqual(self.errors, [])
@@ -1811,6 +1826,12 @@ class BrowserTests(unittest.TestCase):
         self.page.locator('#modules a[href="client-portal.html"]').click()
         expect(self.page.locator('#workspace')).to_be_visible()
         expect(self.page.locator('#organization')).to_have_text('Client navigateur fictif')
+        self.page.locator('#kind').select_option('access')
+        expect(self.page.locator('#rows')).to_contain_text('client.browser')
+        expect(self.page.locator('#rows')).to_contain_text('Accès actif')
+        self.page.get_by_role('button',name='Demander un changement d’accès').click()
+        expect(self.page.locator('#ticket [name=category]')).to_have_value('ACCES')
+        expect(self.page.locator('#ticket [name=title]')).to_be_focused()
         self.page.locator('#ticket [name=title]').fill('Demande fictive navigateur')
         self.page.locator('#ticket [name=description]').fill('Description de test')
         self.page.locator('#ticket button').click()
