@@ -10,6 +10,7 @@ import prod_named_bootstrap as bootstrap
 def initialize_review(data_dir, usernames):
     """Trusted caller must verify isolated volume provenance and stop all writers."""
     with volume.exclusive(data_dir) as (path, _):
+        lifecycle.settle_wal(path)
         if lifecycle.inspect(path)['state']!='EXISTING_SCHEMA':
             raise ValueError('initialized isolated schema required')
         target=path/'requests.sqlite3'
@@ -19,8 +20,9 @@ def initialize_review(data_dir, usernames):
             return bootstrap.initialize_review(db,usernames)
 
 def readiness(data_dir):
-    """Read readiness without writing or revealing account identities."""
+    """Read readiness without revealing account identities; writes only to settle a leftover log."""
     with volume.exclusive(data_dir) as (path, _):
+        lifecycle.settle_wal(path)
         if lifecycle.inspect(path)['state']!='EXISTING_SCHEMA':
             raise ValueError('initialized isolated schema required')
         target=path/'requests.sqlite3'
