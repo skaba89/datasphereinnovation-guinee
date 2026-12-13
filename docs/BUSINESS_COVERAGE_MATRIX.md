@@ -53,6 +53,7 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 | Décaissements, trésorerie | `billing/expenses`, `planned-expenses` | billing | SRV finance_page_sizes | SRV mission_lifecycle | — | — | n/a | fixed_price_milestones | B finance |
 | Rapprochement | `billing/reconciliation` | billing, direction | test_rec_reconciliation (handler) | id. (quatre yeux) | — | — | n/a | — | B finance |
 | SaaS : offres, abonnements, factures | `crm/saas-*`, `billing/saas-*` | crm, billing | SRV saas_offer_lifecycle | SRV saas_billing_boundaries | — | — | test_rec_saas_isolation | saas_offer_draft | SRV |
+| Changement d'offre SaaS | `crm/saas-subscriptions/ID/change` | crm | test_saas_changes | test_saas_changes | P | K (version) | T (matrice des rôles) | saas_offer_change | — |
 | Grille tarifaire SaaS interne (V296) : proposée, puis validée par un administrateur, jamais publiée | `crm/price-grid*` | crm | test_price_grid | test_price_grid (montants, dates, chevauchement) | P | test_price_grid (validations simultanées) | n/a | price_grid_journey | test_price_grid |
 | Partenaires, commissions | `crm/partners`, `billing/partner-*` | crm, billing | SRV partner_referrals | SRV partner_referrals | — | — | n/a | — | SRV |
 | Support, croissance client | `crm/customer-*` | crm | SRV customer_success, customer_growth | id. | P (tickets) | — | T | — | SRV |
