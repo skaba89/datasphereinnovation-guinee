@@ -48,3 +48,21 @@ Contrôles GitHub du dernier commit de `main`. Une CI verte ne prouve ni les fon
 | Adressage intelligent | `guinea-address-360` | `c744434d` | 22/22 |
 
 La correspondance entre nom commercial et dépôt est déduite du contenu des dépôts : à confirmer.
+
+## Noms commerciaux au 13 décembre 2026
+
+Décision du responsable. Les slugs, adresses et dépôts ne changent pas. Les fiches restent en aperçu privé, sans approbation.
+
+| Nom commercial | Slug conservé | Ancien nom | Constat technique du 13 décembre | À confirmer |
+|---|---|---|---|---|
+| Académie Guinéenne | `gestion-scolaire-pro` | Gestion Scolaire Pro | Instance en ligne, titrée « Academy Guinée » | Graphie unique du nom |
+| Kora Finance | `kora-finance` | inchangé | Instance en ligne | Offre commerciale |
+| MineFleet360 | `minefleet-360` | MineFleet 360 | Instance en ligne, titrée « MINEFLEET 360 » | Offre commerciale |
+| FretSignal | `logistiq-360-africa` | LogistiQ 360 Africa | Aucune instance joignable constatée | Correspondance avec ce produit : nom absent des dépôts |
+| DossierGO | `tender360-africa` | Tender360 Africa | Aucune instance joignable constatée | Correspondance avec ce produit : nom absent des dépôts |
+
+Une instance en ligne ne prouve pas une disponibilité commerciale : l'état affiché reste « non vérifié » jusqu'à une décision enregistrée.
+
+## Références
+
+`scripts/reference-claims.mjs` sépare les réalisations DSIG et les missions via partenaire du parcours du fondateur. Les deux listes sont vides : aucun document ne les établit dans ce dépôt. Chaque ajout exige l'accord de l'organisation citée, un approbateur, une date et une référence de preuve.
