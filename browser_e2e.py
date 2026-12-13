@@ -1270,6 +1270,33 @@ class BrowserTests(unittest.TestCase):
             self.page.screenshot(path=f"{os.environ['DSIG_SHOTS']}/ticket-360.png", full_page=True)
         self.assertEqual(self.errors, [])
 
+    def test_duplicate_opportunity_and_followup_reminder(self):
+        from datetime import date, timedelta
+        import notifications
+        from test_business_routes import BusinessServer
+        api = BusinessServer(self)
+        self.page.goto(api.origin + '/crm.html')
+        self.page.locator('#token').fill(api.admin_token)
+        self.page.locator('#login-form button').click()
+        expect(self.page.locator('#workspace')).to_be_visible()
+        editor = self.page.locator('#editor')
+        for expected in ('Démo V293', 'Une opportunité ouverte porte déjà ce titre'):
+            editor.locator('[name=company]').fill('Prospect V293 fictif')
+            editor.locator('[name=title]').fill('Démo V293')
+            self.page.locator('#save').click()
+            expect(self.page.locator('#rows' if expected == 'Démo V293' else '#notice')).to_contain_text(expected)
+        expect(editor.locator('[name=title]')).to_have_value('Démo V293')
+        with api.db() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM opportunities").fetchone()[0], 1)
+            notifications.run(db, date.today() + timedelta(days=9))
+        self.page.goto(api.origin + '/notifications.html')
+        self.page.locator('#token').fill(api.admin_token)
+        self.page.locator('#login-form button').click()
+        row = self.page.locator('#rows tr').filter(has_text='Démo V293')
+        expect(row).to_contain_text('Opportunité sans suite prévue')
+        expect(row).to_contain_text('sans relance, tâche ni rendez-vous prévus')
+        self.assertEqual([e for e in self.errors if '409' not in e], [])
+
     def test_crm_qualification_editor(self):
         self.page.goto('/crm.html')
         self.page.locator('#token').fill(server.ADMIN_TOKEN)

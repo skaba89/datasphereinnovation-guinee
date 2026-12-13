@@ -5,6 +5,7 @@ import sqlite3
 import uuid
 import calendar
 import accounts
+import commercial_followups
 import lead_scoring
 from decimal import Decimal, ROUND_HALF_UP
 from datetime import date, timedelta
@@ -1205,6 +1206,8 @@ def handle(h,connect,method):
             match=db.execute("SELECT status FROM consultants WHERE id=?",(values["consultant_id"],)).fetchone()
             if not match: return h.json_response(400,{"error":"Consultant introuvable."})
         if method=="POST":
+            if commercial_followups.duplicate(db,values,organization_id):
+                return h.json_response(409,{'error':'Une opportunité ouverte porte déjà ce titre pour ce client. Complétez-la ou changez le titre.'})
             oid=str(uuid.uuid4())
             db.execute("INSERT INTO opportunities(id,"+",".join(keys)+") VALUES("+",".join("?" for _ in range(len(keys)+1))+")",(oid,*values.values()))
             version=1
