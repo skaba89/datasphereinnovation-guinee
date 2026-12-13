@@ -68,6 +68,8 @@ for line in textwrap.dedent('''
     POST AC crm crm/appointments crm/tasks crm/emails crm/emails/preview crm/organizations crm/organizations/ID/convert
     POST AC crm/saas-simulation crm/saas-offers crm/saas-offers/ID/decision crm/saas-subscriptions/ID/renewal-contact
     POST AC crm/customer-success crm/customer-success/ID/resolve crm/customer-growth crm/customer-growth/survey crm/customer-growth/ID/close crm/partners
+    GET A crm/saas-subscriptions/ID/change
+    POST A crm/saas-subscriptions/ID/change
     POST A crm/email-templates crm/saas-subscriptions crm/saas-subscriptions/ID/billing crm/saas-subscriptions/ID/decision
     POST AC requests/ID/convert quotes quotes/ID/contract quotes/ID/transmission tenders
     POST AC tenders/ID/requirements tenders/ID/requirements/extract

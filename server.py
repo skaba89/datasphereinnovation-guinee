@@ -17,6 +17,7 @@ import appointments
 import crm_tasks
 import crm_emails
 import crm
+import saas_changes
 import organizations
 import price_grid
 import quotes
@@ -313,6 +314,9 @@ class Handler(SimpleHTTPRequestHandler):
             return quotes.handle(self, connect, "GET")
         if urlsplit(self.path).path in ("/api/admin/crm","/api/admin/crm/catalogue","/api/admin/crm/saas-offers","/api/admin/crm/saas-subscriptions"):
             return crm.handle(self, connect, "GET")
+        change = re.fullmatch(r'/api/admin/crm/saas-subscriptions/([0-9a-f-]{36})/change', urlsplit(self.path).path)
+        if change:
+            return saas_changes.handle(self, connect, 'GET', change.group(1))
         if re.fullmatch(r'/api/admin/crm/saas-subscriptions/[0-9a-f-]{36}/billing',urlsplit(self.path).path):
             return crm.handle(self,connect,'GET')
         if urlsplit(self.path).path == "/api/admin/consultants":
@@ -530,6 +534,9 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path in ('/api/admin/crm/customer-growth','/api/admin/crm/customer-growth/survey','/api/admin/crm/partners','/api/admin/billing/partner-commissions','/api/admin/billing/partner-targets','/api/admin/billing/partner-costs') or re.fullmatch(r'/api/admin/crm/customer-growth/[0-9a-f-]{36}/close',self.path):return crm.handle(self,connect,'POST')
         if re.fullmatch(r'/api/admin/crm/saas-offers/[0-9a-f-]{36}/decision',self.path):
             return crm.handle(self,connect,'POST')
+        change = re.fullmatch(r'/api/admin/crm/saas-subscriptions/([0-9a-f-]{36})/change', self.path)
+        if change:
+            return saas_changes.handle(self, connect, 'POST', change.group(1))
         if re.fullmatch(r'/api/admin/crm/saas-subscriptions/[0-9a-f-]{36}/(?:billing|decision|renewal-contact)',self.path):
             return crm.handle(self,connect,'POST')
         if self.path == "/api/admin/consultants":
