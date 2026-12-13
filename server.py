@@ -10,6 +10,7 @@ import sys
 import time
 import uuid
 import tenders
+import tender_requirements
 import consultants
 import recruitment
 import appointments
@@ -116,6 +117,7 @@ def ensure_schema(db):
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         previous_status TEXT NOT NULL, new_status TEXT NOT NULL)""")
     tenders.schema(db)
+    tender_requirements.schema(db)
     consultants.schema(db)
     recruitment.schema(db)
     appointments.schema(db)
@@ -310,6 +312,9 @@ class Handler(SimpleHTTPRequestHandler):
             return consultants.handle(self, connect, "GET")
         if urlsplit(self.path).path == "/api/admin/tenders":
             return tenders.handle(self, connect, "GET")
+        matrix = re.fullmatch(r"/api/admin/tenders/([0-9a-f-]{36})/requirements", urlsplit(self.path).path)
+        if matrix:
+            return tender_requirements.handle(self, connect, "GET", "matrix", matrix.group(1))
         if self.path == "/api/health":
             self.json_response(200, {"status": "ok", "mode": "local"})
         elif urlsplit(self.path).path == "/api/admin/requests":
@@ -433,6 +438,9 @@ class Handler(SimpleHTTPRequestHandler):
             return consultants.handle(self, connect, "PATCH")
         if re.fullmatch(r"/api/admin/tenders/[0-9a-f-]{36}", self.path):
             return tenders.handle(self, connect, "PATCH")
+        requirement = re.fullmatch(r"/api/admin/tenders/requirements/([0-9a-f-]{36})", self.path)
+        if requirement:
+            return tender_requirements.handle(self, connect, "PATCH", "review", requirement.group(1))
         match = re.fullmatch(r"/api/admin/requests/([0-9a-f-]{36})", self.path)
         if not match:
             return self.json_response(404, {"error": "Route inconnue."})
@@ -512,6 +520,12 @@ class Handler(SimpleHTTPRequestHandler):
             return consultants.handle(self, connect, "POST")
         if self.path == "/api/admin/tenders":
             return tenders.handle(self, connect, "POST")
+        matrix = re.fullmatch(r"/api/admin/tenders/([0-9a-f-]{36})/requirements", self.path)
+        if matrix:
+            return tender_requirements.handle(self, connect, "POST", "matrix", matrix.group(1))
+        document = re.fullmatch(r"/api/admin/tenders/([0-9a-f-]{36})/requirements/extract", self.path)
+        if document:
+            return tender_requirements.handle(self, connect, "POST", "extract", document.group(1))
         if self.path != "/api/requests":
             return self.json_response(404, {"error": "Route inconnue."})
         if (self.headers.get("Origin") and self.headers["Origin"] != self.expected_origin()) or self.headers.get("Sec-Fetch-Site") == "cross-site":

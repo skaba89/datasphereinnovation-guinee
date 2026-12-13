@@ -45,7 +45,7 @@ for line in textwrap.dedent('''
     GET ADC crm/acquisition
     GET ACR requests
     GET ADCPK quotes quotes/ID/pdf
-    GET ADC tenders
+    GET ADC tenders tenders/ID/requirements
     GET ACRP consultants
     GET AR recruitment
     GET ADPKF missions missions/eligible missions/ID/activity missions/ID/renewals
@@ -65,6 +65,7 @@ for line in textwrap.dedent('''
     POST AC crm/customer-success crm/customer-success/ID/resolve crm/customer-growth crm/customer-growth/survey crm/customer-growth/ID/close crm/partners
     POST A crm/email-templates crm/saas-subscriptions crm/saas-subscriptions/ID/billing crm/saas-subscriptions/ID/decision
     POST AC requests/ID/convert quotes quotes/ID/contract quotes/ID/transmission tenders
+    POST AC tenders/ID/requirements tenders/ID/requirements/extract
     POST A requests/ID/erase accounts documents documents/ID/publication
     POST AR consultants recruitment
     POST AP missions missions/ID/activity missions/ID/team missions/ID/renewals
@@ -75,7 +76,7 @@ for line in textwrap.dedent('''
     POST AD notifications
     POST N my-activity
     POST L client-portal
-    PATCH AC requests/ID requests/ID/workflow crm/ID crm/appointments/ID crm/tasks/ID crm/organizations/ID quotes/ID tenders/ID
+    PATCH AC requests/ID requests/ID/workflow crm/ID crm/appointments/ID crm/tasks/ID crm/organizations/ID quotes/ID tenders/ID tenders/requirements/ID
     PATCH A crm/email-templates/ID accounts/ID
     PATCH AR consultants/ID
     PATCH AP missions/ID missions/activity/ID missions/ID/renewals/ID
