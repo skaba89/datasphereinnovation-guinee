@@ -27,6 +27,8 @@ import {publicSolutionFamilies} from './public-solution-families.mjs';
 import {requireSolutionEditorial,resolveSolutionEditorial} from './public-solution-editorial.mjs';
 import {products} from './product-content.mjs';
 import {productApprovals,requireProductApprovals,availabilityLabels} from './product-approvals.mjs';
+import {productObservations} from './product-observations.mjs';
+import {referenceClaims,requireReferenceClaims,renderReferenceClaims} from './reference-claims.mjs';
 import {renderTenderMatrix,tenderMatrixCss} from './tender-matrix.mjs';
 import {loadReferenceLogos,renderReferenceLogos} from './reference-logos.mjs';
 import {renderLegalMain,renderPrivacyMain,legalPaths,legalFields,legalReadiness,approvedContact} from './legal-content.mjs';
@@ -68,7 +70,7 @@ function optimizePublicPages(out,palette,typography,spacing){
    const en=lang==='en',other=en?'fr':'en';
    const alternate=html.match(new RegExp('<a href="([^"]+)" hreflang="'+other+'">'))?.[1];
    if(!alternate)throw Error('Missing editorial language switch: '+name);
-   const links=[[home(lang)+'#services',en?'Expertise':'Expertises'],[offerPath(lang),en?'Services':'Nos offres'],[sectorPath(lang),en?'Industries':'Secteurs'],[blogPath(lang),'Blog'],[home(lang)+'#contact',en?'Contact':'Contact']];
+   const links=[[home(lang)+'#services',en?'Expertise':'Expertises'],[offerPath(lang,'saas'),'Solutions'],[offerPath(lang),en?'Services':'Nos offres'],[sectorPath(lang),en?'Industries':'Secteurs'],[blogPath(lang),'Blog'],[home(lang)+'#contact',en?'Contact':'Contact']];
    const markup=links.map(([url,label])=>'<a href="'+esc(url)+'">'+esc(label)+'</a>').join('');
    const header='<header class="public-editorial-header"><a class="brand" href="'+home(lang)+'"><img src="/dsig-mark.svg" width="100" height="40" alt="DSIG"></a><nav aria-label="'+(en?'Main navigation':'Navigation principale')+'">'+markup+'<a href="'+esc(alternate)+'" hreflang="'+other+'">'+(en?'Français':'English')+'</a></nav></header>';
    // Keep the existing footer wording and legal links, including the company status notice.
@@ -180,6 +182,7 @@ function buildProducts(out,contact,catalogue){
  for(const lang of ['fr','en']){
   const en=lang==='en',t=(fr,english)=>en?english:fr,index=productPath(lang);
   const banner=preview?'<div class="public-preview-banner" role="note"><strong>'+esc(previewNotice[lang])+'.</strong> '+t('Ces fiches attendent une validation humaine et ne doivent pas être diffusées.','These sheets await human approval and must not be distributed.')+'</div>':'';
+  const observed=product=>{const note=preview&&productObservations[product.slug];return note?'<p class="product-observation"><strong>'+t('Constat technique du ','Technical observation, ')+note.date+t(' (interne) : ',' (internal): ')+'</strong>'+esc(note[lang])+'</p>':'';};
   const status=product=>esc(availabilityLabels[records[product.slug].availability][lang]);
   const save=(slug,title,description,body,schema)=>{
    const url=productPath(lang,slug),fr=productPath('fr',slug),english=productPath('en',slug);
@@ -195,7 +198,7 @@ function buildProducts(out,contact,catalogue){
    if(expertise&&!pages.includes(expertise))throw Error('Unknown product expertise: '+expertise);
    const section=(title,content,extra='')=>'<section class="sector-insight'+extra+'"><h2>'+title+'</h2>'+content+'</section>',list=items=>'<ul>'+items.map(item=>'<li>'+esc(item)+'</li>').join('')+'</ul>';
    const body=trail+'<a href="'+index+'">'+t('Produits','Products')+'</a> / <span aria-current="page">'+esc(name)+'</span></nav><article class="policy sector-detail product-detail"><div class="sector-intro"><span class="tag">'+esc(copy.sector)+'</span><h1>'+esc(name)+'</h1><p>'+esc(copy.value)+'</p></div>'+
-    section(t('Statut de disponibilité','Availability status'),'<p><strong>'+status(product)+'</strong></p><p>'+t('Aucune capture d’écran ni démonstration publique n’est autorisée à ce jour.','No screenshot or public demonstration is authorised to date.')+'</p>',' product-status')+
+    section(t('Statut de disponibilité','Availability status'),'<p><strong>'+status(product)+'</strong></p><p>'+t('Aucune capture d’écran ni démonstration publique n’est autorisée à ce jour.','No screenshot or public demonstration is authorised to date.')+'</p>'+observed(product),' product-status')+
     section(t('Utilisateurs visés','Target users'),list(copy.users))+
     section(t('Problèmes traités','Problems addressed'),list(copy.problems))+
     section(t('Périmètre à présenter et à confirmer','Scope to be presented and confirmed'),'<p>'+t('Ces sujets seront abordés en présentation privée. Ils ne constituent pas une liste de fonctionnalités vérifiées.','These topics will be covered in a private presentation. They are not a list of verified features.')+'</p>'+list(copy.scope))+
@@ -206,7 +209,7 @@ function buildProducts(out,contact,catalogue){
    save(product.slug,name+' — '+copy.sector+' | DSIG',copy.value,body,{product:name,sector:copy.sector});
   }
   const title=t('Catalogue des produits métiers | DSIG','Business product catalogue | DSIG'),description=t('Fiches de présentation des produits métiers DSIG, dont le périmètre est à confirmer lors d’une présentation privée.','Presentation sheets for DSIG business products, with scopes to be confirmed in a private presentation.');
-  save('',title,description,trail+'<span aria-current="page">'+t('Produits','Products')+'</span></nav><div class="sector-intro"><span class="tag">'+t('LES PRODUITS DSIG','DSIG PRODUCTS')+'</span><h1>'+t('Catalogue des produits métiers','Business product catalogue')+'</h1><p>'+esc(description)+'</p></div><div class="expertise-grid sector-directory product-directory">'+catalogue.products.map(product=>'<article><span class="tag">'+esc(product[lang].sector)+'</span><h2><a href="'+productPath(lang,product.slug)+'">'+esc(productName(product,lang))+'</a></h2><p>'+esc(product[lang].value)+'</p><p><strong>'+t('Disponibilité : ','Availability: ')+'</strong>'+status(product)+'</p><a class="service-link" href="'+productPath(lang,product.slug)+'">'+esc(t('Voir la fiche : ','View the sheet: ')+productName(product,lang))+'</a></article>').join('')+'</div>',{items:catalogue.products.map(product=>[productName(product,lang),productPath(lang,product.slug)])});
+  save('',title,description,trail+'<span aria-current="page">'+t('Produits','Products')+'</span></nav><div class="sector-intro"><span class="tag">'+t('LES PRODUITS DSIG','DSIG PRODUCTS')+'</span><h1>'+t('Catalogue des produits métiers','Business product catalogue')+'</h1><p>'+esc(description)+'</p></div><div class="expertise-grid sector-directory product-directory">'+catalogue.products.map(product=>'<article><span class="tag">'+esc(product[lang].sector)+'</span><h2><a href="'+productPath(lang,product.slug)+'">'+esc(productName(product,lang))+'</a></h2><p>'+esc(product[lang].value)+'</p><p><strong>'+t('Pour : ','For: ')+'</strong>'+esc(product[lang].users.join(', '))+'</p><p><strong>'+t('Besoin : ','Need: ')+'</strong>'+esc(product[lang].problems[0])+'</p><p><strong>'+t('Disponibilité : ','Availability: ')+'</strong>'+status(product)+'</p><a class="service-link" href="'+productPath(lang,product.slug)+'">'+esc(t('Voir la fiche : ','View the sheet: ')+productName(product,lang))+'</a></article>').join('')+'</div>',{items:catalogue.products.map(product=>[productName(product,lang),productPath(lang,product.slug)])});
  }
 }
 function blogTemplate(lang,body,alternate){
@@ -346,6 +349,7 @@ export function build(out,contact,options={}){
  if(typeof preview!=='boolean')throw Error('Invalid catalogue preview mode');
  // Publication gate: without a named and dated human approval, a product is never exported.
  const records=requireProductApprovals(options.productApprovals??productApprovals);
+ const claims=requireReferenceClaims(options.referenceClaims??referenceClaims);
  const catalogue={preview,records,products:products.filter(product=>preview||records[product.slug].approved)};
  // The public form can only be published once every legal field is officially validated (V161).
  if(form&&!legalReadiness(fields).complete)throw Error('Public contact form refused: legal information is incomplete ('+legalReadiness(fields).missing.length+' missing).');
@@ -485,10 +489,17 @@ export function build(out,contact,options={}){
 
   // Public-only editorial enhancement: do not alter the shared application templates.
   html=html.replace(/<section class="section references" id="references">[\s\S]*?<\/section>/,section=>{
+   // The founder's career comes first in words, before any name; claims made by DSIG itself stay in separate, approved groups.
+   for(const [from,to] of english?[['PROFESSIONAL EXPERIENCE','THE FOUNDER’S CAREER'],['Recent engagements','Founder’s recent individual experience'],['Other professional references','Founder’s other individual experience']]
+    :[['EXPÉRIENCES PROFESSIONNELLES','PARCOURS DU FONDATEUR'],['Missions récentes','Expériences individuelles récentes du fondateur'],['Autres références du parcours','Autres expériences individuelles du fondateur']]){
+    if(section.split('>'+from+'<').length!==2)throw Error('Missing reference label: '+from);
+    section=section.replace('>'+from+'<','>'+to+'<');
+   }
    const heading=english?'Expertise built in the field.':'Une expertise forgée sur le terrain.';
-   const intro=english?'The names below illustrate the founder’s professional experience, not contracts awarded to DSIG.':'Les noms ci-dessous illustrent le parcours professionnel du fondateur, et non des contrats réalisés par DSIG.';
+   const intro=english?'Founder’s career: the names below are individual professional experience, not DSIG clients, partners or contracts.':'Parcours du fondateur : les noms ci-dessous sont des expériences professionnelles individuelles, et non des clients, partenaires ou contrats de DSIG.';
    const cta=english?'Discuss a similar challenge':'Échanger sur un enjeu similaire';
    return section.replace('<h2>'+heading+'</h2>','<h2>'+heading+'</h2><p class="public-reference-intro">'+esc(intro)+'</p>')
+    .replace('<div class="section-head">',head=>renderReferenceClaims(claims,lang,esc)+head)
     .replace('</section>','<p class="public-reference-action"><a class="btn" href="#contact">'+esc(cta)+'</a></p></section>');
   });
   const placeholder='<div id="expertise-groups"></div>';
