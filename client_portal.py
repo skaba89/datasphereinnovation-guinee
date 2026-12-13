@@ -14,6 +14,9 @@ import documents
 import support
 
 
+KINDS=('contracts','subscriptions','invoices','tickets','documents','access')
+
+
 def schema(db):
     db.execute("""CREATE TABLE IF NOT EXISTS client_accounts(
         account_id TEXT PRIMARY KEY REFERENCES accounts(id),
@@ -32,11 +35,18 @@ def schema(db):
 
 
 def records(db,org,kind):
-    if kind not in ('contracts','subscriptions','invoices','tickets','documents'):
+    if kind not in KINDS:
         raise ValueError('invalid projection')
     if kind=='documents':
         # Contract classification alone is not consent to publish, even metadata.
         return document_publications.visible(db,org)
+    if kind=='access':
+        # V333: who may open this space. Changes are asked through support and made by an administrator.
+        return [dict(name=name,state='SUSPENDU' if not enabled else 'ACTIF' if ready else 'A_ACTIVER')
+                for name,enabled,ready in db.execute("""SELECT a.username,a.enabled,
+                    EXISTS(SELECT 1 FROM credentials k WHERE k.account_id=a.id) AND EXISTS(SELECT 1 FROM mfa m WHERE m.account_id=a.id AND m.enabled=1)
+                    FROM client_accounts c JOIN accounts a ON a.id=c.account_id AND a.role='CLIENT'
+                    WHERE c.organization_id=? AND NOT EXISTS(SELECT 1 FROM archived_accounts x WHERE x.account_id=a.id) ORDER BY a.username""",(org,))]
     if kind=='contracts':
         return [dict(r) for r in db.execute("""SELECT m.contract_ref AS reference,q.title,m.start_date,m.end_date,m.status
             FROM missions m JOIN quotes q ON q.id=m.quote_id AND q.opportunity_id=m.opportunity_id
@@ -144,12 +154,12 @@ def handle(h,connect,method):
         if set(query)-{'kind','page','q'} or any(len(v)!=1 for v in query.values()):raise ValueError()
         if method=='POST' and query:raise ValueError()
         kind=query.get('kind',['contracts'])[0];page=int(query.get('page',['1'])[0]);q=text_search.fold(query.get('q',[''])[0])
-        if kind not in ('contracts','subscriptions','invoices','tickets','documents') or not 1<=page<=10000 or len(q)>120:raise ValueError()
+        if kind not in KINDS or not 1<=page<=10000 or len(q)>120:raise ValueError()
         if method=='POST':
             size=int(h.headers.get('Content-Length','0'))
             if not 0<size<=8000 or h.headers.get_content_type()!='application/json':raise ValueError()
             data=json.loads(h.rfile.read(size))
-            if not isinstance(data,dict) or set(data)!={'title','description'}:raise ValueError()
+            if not isinstance(data,dict) or set(data)-{'category'}!={'title','description'} or data.get('category','AUTRE') not in support.CATEGORIES:raise ValueError()
             for key,limit in (('title',180),('description',2000)):
                 if not isinstance(data[key],str) or not data[key].strip() or len(data[key])>limit or '\x00' in data[key]:raise ValueError()
     except (ValueError,TypeError,UnicodeError):return h.json_response(400,{'error':'Champs invalides.'})
@@ -169,6 +179,6 @@ def handle(h,connect,method):
                 result['invoice_totals']={currency:{key:str(value) for key,value in values.items()} for currency,values in sorted(totals.items())}
             return h.json_response(200,result)
         # Staff see the request on the support page and in the alerts; no external notification.
-        ident=support.create(db,org['id'],data['title'].strip(),'NORMALE',h.actor,side='CLIENT',request=(h.actor_id,data['description'].strip()))
+        ident=support.create(db,org['id'],data['title'].strip(),'NORMALE',h.actor,side='CLIENT',category=data.get('category','AUTRE'),request=(h.actor_id,data['description'].strip()))
         db.commit()
         return h.json_response(201,{'id':ident})

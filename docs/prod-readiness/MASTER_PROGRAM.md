@@ -20,7 +20,7 @@ Statuts : `VERIFIED` prouvé, `MERGED` dans `main` (ne vaut pas qualification), 
 | V330 Tarification | MERGED (#880) | grille versionnée, validation humaine | aucun tarif saisi ni approuvé |
 | V331 Kora Finance | BLOCKED | côté DSIG : préparation, approbation, signature, rapprochement d'un accusé | Kora (`8b57026`) n'a pas d'import de créances ; aucun transfert réel |
 | V332 Mobile Money | IN_REVIEW | import CSV, doublons, partiels, écarts, validation par un tiers | jamais essayé sur un vrai relevé ; aucun accès opérateur |
-| V333 Portail client | MERGED, partiel | contrats, factures, documents publiés, isolation testée | gestion des utilisateurs du client, préférences |
+| V333 Portail client | IN_REVIEW | contrats, factures, documents publiés, isolation testée ; liste des accès et demande de changement par le support | création des comptes réservée à l'administrateur |
 | V334 Support | IN_REVIEW, PR séparée | conversation, notes internes hors du portail, affectation, échéances, réouverture, avis du client | pièces jointes, durée de conservation des échanges ; délais 1/3/7/14 jours à valider |
 | V335 Documents | IN_REVIEW, partiel | quotas global et par organisation | stockage objet, rétention, qualification antivirus |
 | V336 CMS | IN_REVIEW | CMS privé utilisable : brouillon, revue, approbation, aperçu, publication locale, retour arrière | texte seul ; la mise en ligne reste une PR |

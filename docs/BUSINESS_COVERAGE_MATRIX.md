@@ -63,6 +63,7 @@ les tâches commerciales et les sessions sont cloisonnés. « n/a » : ressource
 | Partenaires, commissions | `crm/partners`, `billing/partner-*` | crm, billing | SRV partner_referrals | SRV partner_referrals | — | — | n/a | — | SRV |
 | Support (V334) : conversation, notes internes, affectation, échéance par priorité, réouverture | `crm/customer-success*` | support | test_support, SRV customer_success | test_support (transitions, comptes non habilités, réglages) | P (tickets) | test_support (version, résolutions simultanées) | T, test_support | support_conversation_journey | test_support |
 | Support côté client (V334) : messages, réouverture avec motif, un avis par résolution | `client-portal/tickets/ID*` | client-portal | test_support | test_support (notes jamais renvoyées) | — | test_support (avis simultanés) | T, test_support (autre organisation, ticket interne) | support_conversation_journey | test_support |
+| Accès à l'espace client (V333) : liste en lecture seule, changement demandé par le support | `client-portal?kind=access` | client-portal | test_business_routes | test_business_routes (sujet inconnu) | — | — | test_business_routes | client_portal_session_and_support | — |
 | Croissance client | `crm/customer-growth*` | crm | SRV customer_growth | id. | — | — | T | — | SRV |
 | Portail client | `client-portal` | client-portal | T, B | T | — | — | T, B | client_portal_session | test_rec_object / saas_isolation |
 | RH : consultants | `consultants` | consultants | SRV consultant_lifecycle | V, X | P | K | n/a | consultant_live_search | SRV |
