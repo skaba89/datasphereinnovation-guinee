@@ -117,6 +117,11 @@ jobs:
           done
       - name: Browser acceptance tests
         run: python -m unittest -v browser_e2e
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Private CMS browser journey
+        run: python scripts/test-public-cms-browser.py -v
       - name: Public theme editor browser tests
         run: python scripts/test-public-theme-editor-browser.py -v
       - name: Public media editor browser tests

@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-const actions=new Set(['draft.created','draft.updated','draft.submitted','review.approved','review.changes_requested','restore.planned']);
+const actions=new Set(['draft.created','draft.updated','draft.submitted','review.approved','review.changes_requested','restore.planned','release.exported','release.rolled_back','release.withdrawn']);
 const id=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(v);
 const hash=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 // Metadata only. No draft text, credentials, request bodies or publication authority.

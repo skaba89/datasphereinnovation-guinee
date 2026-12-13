@@ -1,6 +1,6 @@
 import {readSessionCookie,requireCmsMutationOrigin} from './public-cms-http-security.mjs';
 const read=new Set(['draft:read','draft:compare','audit:read']);
-const write=new Set(['draft:edit','draft:preview','draft:submit','draft:review','draft:restore-plan','users:manage']);
+const write=new Set(['draft:edit','draft:preview','draft:submit','draft:review','draft:restore-plan','release:export','users:manage']);
 export function authorizeCmsRequest({headers,method,action},{sessions,accounts,csrf,origin}){
  const mutation=write.has(action);
  if(!(mutation?method==='POST':read.has(action)&&method==='GET'))throw Error('CMS request denied');
