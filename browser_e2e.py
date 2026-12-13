@@ -1228,6 +1228,37 @@ class BrowserTests(unittest.TestCase):
         self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'))
         self.assertEqual(self.errors,[])
 
+    def test_saas_offer_change(self):
+        import test_saas_changes as saas
+        case = saas.OfferChangeTests('test_change_links_both_subscriptions_without_churn')
+        case.setUp()
+        self.addCleanup(case.doCleanups)
+        api = case.api
+        self.page.goto(api.origin + '/crm.html')
+        self.page.locator('#token').fill(api.admin_token)
+        self.page.locator('#login-form button').click()
+        box = self.page.locator('#saas-subscription-rows > details').filter(has_text='Client SaaS').first
+        box.locator('summary').first.click()
+        box.get_by_role('button', name='Changer d’offre').click()
+        expect(box).to_contain_text('Aucune offre acceptée disponible')
+        case.offer(unit_price='250')
+        box.get_by_role('button', name='Changer d’offre').click()
+        box.get_by_role('button', name='Changer d’offre').click()
+        expect(box.get_by_label('Nouvelle offre')).to_contain_text('MRR 250.00 EUR')
+        box.get_by_label('Référence de l’avenant').fill('Avenant fictif')
+        box.get_by_label('Justificatif de l’accord du client').fill('Accord fictif')
+        self.page.set_viewport_size({'width': 360, 'height': 800})
+        self.assertFalse(self.page.evaluate('document.documentElement.scrollWidth>innerWidth+1'))
+        if os.environ.get('DSIG_SHOTS'):
+            box.screenshot(path=f"{os.environ['DSIG_SHOTS']}/changement-360.png")
+        self.page.set_viewport_size({'width': 1280, 'height': 900})
+        self.page.once('dialog', lambda dialog: dialog.accept())
+        box.get_by_role('button', name='Enregistrer le changement').click()
+        expect(self.page.locator('#saas-subscriptions')).to_contain_text('Changement d’offre enregistré')
+        with api.db() as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM saas_subscriptions').fetchone()[0], 2)
+        self.assertEqual(self.errors, [])
+
     def test_saas_simulator(self):
         self.page.goto('/crm.html')
         self.page.locator('#token').fill(server.ADMIN_TOKEN)
