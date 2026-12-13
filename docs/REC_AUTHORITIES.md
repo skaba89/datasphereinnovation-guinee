@@ -5,7 +5,7 @@ Trois autorités Ed25519 distinctes. Aucune n'autorise la PROD ; une signature n
 | Rôle | Signe (`--type`) | Fichiers publics |
 | --- | --- | --- |
 | `rehearsal` | `rehearsal` | `rec-authority-public.raw`, `rec-authority-pin.sha256` |
-| `operational` | `operational`, `rollback` | `rec-operational-public.raw`, `rec-operational-pin.sha256` |
+| `operational` | `operational`, `rollback`, `key_rotation`, `key_rotation_rollback` | `rec-operational-public.raw`, `rec-operational-pin.sha256` |
 | `business` | `business` | `rec-business-public.raw`, `rec-business-pin.sha256` |
 
 Règles permanentes :
@@ -209,3 +209,7 @@ $P install --source /tmp/dsig-autorites-2 --destination /etc/dsig-rec/authoritie
 5. Fournir à l'exécuteur `gen-0002` et les nouveaux pins. Conserver `gen-0001` et les registres : ne jamais exécuter `init-ledger` lors d'une rotation.
 6. Démarrer une **nouvelle** transaction avec de nouvelles preuves, une nouvelle requête et une nouvelle signature. Les anciennes enveloppes restent des preuves historiques. Après rotation de `rehearsal`, la répétition doit elle aussi être refaite.
 7. Détruire l'ancienne clé privée et ses sauvegardes selon la procédure de support, une fois la rotation confirmée.
+
+Les empreintes de confiance du Release Gate sont dans `deploy/rec-release-trust.json`, lu **dans le commit évalué**. Toute rotation, même
+d'un seul rôle, exige donc une PR sur ce fichier, puis un **nouveau candidat** : un commit antérieur garde les anciennes empreintes et
+n'obtient plus de GO. Ordre : clés hors ligne, PR et fusion, nouveau candidat, puis révocation et installation sur le VPS.
