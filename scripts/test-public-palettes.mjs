@@ -29,6 +29,7 @@ assert(['#4c5f70','#192d43','#dce3de','#56e2be'].every(c=>origine.includes(c)));
 assert(!/#(42566e|102b49|dce5ef|83e4d8)\b/i.test(origine));
 assert.equal(origine.split('article:hover').length,2);
 assert(!applyPalette(tones,'violet').includes('#56e2be'));
+assert(!/#(42566e|102b49|dce5ef|83e4d8|006e69)\b/i.test(applyPalette(tones+'.z{color:#006E69}','violet')),'navy or teal left in the violet identity');
 assert(applyPalette(sample,'ocean').includes('color:#092638'));
 assert(applyPalette(sample,'ocean').includes('font-size:28px'));
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-palette-'));

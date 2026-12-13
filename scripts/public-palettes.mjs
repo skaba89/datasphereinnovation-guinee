@@ -29,6 +29,7 @@ export function applyPalette(css,id=defaultPalette){
  const official=id==='violet'||(typeof id==='object'&&Object.keys(palettes.violet).every(k=>selected[k]===palettes.violet[k]));
  if(official){
   // Substitute existing declarations rather than append duplicate selectors.
+  mapped=mapped.replace(/#[0-9a-f]{6}(?![0-9a-z_-])/gi,token=>VIOLET_TONES[token.toLowerCase()]??token);
   mapped=mapped.replaceAll('#83e4d8','#D1C6FF').replaceAll('#83E4D8','#D1C6FF');
   mapped=mapped.replace('.corporate-premium .hero{background:var(--dsig-night);','.corporate-premium .hero{background:linear-gradient(145deg,#350950,#4A1590 58%,#622A96);');
   mapped=mapped.replace('radial-gradient(ellipse at 90% 25%,#12496c55,transparent 65%)','radial-gradient(ellipse at 15% 95%,#2C3F80,transparent 65%)');
@@ -40,6 +41,11 @@ export function applyPalette(css,id=defaultPalette){
  return variables+'\n'+mapped;
 }
 
+// Secondary tones of the corporate design, mapped to the violet family: no navy or teal left beside the violet.
+const VIOLET_TONES=Object.freeze({
+ '#102b49':'#41106b','#24415a':'#5a2a8c','#0b3477':'#350950','#006e69':'#622a96','#42566e':'#5b5072',
+ '#dce5ef':'#e6dff1','#d4dfec':'#ded4ef','#eaf1fa':'#eee8ff','#e5eff9':'#eee8ff','#dbe9f8':'#e5dcfb'
+});
 // Secondary tones of the corporate design, mapped to the historical navy/teal family.
 const HERITAGE_TONES=Object.freeze({
  '#102b49':'#192d43','#dce5ef':'#dce3de','#42566e':'#4c5f70','#d4dfec':'#c3cfda','#83e4d8':'#56e2be',
