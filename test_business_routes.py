@@ -41,7 +41,7 @@ AUTHORISATION = {}
 for line in textwrap.dedent('''
     GET ADC crm crm/appointments crm/tasks crm/email-templates crm/emails crm/search crm/organizations
     GET ADC crm/organizations/ID/overview crm/catalogue crm/saas-offers crm/saas-subscriptions crm/saas-subscriptions/ID/billing
-    GET ADC crm/saas-commercial crm/saas-renewals crm/customer-success crm/customer-growth crm/partners
+    GET ADC crm/saas-commercial crm/saas-renewals crm/customer-success crm/customer-success/ID crm/customer-growth crm/partners
     GET ADC crm/acquisition
     GET ACR requests
     GET ADCPK quotes quotes/ID/pdf
@@ -67,9 +67,10 @@ for line in textwrap.dedent('''
     GET AD alerts
     GET ADCPF notifications
     GET N my-activity
-    GET L client-portal client-portal/documents/ID
+    GET L client-portal client-portal/documents/ID client-portal/tickets/ID
     POST AC crm crm/appointments crm/tasks crm/emails crm/emails/preview crm/organizations crm/organizations/ID/convert
     POST AC crm/saas-simulation crm/saas-offers crm/saas-offers/ID/decision crm/saas-subscriptions/ID/renewal-contact
+    POST AC crm/customer-success/ID/messages crm/customer-success/ID/notes crm/customer-success/ID/reopen
     POST AC crm/customer-success crm/customer-success/ID/resolve crm/customer-growth crm/customer-growth/survey crm/customer-growth/ID/close crm/partners
     GET A crm/saas-subscriptions/ID/change
     POST A crm/saas-subscriptions/ID/change
@@ -88,8 +89,9 @@ for line in textwrap.dedent('''
     POST AF billing/partner-commissions billing/partner-targets billing/partner-costs
     POST ADCPF notifications
     POST N my-activity
-    POST L client-portal
+    POST L client-portal client-portal/tickets/ID/messages client-portal/tickets/ID/reopen client-portal/tickets/ID/rating
     PATCH AC requests/ID requests/ID/triage requests/ID/workflow crm/ID crm/appointments/ID crm/tasks/ID crm/organizations/ID quotes/ID tenders/ID tenders/requirements/ID
+    PATCH AC crm/customer-success/ID
     PATCH A crm/email-templates/ID accounts/ID
     PATCH AR consultants/ID
     PATCH AP missions/ID missions/activity/ID missions/ID/renewals/ID

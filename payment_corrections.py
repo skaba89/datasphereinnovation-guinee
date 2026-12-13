@@ -7,6 +7,7 @@ reason and a supporting document; another named administrator approves. The appr
 Every balance reads the two views below (payments plus approved counter-entries), never the source tables.
 """
 import json
+import text_search
 import sqlite3
 import uuid
 from datetime import date
@@ -90,7 +91,7 @@ def listing(db, h, search, state, page):
             JOIN opportunities o ON o.id=f.opportunity_id ORDER BY paid_on DESC,payment_id"""):
         x = dict(r)
         key = (x['source'], x['payment_id'])
-        if search not in ' '.join(x[k] for k in ('reference', 'invoice_reference', 'company', 'currency')).casefold():
+        if search not in text_search.fold(' '.join(x[k] for k in ('reference', 'invoice_reference', 'company', 'currency'))):
             continue
         if state == 'PENDING' and key not in waiting or state == 'CORRECTED' and key not in history:
             continue
@@ -146,7 +147,7 @@ def handle(h, connect, method):
     if method == 'GET':
         try:
             q = parse_qs(urlsplit(h.path).query)
-            page, search, state = int(q.get('page', ['1'])[0]), q.get('q', [''])[0].strip().casefold(), q.get('state', [''])[0]
+            page, search, state = int(q.get('page', ['1'])[0]), text_search.fold(q.get('q', [''])[0]), q.get('state', [''])[0]
             if not 1 <= page <= 10000 or len(search) > 120 or state not in ('', 'PENDING', 'CORRECTED'):
                 raise ValueError()
         except ValueError:

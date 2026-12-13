@@ -1,5 +1,6 @@
 """Internal organization directory, accessible through the CRM permission."""
 import json
+import text_search
 import sqlite3
 import uuid
 import accounts
@@ -29,11 +30,11 @@ def handle(h, connect, method):
         return h.json_response(403, {'error': 'Origine non autorisée.'})
     if method == 'GET':
         query = parse_qs(urlsplit(h.path).query)
-        q = query.get('q', [''])[0][:180].casefold()
+        q = text_search.fold(query.get('q', [''])[0][:180])
         country = query.get('country', [''])[0].strip()
         if len(country)>100 or '\x00' in country or len(query.get('country', ['']))!=1:
             return h.json_response(400, {'error': 'Pays invalide.'})
-        where = "instr(name_key,?)>0 AND (?='' OR country=? COLLATE NOCASE)"
+        where = "found(?,name) AND (?='' OR country=? COLLATE NOCASE)"
         args = (q,country,country)
         try:
             page = max(1, min(10000, int(query.get('page', ['1'])[0])))
@@ -41,6 +42,7 @@ def handle(h, connect, method):
             return h.json_response(400, {'error': 'Page invalide.'})
         with connect() as db:
             db.row_factory = sqlite3.Row
+            text_search.register(db)
             total = db.execute('SELECT count(*) FROM organizations WHERE '+where, args).fetchone()[0]
             items = [dict(r) for r in db.execute('''SELECT id,name,kind,country,notes,version,
                 (SELECT count(*) FROM organization_links l WHERE l.organization_id=o.id) AS opportunities,

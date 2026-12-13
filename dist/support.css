@@ -1,0 +1,19 @@
+/* Conversation shared by the team page and the client portal. */
+.support-toolbar{flex-wrap:wrap;gap:8px}
+.support-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px;align-items:end;margin:12px 0;max-width:100%}
+.support-form label{min-width:0;max-width:100%}
+.support-form input:not([type=checkbox]),.support-form select,.support-form textarea{width:100%}
+.support-form textarea{min-height:90px;padding:10px}
+.support-form .wide{grid-column:1/-1}
+.support-form button{justify-self:start}
+.support-form .check{display:flex;flex-direction:row;align-items:center;gap:8px;min-height:44px}
+.ticket{border:1px solid #dedde8;border-left:4px solid #5b3698;border-radius:10px;padding:12px;margin:0 0 12px;background:#fff;overflow-wrap:anywhere}
+.ticket.late{border-left-color:#b42318}
+.ticket h3{margin:0 0 4px}
+.ticket .late-text{color:#8a1c12;font-weight:700}
+.thread{list-style:none;margin:12px 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.thread li{border:1px solid #dedde8;border-radius:10px;padding:10px 12px;background:#fff;overflow-wrap:anywhere}
+.thread li.team{background:#f5f2fa}
+.thread li.note{background:#fff8e6;border-color:#e5c870}
+.thread small{color:#5d586c}
+.thread p{margin:4px 0 0;white-space:pre-wrap}

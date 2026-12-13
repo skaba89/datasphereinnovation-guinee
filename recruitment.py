@@ -1,5 +1,6 @@
 """REC candidate qualification: link a spontaneous application to the existing talent register."""
 import json
+import text_search
 import sqlite3
 import uuid
 from urllib.parse import parse_qs, urlsplit
@@ -41,10 +42,10 @@ def handle(h,connect,method):
             if size not in (10,25,50):raise ValueError()
             if not 1<=page<=10000 or state not in ('','PENDING','QUALIFIED'):raise ValueError()
         except ValueError:return h.json_response(400,{'error':'Filtre invalide.'})
-        where=" WHERE r.besoin='Candidature spontanée' AND (?='' OR instr(lower(r.nom),lower(?))>0 OR instr(lower(r.email),lower(?))>0 OR instr(lower(r.message),lower(?))>0) AND (?='' OR (?='PENDING' AND l.consultant_id IS NULL) OR (?='QUALIFIED' AND l.consultant_id IS NOT NULL))"
-        args=(q,q,q,q,state,state,state)
+        where=" WHERE r.besoin='Candidature spontanée' AND found(?,r.nom,r.email,r.message) AND (?='' OR (?='PENDING' AND l.consultant_id IS NULL) OR (?='QUALIFIED' AND l.consultant_id IS NOT NULL))"
+        args=(text_search.fold(q),state,state,state)
         with connect() as db:
-            schema(db);db.row_factory=sqlite3.Row
+            schema(db);text_search.register(db);db.row_factory=sqlite3.Row
             source=' FROM requests r LEFT JOIN recruitment_links l ON r.id=l.request_id'+where
             total=db.execute('SELECT count(*)'+source,args).fetchone()[0]
             rows=[dict(r) for r in db.execute('SELECT r.id,r.nom,r.email,r.created_at,r.message,l.consultant_id'+source+' ORDER BY r.created_at DESC,r.id LIMIT ? OFFSET ?',(*args,size,(page-1)*size))]

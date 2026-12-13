@@ -4,6 +4,7 @@ from urllib.parse import urlsplit,parse_qs
 from cryptography.fernet import Fernet,InvalidToken,MultiFernet
 from datetime import date
 import accounts
+import text_search
 import antivirus
 import document_publications
 
@@ -111,8 +112,8 @@ def handle(h,connect,method):
         with connect() as db:
             db.row_factory=sqlite3.Row
             search=query.get('q',[''])[0].strip()[:120]
-            source=' FROM documents d LEFT JOIN document_history h ON h.document_id=d.id WHERE instr(lower(d.title),lower(?))>0 OR instr(lower(d.category),lower(?))>0 OR instr(lower(d.entity_id),lower(?))>0 OR instr(lower(d.id),lower(?))>0'
-            args=(search,)*4
+            source=' FROM documents d LEFT JOIN document_history h ON h.document_id=d.id WHERE found(?,d.title,d.category,d.entity_id,d.id)'
+            args=(text_search.fold(search),);text_search.register(db)
             rows=[dict(r) for r in db.execute('''SELECT d.id,d.category,d.entity_id,d.title,d.size,d.sha256,d.actor,d.created_at,coalesce(h.version,1) AS version,coalesce(h.previous_id,'') AS previous_id,coalesce(h.review_date,'') AS review_date,NOT EXISTS(SELECT 1 FROM document_history n WHERE n.previous_id=d.id) AS current'''+source+' ORDER BY d.created_at DESC,d.id LIMIT ? OFFSET ?',(*args,size,(page-1)*size))]
             for r in rows:r['review_due']=bool(r['review_date'] and r['review_date']<=date.today().isoformat())
             return h.json_response(200,{'items':rows,'total':db.execute('SELECT count(*)'+source,args).fetchone()[0],'usage':usage(db)})

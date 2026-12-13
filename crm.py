@@ -457,7 +457,7 @@ def partner_targets(h,connect,method):
     today=date.today().isoformat()
     if method=='GET':
         try:
-            query=parse_qs(urlsplit(h.path).query);year=query.get('year',[today[:4]])[0];page=int(query.get('page',['1'])[0]);q=query.get('q',[''])[0][:120].casefold()
+            query=parse_qs(urlsplit(h.path).query);year=query.get('year',[today[:4]])[0];page=int(query.get('page',['1'])[0]);q=text_search.fold(query.get('q',[''])[0][:120])
             if not re.fullmatch(r'20\d{2}',year) or not 1<=page<=10000:raise ValueError()
         except ValueError:return h.json_response(400,{'error':'Filtre invalide.'})
         with connect() as db:
@@ -472,7 +472,7 @@ def partner_targets(h,connect,method):
                     group(pid,name,cur,day[:7])['received']+=Decimal(amount)
                 for cur,amount,day in db.execute('''SELECT p.currency,r.amount,r.paid_on FROM saas_receipt_movements r JOIN saas_invoice_register i ON i.id=r.invoice_id JOIN saas_billing_preparations p ON p.subscription_id=i.subscription_id AND p.period_start=i.period_start JOIN saas_subscriptions s ON s.id=i.subscription_id JOIN saas_offers f ON f.id=s.offer_id WHERE f.opportunity_id=? AND r.paid_on LIKE ? AND r.paid_on<=?''',(oid,year+'-%',today)):
                     group(pid,name,cur,day[:7])['received']+=Decimal(amount)
-        rows=[g for g in groups.values() if q in (g['partner']+' '+g['currency']).casefold()];rows.sort(key=lambda g:(g['partner'].casefold(),g['partner_id'],g['currency'],g['month']))
+        rows=[g for g in groups.values() if q in text_search.fold(g['partner']+' '+g['currency'])];rows.sort(key=lambda g:(g['partner'].casefold(),g['partner_id'],g['currency'],g['month']))
         totals={}
         for g in rows:
             a=totals.setdefault((g['partner_id'],g['currency']),{'partner':g['partner'],'currency':g['currency'],'target':Decimal(0),'received':Decimal(0),'covered_received':Decimal(0),'planned_months':0})
@@ -505,13 +505,13 @@ def expense_allocated(db,expense_id):
 def partner_costs(h,connect,method):
     if method=='GET':
         try:
-            query=parse_qs(urlsplit(h.path).query);page=int(query.get('page',['1'])[0]);q=query.get('q',[''])[0][:120].casefold()
+            query=parse_qs(urlsplit(h.path).query);page=int(query.get('page',['1'])[0]);q=text_search.fold(query.get('q',[''])[0][:120])
             if not 1<=page<=10000:raise ValueError()
         except ValueError:return h.json_response(400,{'error':'Page invalide.'})
         with connect() as db:
             db.row_factory=sqlite3.Row;db.execute('BEGIN')
             rows=[dict(r) for r in db.execute('SELECT a.*,o.name AS partner,e.reference,e.currency,e.paid_date FROM partner_expense_allocations a JOIN expenses e ON e.id=a.expense_id JOIN organizations o ON o.id=a.partner_id ORDER BY a.created_at DESC,a.id')]
-            rows=[r for r in rows if q in (r['partner']+' '+r['reference']+' '+r['currency']).casefold()]
+            rows=[r for r in rows if q in text_search.fold(r['partner']+' '+r['reference']+' '+r['currency'])]
             options=[dict(r) for r in db.execute("SELECT id,name FROM organizations WHERE kind='PARTENAIRE' ORDER BY name_key,id")]
             available=[]
             for e in db.execute("SELECT id,reference,currency,amount FROM expenses WHERE mission_id='' AND NOT EXISTS(SELECT 1 FROM partner_commission_payments p WHERE p.reference=expenses.reference COLLATE NOCASE) ORDER BY reference"):
@@ -541,7 +541,7 @@ def partner_costs(h,connect,method):
 
 def partner_profitability(h,connect):
     try:
-        query=parse_qs(urlsplit(h.path).query);page=int(query.get('page',['1'])[0]);q=query.get('q',[''])[0][:120].casefold();currency=query.get('currency',[''])[0]
+        query=parse_qs(urlsplit(h.path).query);page=int(query.get('page',['1'])[0]);q=text_search.fold(query.get('q',[''])[0][:120]);currency=query.get('currency',[''])[0]
         if not 1<=page<=10000 or currency not in ('','EUR','USD','GNF','XOF'):raise ValueError()
     except ValueError:return h.json_response(400,{'error':'Filtre invalide.'})
     with connect() as db:
@@ -571,7 +571,7 @@ def partner_profitability(h,connect):
             g.setdefault('allocated_costs',Decimal(0))
             received=g['mission_received']+g['saas_received'];out=g['mission_expenses']+g['commission_paid']-g['commission_overlap']+g['allocated_costs'];net=received-out
             g.update(received=received,documented_outflows=out,contribution=None if g['conflicts'] else net,contribution_pct=None if g['conflicts'] or not received else (net*100/received).quantize(Decimal('0.01'),rounding=ROUND_HALF_UP))
-            if (not currency or g['currency']==currency) and q in (g['partner']+' '+g['currency']).casefold():items.append(g)
+            if (not currency or g['currency']==currency) and q in text_search.fold(g['partner']+' '+g['currency']):items.append(g)
         items.sort(key=lambda g:(g['currency'],g['contribution'] is None,-(g['contribution'] or Decimal(0)),g['partner'].casefold(),g['partner_id']))
     return h.json_response(200,{'items':[{k:str(v) if isinstance(v,Decimal) else v for k,v in g.items()} for g in items[(page-1)*10:page*10]],'total':len(items),'page':page,'as_of':date.today().isoformat()})
 
@@ -579,7 +579,7 @@ def partner_finance(h,connect,method):
     today=date.today().isoformat()
     if method=='GET':
         try:
-            query=parse_qs(urlsplit(h.path).query);page=int(query.get('page',['1'])[0]);q=query.get('q',[''])[0][:120].casefold()
+            query=parse_qs(urlsplit(h.path).query);page=int(query.get('page',['1'])[0]);q=text_search.fold(query.get('q',[''])[0][:120])
             if not 1<=page<=10000:raise ValueError()
         except ValueError:return h.json_response(400,{'error':'Page invalide.'})
         with connect() as db:
@@ -598,7 +598,7 @@ def partner_finance(h,connect,method):
                 g['approved']+=approved;g['paid']+=paid;g['balance']+=balance;g['pending']+=r['approved'] is None
         totals=[{k:str(v) if isinstance(v,Decimal) else v for k,v in g.items()} for g in groups.values()]
         if urlsplit(h.path).path.startswith('/api/admin/direction/'):return h.json_response(200,{'items':totals,'as_of':today})
-        rows=[r for r in rows if q in (r['partner']+' '+r['title']+' '+r['state']+' '+(r['approval_reference'] or '')+' '+' '.join(p['reference'] for p in r['payments'])).casefold()]
+        rows=[r for r in rows if q in text_search.fold(r['partner']+' '+r['title']+' '+r['state']+' '+(r['approval_reference'] or '')+' '+' '.join(p['reference'] for p in r['payments']))]
         return h.json_response(200,{'items':rows[(page-1)*10:page*10],'total':len(rows),'page':page,'can_write':h.role in ('ADMIN','COMPTABLE')})
     if h.role not in ('ADMIN','COMPTABLE'):return h.json_response(403,{'error':'Action réservée à la comptabilité.'})
     try:
@@ -642,7 +642,7 @@ def partners(h,connect,method):
     today=date.today().isoformat()
     if method=='GET':
         try:
-            query=parse_qs(urlsplit(h.path).query);page=int(query.get('page',['1'])[0]);q=query.get('q',[''])[0][:120].casefold()
+            query=parse_qs(urlsplit(h.path).query);page=int(query.get('page',['1'])[0]);q=text_search.fold(query.get('q',[''])[0][:120])
             if not 1<=page<=10000:raise ValueError()
         except ValueError:return h.json_response(400,{'error':'Page invalide.'})
         with connect() as db:
@@ -662,8 +662,8 @@ def partners(h,connect,method):
             if urlsplit(h.path).path.startswith('/api/admin/direction/'):
                 return h.json_response(200,{'partners':groups,'as_of':today})
             available=[dict(r) for r in db.execute('SELECT id,title,company FROM opportunities WHERE id NOT IN (SELECT opportunity_id FROM partner_referrals) ORDER BY title,id')]
-        aa=[a for a in agreements if q in (a['partner']+' '+a['reference']+' '+a['kind']).casefold()]
-        rr=[r for r in referrals if q in (r['partner']+' '+r['title']+' '+r['reference']).casefold()]
+        aa=[a for a in agreements if q in text_search.fold(a['partner']+' '+a['reference']+' '+a['kind'])]
+        rr=[r for r in referrals if q in text_search.fold(r['partner']+' '+r['title']+' '+r['reference'])]
         return h.json_response(200,{'partners':groups,'agreements':aa[(page-1)*10:page*10],'agreement_total':len(aa),'referrals':rr[(page-1)*10:page*10],'referral_total':len(rr),'active_agreements':[{'id':a['id'],'label':a['partner']+' · '+a['reference']} for a in agreements if a['starts_on']<=today<=a['ends_on']],'opportunities':available,'page':page,'can_write':h.role in ('ADMIN','COMMERCIAL')})
     if h.role not in ('ADMIN','COMMERCIAL'):return h.json_response(403,{'error':'Action réservée au commerce.'})
     try:
@@ -714,7 +714,7 @@ def customer_growth(h,connect,method,operation='actions',identifier=None):
     if method=='GET':
         query=parse_qs(urlsplit(h.path).query)
         try:
-            page=int(query.get('page',['1'])[0]);q=query.get('q',[''])[0][:120].casefold()
+            page=int(query.get('page',['1'])[0]);q=text_search.fold(query.get('q',[''])[0][:120])
             if not 1<=page<=10000:raise ValueError()
         except ValueError:return h.json_response(400,{'error':'Page invalide.'})
         with connect() as db:
@@ -729,7 +729,7 @@ def customer_growth(h,connect,method,operation='actions',identifier=None):
                 scores=[r[3] for r in tickets if r[3] is not None]+[s['csat'] for s in client_surveys if s['csat'] is not None]
                 nps=[r[4] for r in tickets if r[4] is not None]+[s['nps'] for s in client_surveys if s['nps'] is not None]
                 closed=[r for r in tickets if r[2]]
-                overdue=sum(r[0]=='OUVERT' and r[1]<today for r in tickets)
+                overdue=sum(r[0]!='RESOLU' and r[1]<today for r in tickets)
                 late=sum(a['status']=='OUVERTE' and a['due_on']<today for a in client_actions)
                 components={}
                 if tickets:components['support']=0 if overdue else 100
@@ -740,10 +740,10 @@ def customer_growth(h,connect,method,operation='actions',identifier=None):
                     'components':components,'csat_count':len(scores),'nps_count':len(nps),
                     'nps':round(100*(sum(v>=9 for v in nps)-sum(v<=6 for v in nps))/len(nps),1) if nps else None,
                     'actions_open':sum(a['status']=='OUVERTE' for a in client_actions),'actions_overdue':late})
-        selected=[a for a in actions if q in (a['company']+' '+a['title']).casefold()]
+        selected=[a for a in actions if q in text_search.fold(a['company']+' '+a['title'])]
         if urlsplit(h.path).path.startswith('/api/admin/direction/'):
             return h.json_response(200,{'accounts':groups,'as_of':today})
-        selected_surveys=[s for s in surveys if q in (s['company']+' '+s['reference']).casefold()]
+        selected_surveys=[s for s in surveys if q in text_search.fold(s['company']+' '+s['reference'])]
         return h.json_response(200,{'accounts':groups,'items':selected[(page-1)*10:page*10],'total':len(selected),'surveys':selected_surveys[(page-1)*10:page*10],'survey_total':len(selected_surveys),'page':page,'as_of':today,'can_write':h.role in ('ADMIN','COMMERCIAL')})
     if h.role not in ('ADMIN','COMMERCIAL'):return h.json_response(403,{'error':'Action réservée au commerce.'})
     try:
@@ -791,87 +791,6 @@ def customer_growth(h,connect,method,operation='actions',identifier=None):
         accounts.event(db,h.actor,event,identifier)
     return h.json_response(code,{'id':identifier})
 
-def customer_success(h,connect,method,identifier=None):
-    today=date.today().isoformat()
-    if method=='GET':
-        query=parse_qs(urlsplit(h.path).query)
-        try:
-            page=int(query.get('page',['1'])[0]);q=query.get('q',[''])[0][:120].casefold()
-            status=query.get('status',[''])[0]
-            if not 1<=page<=10000 or status not in ('','OUVERT','RESOLU','RETARD'):raise ValueError()
-        except ValueError:return h.json_response(400,{'error':'Filtre invalide.'})
-        with connect() as db:
-            db.row_factory=sqlite3.Row
-            db.execute('BEGIN')
-            rows=[dict(r) for r in db.execute('''SELECT t.*,o.name AS company,p.request_text,r.reply AS client_reply FROM customer_tickets t
-              JOIN organizations o ON o.id=t.organization_id LEFT JOIN client_portal_tickets p ON p.ticket_id=t.id LEFT JOIN client_ticket_replies r ON r.ticket_id=t.id ORDER BY t.opened_on DESC,t.id''')]
-        groups={}
-        for r in rows:
-            r['overdue']=r['status']=='OUVERT' and r['due_on']<today
-            r['sla_met']=r['closed_on']<=r['due_on'] if r['closed_on'] else None
-            g=groups.setdefault(r['organization_id'],{'company':r['company'],'open':0,'overdue':0,'resolved':0,'sla_met':0,'csat':[],'nps':[]})
-            g['open']+=r['status']=='OUVERT';g['overdue']+=r['overdue'];g['resolved']+=r['status']=='RESOLU';g['sla_met']+=r['sla_met'] is True
-            for k in ('csat','nps'):
-                if r[k] is not None:g[k].append(r[k])
-        for g in groups.values():
-            c,n=g.pop('csat'),g.pop('nps')
-            g.update(csat_count=len(c),nps_count=len(n),csat_pct=round(sum(v>=4 for v in c)*100/len(c),1) if c else None,
-                     nps_score=round((sum(v>=9 for v in n)-sum(v<=6 for v in n))*100/len(n),1) if n else None,
-                     risk=g['overdue']>0 or any(v<=2 for v in c))
-        # Internal date-based SLA indicators, not a contractual guarantee.
-        sla={}
-        for priority in ('BASSE','NORMALE','HAUTE','CRITIQUE'):
-            tickets=[r for r in rows if r['priority']==priority]
-            resolved=[r for r in tickets if r['status']=='RESOLU']
-            met=sum(r['sla_met'] is True for r in resolved)
-            sla[priority]={'open':sum(r['status']=='OUVERT' for r in tickets),
-                           'overdue':sum(r['overdue'] for r in tickets),
-                           'resolved':len(resolved),'met':met,
-                           'attainment_pct':round(100*met/len(resolved),1) if resolved else None}
-        if urlsplit(h.path).path=='/api/admin/direction/customer-success':
-            return h.json_response(200,{'accounts':list(groups.values()),'total':len(rows),'as_of':today,'sla_by_priority':sla})
-        selected=[r for r in rows if q in (r['company']+' '+r['title']).casefold() and (not status or status==r['status'] or status=='RETARD' and r['overdue'])]
-        return h.json_response(200,{'items':selected[(page-1)*10:page*10],'total':len(selected),'page':page,'accounts':list(groups.values()),'as_of':today,'sla_by_priority':sla,'can_write':h.role in ('ADMIN','COMMERCIAL')})
-    if h.role not in ('ADMIN','COMMERCIAL'):return h.json_response(403,{'error':'Action réservée au commerce.'})
-    try:
-        size=int(h.headers.get('Content-Length','0'))
-        if not 0<size<=8000 or h.headers.get_content_type()!='application/json':raise ValueError()
-        data=json.loads(h.rfile.read(size))
-        if not isinstance(data,dict):raise ValueError()
-        def content(key,limit,required=True):
-            v=data[key]
-            if not isinstance(v,str) or len(v)>limit or chr(0) in v or (required and not v.strip()):raise ValueError()
-            return v.strip()
-        if identifier is None:
-            if set(data)!={'organization_id','title','priority','due_on'}:raise ValueError()
-            org=content('organization_id',36);title=content('title',180);priority=content('priority',20);due=content('due_on',10)
-            if str(uuid.UUID(org))!=org or priority not in ('BASSE','NORMALE','HAUTE','CRITIQUE') or date.fromisoformat(due).isoformat()!=due or due<today:raise ValueError()
-        else:
-            if set(data)-{'client_reply'}!={'version','resolution','csat','nps','feedback_note'} or type(data['version']) is not int or data['version']<1:raise ValueError()
-            resolution=content('resolution',1000);feedback=content('feedback_note',1000,False)
-            reply=content('client_reply',1000) if 'client_reply' in data else ''
-            for k,low,high in (('csat',1,5),('nps',0,10)):
-                if data[k] is not None and (type(data[k]) is not int or not low<=data[k]<=high):raise ValueError()
-    except (ValueError,TypeError,UnicodeError,KeyError):return h.json_response(400,{'error':'Champs invalides.'})
-    with connect() as db:
-        db.execute('BEGIN IMMEDIATE')
-        if identifier is None:
-            if not db.execute("SELECT 1 FROM organizations WHERE id=? AND kind='CLIENT'",(org,)).fetchone():return h.json_response(409,{'error':'Organisation cliente requise.'})
-            identifier=str(uuid.uuid4())
-            db.execute('INSERT INTO customer_tickets(id,organization_id,title,priority,due_on,status,opened_on,actor) VALUES(?,?,?,?,?,?,?,?)',(identifier,org,title,priority,due,'OUVERT',today,h.actor))
-            accounts.event(db,h.actor,'TICKET_CLIENT_OUVERT',identifier)
-        else:
-            row=db.execute('SELECT version,status FROM customer_tickets WHERE id=?',(identifier,)).fetchone()
-            if not row:return h.json_response(404,{'error':'Ticket introuvable.'})
-            if row[0]!=data['version'] or row[1]!='OUVERT':return h.json_response(409,{'error':'Ticket déjà résolu ou version obsolète.'})
-            if reply:
-                if not db.execute('SELECT 1 FROM client_portal_tickets WHERE ticket_id=?',(identifier,)).fetchone():return h.json_response(409,{'error':'Ce ticket ne vient pas de l’espace client.'})
-                db.execute('INSERT INTO client_ticket_replies(ticket_id,reply,actor) VALUES(?,?,?)',(identifier,reply,h.actor))
-                accounts.event(db,h.actor,'TICKET_REPONSE_CLIENT',identifier)
-            db.execute("UPDATE customer_tickets SET status='RESOLU',closed_on=?,resolution=?,csat=?,nps=?,feedback_note=?,version=version+1 WHERE id=?",(today,resolution,data['csat'],data['nps'],feedback,identifier))
-            accounts.event(db,h.actor,'TICKET_CLIENT_RESOLU',identifier)
-    return h.json_response(201 if method=='POST' and 'organization_id' in data else 200,{'id':identifier})
-
 def renewal_milestone(days):
     return next((n for n in (7,30,60,90) if days<=n),None) if days>=0 else None
 
@@ -900,7 +819,7 @@ def saas_renewal_queue(h,connect):
     try:
         query=parse_qs(urlsplit(h.path).query,keep_blank_values=True)
         if set(query)-{'page','q','risk'} or any(len(values)!=1 for values in query.values()):raise ValueError()
-        page=int(query.get('page',['1'])[0]);q=query.get('q',[''])[0].strip().casefold()
+        page=int(query.get('page',['1'])[0]);q=text_search.fold(query.get('q',[''])[0])
         risk=query.get('risk',[''])[0]
         if not 1<=page<=10000 or len(q)>120 or risk not in ('','1'):raise ValueError()
     except ValueError:return h.json_response(400,{'error':'Filtre invalide.'})
@@ -911,7 +830,7 @@ def saas_renewal_queue(h,connect):
     totals={}
     for r in rows:
         totals[r['currency']]=totals.get(r['currency'],Decimal(0))+Decimal(r['arr'])
-    filtered=[r for r in rows if (not risk or r['risk']) and q in (' '.join(str(r[k]) for k in ('company','title','reference','product'))).casefold()]
+    filtered=[r for r in rows if (not risk or r['risk']) and q in text_search.fold(' '.join(str(r[k]) for k in ('company','title','reference','product')))]
     return h.json_response(200,{'items':filtered[(page-1)*10:page*10],'total':len(filtered),'page':page,'as_of':today,
         'arr_exposure':{k:str(v) for k,v in totals.items()},'can_contact':h.role in ('ADMIN','COMMERCIAL')})
 
@@ -990,12 +909,12 @@ def saas_subscriptions(h,connect,method):
             limit=(date.fromisoformat(today)+timedelta(days=30)).isoformat()
             source=''' FROM saas_subscriptions s JOIN saas_offers f ON f.id=s.offer_id
                 JOIN opportunities o ON o.id=f.opportunity_id
-                WHERE (instr(lower(f.title||' '||o.company||' '||s.reference),lower(?))>0 OR ?='') '''
+                WHERE found(?,f.title||' '||o.company||' '||s.reference) '''
             paused="(SELECT COALESCE((SELECT e.action FROM saas_subscription_events e WHERE e.subscription_id=s.id AND e.action IN ('SUSPENSION','REACTIVATION') ORDER BY e.version DESC LIMIT 1),'')='SUSPENSION')"
             running='s.starts_on<=? AND s.ends_on>? AND '
             filters={'PLANIFIE':('s.starts_on>?',(today,)),'ACTIF':(running+'NOT '+paused,(today,today)),'SUSPENDU':(running+paused,(today,today)), 'EXPIRE':('s.ends_on<=?',(today,)), 'ECHEANCE_30J':('s.starts_on<=? AND s.ends_on>? AND s.ends_on<=?',(today,today,limit))}
             clause,params=filters.get(status,('1=1',()))
-            source+=' AND ('+clause+')';args=(q,q,*params)
+            source+=' AND ('+clause+')';args=(text_search.fold(q),*params);text_search.register(db)
             db.execute('BEGIN')
             total=db.execute('SELECT count(*)'+source,args).fetchone()[0]
             rows=[dict(r) for r in db.execute('SELECT s.*,f.title,f.estimate,o.company'+source+' ORDER BY s.ends_on,s.id LIMIT 10 OFFSET ?',(*args,(page-1)*10))]
@@ -1147,15 +1066,11 @@ def handle(h,connect,method):
         return saas_commercial(h,connect)
     if method=='GET' and path in ('/api/admin/crm/saas-renewals','/api/admin/direction/saas-renewals'):
         return saas_renewal_queue(h,connect)
-    if path in ('/api/admin/crm/customer-success','/api/admin/direction/customer-success'):
-        return customer_success(h,connect,method)
     if path in ('/api/admin/crm/customer-growth','/api/admin/direction/customer-growth'):
         return customer_growth(h,connect,method)
     if path=='/api/admin/crm/customer-growth/survey' and method=='POST':return customer_growth(h,connect,method,'survey')
     growth_route=re.fullmatch(r'/api/admin/crm/customer-growth/([0-9a-f-]{36})/close',path)
     if growth_route and method=='POST':return customer_growth(h,connect,method,identifier=growth_route.group(1))
-    ticket_route=re.fullmatch(r'/api/admin/crm/customer-success/([0-9a-f-]{36})/resolve',path)
-    if ticket_route and method=='POST':return customer_success(h,connect,method,ticket_route.group(1))
     contact_route=re.fullmatch(r'/api/admin/crm/saas-subscriptions/([0-9a-f-]{36})/renewal-contact',path)
     if contact_route and method=='POST':return saas_renewal_contact(h,connect,contact_route.group(1))
     billing_route=re.fullmatch(r'/api/admin/crm/saas-subscriptions/([0-9a-f-]{36})/billing',path)
@@ -1172,11 +1087,11 @@ def handle(h,connect,method):
         query=parse_qs(urlsplit(h.path).query,keep_blank_values=True)
         if set(query)-{"q","status"} or any(len(v)!=1 for v in query.values()):
             return h.json_response(400,{"error":"Filtre catalogue invalide."})
-        q=query.get("q",[""])[0].strip().casefold()
+        q=text_search.fold(query.get("q",[""])[0])
         status=query.get("status",[""])[0]
         if len(q)>120 or (status and status not in CATALOGUE_STATUSES):
             return h.json_response(400,{"error":"Filtre catalogue invalide."})
-        items=[p for p in CATALOGUE if (not status or p["status"]==status) and q in " ".join(p[k] for k in ("name","sector","scope")).casefold()]
+        items=[p for p in CATALOGUE if (not status or p["status"]==status) and q in text_search.fold(" ".join(p[k] for k in ("name","sector","scope")))]
         return h.json_response(200,{"items":items})
     if method=='POST' and path=='/api/admin/crm/saas-simulation':
         try:

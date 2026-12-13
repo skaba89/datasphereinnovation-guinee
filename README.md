@@ -176,6 +176,16 @@ Le portail administrateur permet de déposer et télécharger des PDF fictifs as
 - La borne de 32 Mio vient de la sauvegarde : les PDF chiffrés occupent 4/3 de leur taille dans SQLite et une sauvegarde chiffrée accepte une base de 64 Mio. Aller au-delà exige de changer le stockage ou la sauvegarde.
 - La page Documents affiche l'espace utilisé et alerte à 80 %. Aucun fichier n'est supprimé.
 
+### Support client (V334)
+
+Page « Support client » pour l'équipe, « Demandes d'assistance » dans l'espace client. Aucun e-mail n'est envoyé.
+
+- Les messages sont visibles par le client ; les notes internes, les motifs de réouverture de l'équipe et l'historique ne le sont jamais. Ils sont dans des tables distinctes et les requêtes du portail ne les lisent pas.
+- États : ouvert, en cours, attente client, résolu. Le client ou l'équipe rouvre un ticket résolu avec un motif. Un message du client fait reprendre un ticket en attente.
+- `DSIG_SUPPORT_DAYS` : jours calendaires pour les priorités critique, haute, normale et basse, `1,3,7,14` par défaut. **Proposition interne, pas un engagement contractuel.** Une valeur invalide empêche le serveur de démarrer. Une date convenue saisie à l'ouverture est conservée ; l'attente du client ne suspend pas le délai ; une réouverture le relance.
+- Le client donne un avis par résolution. Les indicateurs comptent un seul avis par ticket, le dernier.
+- Pas de pièce jointe : le coffre documentaire est partagé, plafonné et réservé aux administrateurs pour le dépôt.
+
 ### Lots de créances pour Kora Finance (V331)
 
 Finance › Kora Finance : préparation (ADMIN ou COMPTABLE), approbation par une autre personne nommée, signature, téléchargement, puis rapprochement d'un accusé. **Rien n'est envoyé à Kora**, qui n'importe pas encore ce format.

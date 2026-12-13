@@ -1,9 +1,9 @@
 """Client-only read projections and support intake, scoped by the session's organization."""
 import json
+import text_search
 import sqlite3
 import time
-import uuid
-from datetime import date,timedelta
+from datetime import date
 from decimal import Decimal
 from urllib.parse import parse_qs,urlsplit
 import accounts
@@ -11,6 +11,7 @@ import credit_notes
 import crm
 import document_publications
 import documents
+import support
 
 
 def schema(db):
@@ -22,11 +23,12 @@ def schema(db):
         ticket_id TEXT PRIMARY KEY REFERENCES customer_tickets(id),
         account_id TEXT NOT NULL REFERENCES accounts(id),
         request_text TEXT NOT NULL)""")
-    # Written for the client. customer_tickets.resolution is an internal note and never leaves the CRM.
+    # Single replies written before the conversation existed (V334): read only. customer_tickets.resolution never leaves the CRM.
     db.execute("""CREATE TABLE IF NOT EXISTS client_ticket_replies(
         ticket_id TEXT PRIMARY KEY REFERENCES client_portal_tickets(ticket_id),
         reply TEXT NOT NULL, actor TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+    support.schema(db)
 
 
 def records(db,org,kind):
@@ -79,7 +81,8 @@ def records(db,org,kind):
             credit=sum((Decimal(c['amount']) for c in item.setdefault('credits',[])),Decimal(0))
             item.update(paid=str(paid),credited=str(credit),balance=str(Decimal(item['amount'])-paid-credit))
         return sorted(rows,key=lambda x:(x['due_date'],x['reference'],x['kind']),reverse=True)
-    return [dict(r) for r in db.execute("""SELECT t.id,t.title,t.status,t.opened_on,t.closed_on,p.request_text,coalesce(r.reply,'') AS reply
+    return [dict(r) for r in db.execute("""SELECT t.id,t.title,t.status,t.opened_on,t.closed_on,p.request_text,
+        coalesce((SELECT m.body FROM support_messages m WHERE m.ticket_id=t.id AND m.side='EQUIPE' ORDER BY m.id DESC LIMIT 1),r.reply,'') AS reply
         FROM customer_tickets t JOIN client_portal_tickets p ON p.ticket_id=t.id LEFT JOIN client_ticket_replies r ON r.ticket_id=t.id
         WHERE t.organization_id=? ORDER BY t.opened_on DESC,t.id""",(org,))]
 
@@ -109,6 +112,28 @@ def download(h,connect):
     return documents.send(h,connect,row,'DOCUMENT_TELECHARGE_CLIENT')
 
 
+def ticket(h,connect,ident,action=None):
+    """One request of the client's organisation: its conversation, or one action on it."""
+    if not h.admin_authorized():return
+    if h.role!='CLIENT' or h.headers.get('Authorization')!='Bearer session':
+        return h.json_response(403,{'error':'Session client nominative requise.'})
+    data=None
+    if action:
+        try:data=support.body_of(h)
+        except (ValueError,TypeError):pass
+    try:
+        with connect() as db:
+            db.row_factory=sqlite3.Row
+            db.execute('BEGIN IMMEDIATE' if action else 'BEGIN')
+            org=bound_organization(db,h)
+            if not org:return h.json_response(403,{'error':'Rattachement client ou session invalide.'})
+            if action:support.portal_act(db,org['id'],ident,action,data,h.actor,h.actor_id);result={'id':ident}
+            else:result=support.portal_thread(db,org['id'],ident)
+        return h.json_response(201 if action=='messages' else 200,result)
+    except support.Refused as refused:return h.json_response(refused.status,{'error':refused.message})
+    except (ValueError,TypeError,KeyError):return h.json_response(400,{'error':'Champs invalides.'})
+
+
 def handle(h,connect,method):
     if not h.admin_authorized():return
     if h.role!='CLIENT' or h.headers.get('Authorization')!='Bearer session':
@@ -118,7 +143,7 @@ def handle(h,connect,method):
         query=parse_qs(urlsplit(h.path).query,keep_blank_values=True)
         if set(query)-{'kind','page','q'} or any(len(v)!=1 for v in query.values()):raise ValueError()
         if method=='POST' and query:raise ValueError()
-        kind=query.get('kind',['contracts'])[0];page=int(query.get('page',['1'])[0]);q=query.get('q',[''])[0].strip().casefold()
+        kind=query.get('kind',['contracts'])[0];page=int(query.get('page',['1'])[0]);q=text_search.fold(query.get('q',[''])[0])
         if kind not in ('contracts','subscriptions','invoices','tickets','documents') or not 1<=page<=10000 or len(q)>120:raise ValueError()
         if method=='POST':
             size=int(h.headers.get('Content-Length','0'))
@@ -134,7 +159,7 @@ def handle(h,connect,method):
         org=bound_organization(db,h)
         if not org:return h.json_response(403,{'error':'Rattachement client ou session invalide.'})
         if method=='GET':
-            items=[r for r in records(db,org['id'],kind) if q in ' '.join(str(v) for v in r.values()).casefold()]
+            items=[r for r in records(db,org['id'],kind) if q in text_search.fold(' '.join(str(v) for v in r.values()))]
             result={'organization':org['name'],'items':items[(page-1)*10:page*10],'total':len(items),'page':page}
             if kind=='invoices':
                 totals={}
@@ -143,11 +168,7 @@ def handle(h,connect,method):
                     for key in values:values[key]+=Decimal(item[key])
                 result['invoice_totals']={currency:{key:str(value) for key,value in values.items()} for currency,values in sorted(totals.items())}
             return h.json_response(200,result)
-        ident=str(uuid.uuid4());today=date.today()
-        # Staff see the ticket in existing customer-success workflow; no external notification.
-        db.execute("""INSERT INTO customer_tickets(id,organization_id,title,priority,due_on,status,opened_on,actor)
-            VALUES(?,?,?,'NORMALE',?,'OUVERT',?,?)""",(ident,org['id'],data['title'].strip(),(today+timedelta(days=7)).isoformat(),today.isoformat(),h.actor))
-        db.execute('INSERT INTO client_portal_tickets VALUES(?,?,?)',(ident,h.actor_id,data['description'].strip()))
-        accounts.event(db,h.actor,'DEMANDE_CLIENT_CREEE',ident)
+        # Staff see the request on the support page and in the alerts; no external notification.
+        ident=support.create(db,org['id'],data['title'].strip(),'NORMALE',h.actor,side='CLIENT',request=(h.actor_id,data['description'].strip()))
         db.commit()
         return h.json_response(201,{'id':ident})

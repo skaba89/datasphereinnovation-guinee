@@ -13,7 +13,7 @@ Statuts : `VERIFIED` prouvé, `MERGED` dans `main` (ne vaut pas qualification), 
 | V323 Pipeline | IN_REVIEW | A8 : l'opportunité existante est réutilisée ; pas de rattachement entre organisations différentes | — |
 | V324 Devis et contrats | IN_REVIEW | A7 : acceptation ou refus seulement avec preuve, après transmission | A6 : filigrane lié aux mentions légales |
 | V325 Missions | IN_REVIEW | A15 : l'auteur d'un CRA ne le valide pas | exception de l'administrateur seul à confirmer |
-| V326 Notifications, agenda | IN_REVIEW | A10, A12, A14, A16 | recherche accentuée à étendre à d'autres listes |
+| V326 Notifications, agenda | IN_REVIEW | A10, A12, A14, A16 | recherche sans accents sur toutes les listes (PR V334) ; journal d'audit exclu |
 | V327 Trésorerie | IN_REVIEW | A5 : trésorerie, reporting et consolidation concordants | — |
 | V328 Corrections | IN_REVIEW | A11 : contre-écriture à deux personnes, missions et SaaS | pas de remboursement |
 | V329 Abonnements | IN_REVIEW | A9 : suspension hors MRR et hors facturation | règle à confirmer, pas de prorata, aucun accès produit coupé |
@@ -21,7 +21,7 @@ Statuts : `VERIFIED` prouvé, `MERGED` dans `main` (ne vaut pas qualification), 
 | V331 Kora Finance | BLOCKED | côté DSIG : préparation, approbation, signature, rapprochement d'un accusé | Kora (`8b57026`) n'a pas d'import de créances ; aucun transfert réel |
 | V332 Mobile Money | IN_REVIEW | import CSV, doublons, partiels, écarts, validation par un tiers | jamais essayé sur un vrai relevé ; aucun accès opérateur |
 | V333 Portail client | MERGED, partiel | contrats, factures, documents publiés, isolation testée | gestion des utilisateurs du client, préférences |
-| V334 Support | IN_PROGRESS | réponse visible et alerte (#891) | fil d'échange, notes internes, affectation, réouverture |
+| V334 Support | IN_REVIEW, PR séparée | conversation, notes internes hors du portail, affectation, échéances, réouverture, avis du client | pièces jointes, durée de conservation des échanges ; délais 1/3/7/14 jours à valider |
 | V335 Documents | IN_REVIEW, partiel | quotas global et par organisation | stockage objet, rétention, qualification antivirus |
 | V336 CMS | IN_REVIEW | CMS privé utilisable : brouillon, revue, approbation, aperçu, publication locale, retour arrière | texte seul ; la mise en ligne reste une PR |
 | V337 Site et acquisition | BLOCKED | 110 pages, formulaire testé | deux mentions légales, approbations |
@@ -31,7 +31,7 @@ Statuts : `VERIFIED` prouvé, `MERGED` dans `main` (ne vaut pas qualification), 
 | V341 Appels d'offres | MERGED, partiel | exigences et matrice de conformité par règles fixes | import PDF, OCR, citations |
 | V342 Services communs | NOT_STARTED | — | dépend de V331 et V340 |
 | V343 Performance | VERIFIED le 12 décembre | 50 utilisateurs avec #887 ; WAL désactivé | à refaire sur le candidat final |
-| V344 Cybersécurité | IN_PROGRESS | matrice des rôles sur toutes les routes, CSRF, isolation, limites par visiteur | qualification antivirus, XSS en navigateur, test d'intrusion |
+| V344 Cybersécurité | IN_PROGRESS | matrice des rôles sur toutes les routes, CSRF, isolation, limites par visiteur ; texte piégé sans effet sur les écrans privés (PR V334) | qualification antivirus, test d'intrusion |
 | V345 Secrets | BLOCKED | rotation outillée, 31 scénarios isolés | nouvelle clé au coffre et fenêtre |
 | V346 Restauration | BLOCKED | copies locale et B2 du 13 décembre vérifiées | restauration avec la vraie clé |
 | V347 Supervision | IN_PROGRESS | alertes, retour arrière répétés en isolement | détail hors dépôt |

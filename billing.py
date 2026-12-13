@@ -4,6 +4,7 @@ from datetime import date
 from decimal import Decimal
 from urllib.parse import urlsplit, parse_qs
 import missions
+import text_search
 import quotes
 import crm
 import credit_notes
@@ -167,15 +168,14 @@ def saas_receivables(db,today,search,state,page,page_size):
             'clients':[dict(g,balance=str(g['balance']),overdue=str(g['overdue'])) for _,g in sorted(clients.items()) if g['balance']>0]}
 
 def matches_search(search, record, fields):
-    return not search or any(search in str(record[k] or '').casefold() for k in fields)
+    return not search or any(search in text_search.fold(record[k]) for k in fields)
 
 
 def searched_page(db, select, fields, order, search, page, page_size):
     # SQL fragments are fixed by callers; user input is always a bound parameter.
-    db.create_function('dsig_match', -1, lambda *values: int(any(
-        values[0] in str(value or '').casefold() for value in values[1:])), deterministic=True)
+    text_search.register(db)
     source = ' FROM (' + select + ') AS ledger'
-    where = ' WHERE dsig_match(?, ' + ', '.join(fields) + ')' if search else ''
+    where = ' WHERE found(?, ' + ', '.join(fields) + ')' if search else ''
     args = (search,) if search else ()
     count = db.execute('SELECT count(*)' + source + where, args).fetchone()[0]
     rows = db.execute('SELECT *' + source + where + ' ORDER BY ' + order + ' LIMIT ? OFFSET ?',
@@ -270,7 +270,7 @@ def handle(h,connect,method):
             page_size=int(query.get('page_size',['25'])[0])
             if page_size not in (10,25,50):raise ValueError()
         except ValueError:return h.json_response(400,{'error':'Page invalide.'})
-        search=query.get('q',[''])[0].strip().casefold()
+        search=text_search.fold(query.get('q',[''])[0])
         if len(search)>180:return h.json_response(400,{'error':'Filtre invalide.'})
         with connect() as db:
             db.row_factory=sqlite3.Row
@@ -392,7 +392,7 @@ def handle(h,connect,method):
                     ('title','mission_title','currency','amount','status'),'id',search,page,page_size)
                 return h.json_response(200,{'items':[dict(r) for r in rows],'total':count})
             query=parse_qs(urlsplit(h.path).query)
-            search=query.get('q',[''])[0].strip().casefold()
+            search=text_search.fold(query.get('q',[''])[0])
             state=query.get('state',[''])[0]
             if len(search)>180 or state not in ('','OPEN','OVERDUE','PAID'):
                 return h.json_response(400,{'error':'Filtre invalide.'})
@@ -403,7 +403,7 @@ def handle(h,connect,method):
                 x.update(paid=str(paid),balance=str(due),credited=str(credit),overdue=due>0 and x['due_date']<today)
                 t=totals.setdefault(x['currency'],{'invoiced':Decimal(0),'credited':Decimal(0),'paid':Decimal(0),'balance':Decimal(0),'overdue':Decimal(0)})
                 t['invoiced']+=Decimal(x['amount']);t['credited']+=credit;t['paid']+=paid;t['balance']+=due;t['overdue']+=due if x['overdue'] else 0
-                if search and not any(search in x[k].casefold() for k in ('reference','title','currency')):continue
+                if search and not matches_search(search,x,('reference','title','currency')):continue
                 if state=='OPEN' and due<=0 or state=='OVERDUE' and not x['overdue'] or state=='PAID' and due!=0:continue
                 items.append(x)
             return h.json_response(200,{'items':items[(page-1)*page_size:page*page_size],'total':len(items),'totals':{c:{k:str(v) for k,v in t.items()} for c,t in totals.items()}})

@@ -1,5 +1,6 @@
 """Documented reconciliation decisions; source movements are never modified."""
 import json
+import text_search
 import hashlib
 import sqlite3
 import uuid
@@ -55,14 +56,14 @@ def handle(h,connect,method):
     named=bool(h.actor_id)
     if method=='GET':
         try:
-            q=parse_qs(urlsplit(h.path).query);page=int(q.get('page',['1'])[0]);search=q.get('q',[''])[0].strip().casefold()
+            q=parse_qs(urlsplit(h.path).query);page=int(q.get('page',['1'])[0]);search=text_search.fold(q.get('q',[''])[0])
             if not 1<=page<=10000 or len(search)>120:raise ValueError()
         except ValueError:return h.json_response(400,{'error':'Filtre invalide.'})
         with connect() as db:
             db.row_factory=sqlite3.Row;db.execute('BEGIN')
             items=[]
             for item in conflicts(db):
-                if search not in ' '.join(str(x) for x in item.values()).casefold():continue
+                if search not in text_search.fold(' '.join(str(x) for x in item.values())):continue
                 history=[dict(r) for r in db.execute("""SELECT r.id,r.treatment,r.reason,r.evidence,r.actor,r.created_at,
                     r.snapshot,d.decision,d.reason AS decision_reason,d.actor AS reviewer,d.created_at AS decided_at,
                     r.actor_id FROM reconciliation_requests r LEFT JOIN reconciliation_decisions d ON d.request_id=r.id

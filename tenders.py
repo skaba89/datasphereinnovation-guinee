@@ -1,6 +1,7 @@
 """Internal tender register. No external submissions or integrations."""
 from datetime import date
 import json
+import text_search
 import sqlite3
 import uuid
 import tender_requirements
@@ -72,9 +73,10 @@ def handle(handler, connect, method):
             if page_size not in (10, 25, 50): raise ValueError()
         except ValueError:
             return handler.json_response(400, {"error": "Page invalide."})
-        where = "WHERE (?='' OR stage=?) AND (instr(lower(title),lower(?))>0 OR instr(lower(client),lower(?))>0 OR instr(lower(reference),lower(?))>0)"
-        args = (stage, stage, q, q, q)
+        where = "WHERE (?='' OR stage=?) AND found(?,title,client,reference)"
+        args = (stage, stage, text_search.fold(q))
         with connect() as db:
+            text_search.register(db)
             db.row_factory = sqlite3.Row
             total = db.execute("SELECT count(*) FROM tenders "+where,args).fetchone()[0]
             rows = [dict(r) for r in db.execute("SELECT * FROM tenders "+where+" ORDER BY deadline,id LIMIT ? OFFSET ?",(*args,page_size, (page-1)*page_size))]
