@@ -50,6 +50,11 @@ def _owner(db, owner_id):
     return owner_id
 
 
+def owners(db):
+    return [dict(r) for r in db.execute(f"""SELECT id,username FROM accounts WHERE enabled=1
+        AND role IN ({','.join('?' * len(OWNER_ROLES))}) ORDER BY username""", OWNER_ROLES)]
+
+
 def create(db, v, actor, actor_id):
     if not isinstance(v, dict) or set(v) != {'title', 'kind', 'due_date', 'opportunity_id', 'owner_id'} or v['kind'] not in KINDS:
         raise ValueError()
@@ -135,12 +140,11 @@ def handle(h, connect, method):
             mine = db.execute("SELECT due_date FROM crm_tasks WHERE status='A_FAIRE' AND owner_id=?", (h.actor_id or '',)).fetchall()
             counts = {'late': sum(d[0] < today.isoformat() for d in mine), 'today': sum(d[0] == today.isoformat() for d in mine),
                       'week': sum(today.isoformat() < d[0] <= (today + timedelta(days=7)).isoformat() for d in mine)}
-            owners = [dict(r) for r in db.execute(f"""SELECT id,username FROM accounts WHERE enabled=1
-                AND role IN ({','.join('?' * len(OWNER_ROLES))}) ORDER BY username""", OWNER_ROLES)] if can_write else []
+            people = owners(db) if can_write else []
             opportunities = [dict(r) for r in db.execute(f"""SELECT id,company,title FROM opportunities
                 WHERE status IN ({','.join('?' * len(OPEN_OPPORTUNITIES))}) ORDER BY company,title LIMIT 300""", OPEN_OPPORTUNITIES)] if can_write else []
         return h.json_response(200, {'items': items, 'counts': counts, 'due_actions_by_kind': followup, 'today': today.isoformat(), 'can_write': can_write, 'manage_all': can_write and h.role == 'ADMIN',
-                                     'me': h.actor_id or '', 'owners': owners, 'opportunities': opportunities})
+                                     'me': h.actor_id or '', 'owners': people, 'opportunities': opportunities})
     try:
         n = int(h.headers.get('Content-Length', '0'))
         if not 0 < n <= 4096 or h.headers.get_content_type() != 'application/json':
