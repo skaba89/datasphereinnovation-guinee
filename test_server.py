@@ -591,11 +591,11 @@ class IntakeTests(unittest.TestCase):
         expected={
             'ADMIN':(set(accounts.RESOURCES)-{'my-activity','client-portal'},set(accounts.RESOURCES)-{'my-activity','client-portal'}),
             'DIRECTION':({'direction','billing','missions','quotes','crm','tenders','alerts','notifications'},{'notifications'}),
-            'COMMERCIAL':({'requests','crm','quotes','tenders','consultants'},{'requests','crm','quotes','tenders'}),
+            'COMMERCIAL':({'requests','crm','quotes','tenders','consultants','notifications'},{'requests','crm','quotes','tenders','notifications'}),
             'RH':({'consultants','requests','recruitment'},{'consultants','recruitment'}),
-            'PROJET':({'missions','consultants','quotes'},{'missions'}),
+            'PROJET':({'missions','consultants','quotes','notifications'},{'missions','notifications'}),
             'CONTROLE':({'direction','missions','billing','quotes'},set()),
-            'COMPTABLE':({'billing','missions'},{'billing'}),
+            'COMPTABLE':({'billing','missions','notifications'},{'billing','notifications'}),
             'AUDITEUR':({'direction','audit'},set()),
             'CONSULTANT':({'my-activity'},{'my-activity'}),'CLIENT':({'client-portal'},{'client-portal'}),
         }

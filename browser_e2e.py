@@ -1632,11 +1632,11 @@ class BrowserTests(unittest.TestCase):
         # Independent business expectations, not derived from the implementation.
         matrix = {
             'DIRECTION': ({'direction','billing','missions','quotes','crm','tenders','alerts'}, {'notifications'}),
-            'COMMERCIAL': ({'consultants'}, {'requests','crm','quotes','tenders'}),
+            'COMMERCIAL': ({'consultants'}, {'requests','crm','quotes','tenders','notifications'}),
             'RH': ({'requests'}, {'consultants','recruitment'}),
-            'PROJET': ({'consultants','quotes'}, {'missions'}),
+            'PROJET': ({'consultants','quotes'}, {'missions','notifications'}),
             'CONTROLE': ({'direction','missions','billing','quotes'}, set()),
-            'COMPTABLE': ({'missions'}, {'billing'}),
+            'COMPTABLE': ({'missions'}, {'billing','notifications'}),
             'AUDITEUR': ({'direction','audit'}, set()),
         }
         pages = {
