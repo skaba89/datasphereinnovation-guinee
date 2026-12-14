@@ -88,6 +88,7 @@ for(const lang of ['fr','en']){
   :[/à y accéder/,/rectifier ou effacer/,/vous opposer à leur utilisation/,/hors de Guinée/,/Nous écrire est facultatif/,/ne tient pas de journal des visites/])assert.match(privacy,pattern);
  const later=lang==='en'?/after legal review/:/après revue juridique/,complaint=lang==='en'?/lodge a complaint/:/adresser une réclamation/;
  assert.match(privacy,later);assert.doesNotMatch(privacy,complaint);
+ assert.doesNotMatch(privacy,/hébergé en France|hosted in France/,'server location not established');
  assert(!/L\/2016\/037|RGPD|GDPR/.test(privacy),'no legal framework may be asserted before external validation');
  const validatedFields=clone();confirm(validatedFields.find(f=>f.id==='supervisory_authority'),'Fixture authority');
  const reviewed=renderPrivacyMain(lang,approvedContact,validatedFields);
