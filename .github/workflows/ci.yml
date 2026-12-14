@@ -145,7 +145,7 @@ jobs:
           python scripts/test-public-preview-server-browser.py -v
       - name: Public contact journey, fictitious data and test mailbox
         run: python scripts/test-public-contact-browser.py -v
-      - name: Private redesign preview, simulated sending
+      - name: Private home preview with the four-field form, throwaway data
         run: python scripts/test-public-signature-browser.py -v
   docker-smoke:
     runs-on: ubuntu-latest

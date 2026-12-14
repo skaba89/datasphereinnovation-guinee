@@ -9,6 +9,7 @@ Safety gates
   after the legal validations (V161) and the human approvals.
 - Personal data is encrypted at rest (Fernet, DSIG_CONTACT_KEY); only the request type, date,
   language and status are stored in clear for statistics.
+- The four-field form (V362) is refused unless DSIG_CONTACT_SHORT_FORM=1.
 - Strict input validation (shared contact_form module), JSON only, 8 KB max, exact Origin,
   honeypot, per-client and global rate limits, duplicate-submission detection.
 - The internal notification carries no personal data; it is queued and retried separately,
@@ -251,7 +252,10 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(payload, dict) and payload.get('website'):
                 # Honeypot: answer like a success, store nothing.
                 return self.reply(201, {'id': str(uuid.uuid4()), 'message': ACK['fr']})
-            values = contact_form.validate(payload, needs=contact_form.PUBLIC_NEEDS, demo_requires_solution=False)
+            if os.environ.get('DSIG_CONTACT_SHORT_FORM') == '1' and isinstance(payload, dict) and 'sujet' in payload:
+                values = contact_form.validate_short(payload)
+            else:
+                values = contact_form.validate(payload, needs=contact_form.PUBLIC_NEEDS, demo_requires_solution=False)
         except (ValueError, TypeError, UnicodeDecodeError, RecursionError) as error:
             message = str(error) if isinstance(error, ValueError) and not isinstance(error, json.JSONDecodeError) else 'Demande invalide.'
             return self.reply(400, {'error': message})

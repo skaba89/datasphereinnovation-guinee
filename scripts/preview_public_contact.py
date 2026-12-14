@@ -20,10 +20,16 @@ import contact_service  # noqa: E402
 
 
 class Rehearsal:
+    builder = 'preview-public-contact.mjs'
+    settings = {}
+
+    def handler(self, base):
+        return base
+
     def __init__(self, port=0):
         self.tmp = tempfile.TemporaryDirectory()
         site = pathlib.Path(self.tmp.name) / 'site'
-        policy = subprocess.run(['node', str(ROOT / 'scripts/preview-public-contact.mjs'), str(site)],
+        policy = subprocess.run(['node', str(ROOT / 'scripts' / self.builder), str(site)],
                                 check=True, capture_output=True, text=True).stdout.strip()
         self.mailbox = []
 
@@ -38,11 +44,11 @@ class Rehearsal:
                 self.send_header('Content-Security-Policy', policy)
                 super().end_headers()
 
-        self.http = contact_service.BoundedServer(('127.0.0.1', port), Handler)
+        self.http = contact_service.BoundedServer(('127.0.0.1', port), self.handler(Handler))
         self.url = f'http://127.0.0.1:{self.http.server_port}/'
         os.environ.update({'DSIG_CONTACT_DB': str(pathlib.Path(self.tmp.name) / 'contact.sqlite3'),
                            'DSIG_CONTACT_KEY': Fernet.generate_key().decode(), 'DSIG_CONTACT_ENABLED': '1',
-                           'DSIG_CONTACT_ORIGIN': self.url.rstrip('/'), 'DSIG_TRUSTED_HOPS': '2'})
+                           'DSIG_CONTACT_ORIGIN': self.url.rstrip('/'), 'DSIG_TRUSTED_HOPS': '2', **self.settings})
 
     def notify(self):
         """Deliver pending notifications to the test mailbox."""

@@ -1,4 +1,4 @@
-/* "Signature institutionnelle" (V360, V361): flat violet, ivory ground, champagne gold as a thin line only. */
+/* "Signature institutionnelle" (V360 to V362): flat violet, ivory ground, champagne gold as a thin line only. */
 .signature{--ink:#350950;--violet:#4A1590;--gold:#C6A467;--gold-text:#735315;--ivory:#FBF7EE;--line:#E4DAC6;--muted:#574A66;background:var(--ivory);color:#2C2138}
 .signature .nav{background:var(--ink);padding:10px 6%;border-bottom:2px solid var(--gold)}
 .signature .nav #links{gap:clamp(16px,2.2vw,34px);font-size:15px}
@@ -38,6 +38,30 @@ body.signature .sig-contact h2{margin:0 0 14px;color:var(--ink);font-size:clamp(
 .sig-contact button:disabled{cursor:progress;background:#5F5270;color:#fff}
 .sig-status{margin:0;padding:14px 16px;border-left:3px solid var(--violet);background:var(--ivory);color:#2C2138;line-height:1.5}.sig-status:empty{display:none}
 .sig-status[data-kind=error]{border-color:#A3183A}.sig-status[data-kind=done]{border-color:#2E6B45}
+/* Three entries, fictitious example, public institutions (V362). */
+body.signature :is(.sig-offer,.sig-example,.sig-public) h2{margin:0;color:var(--ink);font-size:clamp(26px,2.6vw,36px);line-height:1.2;letter-spacing:-.02em;max-width:24em;text-wrap:balance}
+.signature :is(.sig-offer,.sig-example,.sig-public) :is(p,li,dd){font-size:16px;line-height:1.6}
+.sig-offer .sig-entry{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr) minmax(0,.9fr);gap:12px clamp(24px,4vw,64px);margin-top:36px;padding-top:28px;border-top:1px solid var(--gold)}
+.sig-entry h3{margin:0;color:var(--ink);font-size:24px;line-height:1.25}
+.sig-entry p{margin:0 0 12px;color:var(--muted)}.sig-entry .sig-result{margin:0}.sig-result strong{color:var(--ink)}
+.sig-entry ul,.sig-public ul{margin:0;padding:0;list-style:none}
+.sig-entry ul{margin-top:-9px}
+.sig-entry li a{display:inline-flex;align-items:center;min-height:44px;color:var(--violet);font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.signature .section.sig-example{background:#fff}
+.signature .sig-flag{display:inline-block;margin:0 0 16px;padding:5px 12px;border:1px solid var(--gold);border-radius:4px;color:var(--gold-text);font-size:14px;font-weight:600}
+.signature .sig-lead{margin:14px 0 0;color:var(--muted);max-width:44em;text-wrap:balance}
+.sig-match{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;margin:40px 0}
+.sig-match dl{margin:0;border-right:2px solid var(--gold)}
+.sig-match dl div{display:flex;justify-content:space-between;gap:16px;padding:14px 28px 14px 0;border-bottom:1px solid var(--line)}.sig-match dl div:last-child{border-bottom:0}
+.sig-match dt{color:var(--muted)}.sig-match dd{margin:0;color:var(--ink);font-weight:600}
+.signature .sig-one{position:relative;margin:0;padding-left:clamp(56px,7vw,110px);color:var(--muted)}
+.sig-one:before{content:"";position:absolute;left:0;top:50%;width:clamp(36px,5vw,80px);height:2px;background:var(--gold)}
+.sig-one span{display:block}.sig-one strong{display:block;color:var(--ink);font-size:clamp(34px,4vw,52px);line-height:1.2}
+.sig-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px clamp(20px,3vw,44px);margin:0 0 24px;padding:0;list-style:none}
+.sig-steps h3{margin:0 0 8px;color:var(--ink);font-size:18px}.sig-steps p{margin:0;color:var(--muted)}
+.sig-public{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px clamp(28px,5vw,80px)}
+.sig-public p{color:var(--muted)}.sig-public li{padding:18px 0;border-top:1px solid var(--line)}.sig-public li:first-child{padding-top:0;border-top:0}
+.sig-public li strong{display:block;color:var(--ink);font-size:18px}.sig-public li span{color:var(--muted)}
 /* Following sections: rules and white space instead of stacked cards. */
 .signature .section,.signature .about{background:transparent;border-top:1px solid var(--line)}
 .signature .sig-contact+.section{border-top:0}
@@ -63,6 +87,11 @@ body.signature .sig-contact h2{margin:0 0 14px;color:var(--ink);font-size:clamp(
 @media(max-width:1100px){.signature .nav .sig-menu-contact{display:block}}
 @media(max-width:820px){
  .sig-hero,.sig-contact{grid-template-columns:minmax(0,1fr)}
+ .sig-offer .sig-entry,.sig-match,.sig-public{grid-template-columns:minmax(0,1fr)}
+ .sig-entry ul{margin-top:0}
+ .sig-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .sig-match dl{border-right:0;border-bottom:2px solid var(--gold)}.sig-match dl div{padding-right:0}
+ .signature .sig-one{padding:40px 0 0}.sig-one:before{left:20px;top:0;width:2px;height:28px}
  .sig-contact form,.sig-by-mail .sig-contact-mail{grid-column:1;grid-row:auto}
  .sig-contact{grid-template-rows:none}
  .sig-hero{gap:28px;padding-block:36px 32px}
@@ -73,6 +102,7 @@ body.signature .sig-contact h2{margin:0 0 14px;color:var(--ink);font-size:clamp(
  .signature .sector-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .signature .sector-choice{min-width:0;padding-inline:4px}
  .signature .sector-choice strong{overflow-wrap:anywhere;hyphens:auto}
+ .sig-steps{grid-template-columns:minmax(0,1fr);gap:22px}
  .sig-contact form{grid-template-columns:minmax(0,1fr)}
  .sig-contact form>.sig-org,.sig-contact form>.sig-email{grid-column:1}
  .sig-actions .btn,.sig-contact button,.sig-by-mail .btn{width:100%;justify-content:center;text-align:center}
