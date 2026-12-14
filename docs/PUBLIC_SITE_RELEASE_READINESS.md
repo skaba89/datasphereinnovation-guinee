@@ -66,5 +66,6 @@ peuvent pas être renseignés, et la mise à jour reste bloquée jusqu'à décis
 Image `dsig-public:<sha>` construite par le chemin officiel, puis
 `scripts/deploy-public.sh <sha> --activate-public <enregistrement>` : vérifie le gate, la révision et
 le contact de l'image, ne touche ni le proxy ni la REC, et revient automatiquement à l'image précédente
-si le conteneur n'est pas sain. Contrôles après publication : en-têtes CSP présents, sitemap à 120
-URL, `scripts/monitor-public.py`.
+si le conteneur n'est pas sain. Contrôles après publication : `node scripts/public-postdeploy-smoke.mjs`
+(pages, redirections, en-têtes de sécurité, absence de formulaire), sitemap à 110 URL et
+`scripts/monitor-public.py`.
