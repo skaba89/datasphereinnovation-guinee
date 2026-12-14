@@ -1,7 +1,7 @@
 FROM node:22-alpine AS build
 WORKDIR /build
 COPY dist/ dist/
-COPY scripts/*.mjs scripts/
+COPY scripts/*.mjs scripts/public-signature.css scripts/
 COPY deploy/public/Caddyfile deploy/public/Caddyfile
 ARG DSIG_PUBLIC_EMAIL
 # disabled (default): email link only. enabled: public contact form + /api/contact route (V175);
@@ -14,7 +14,7 @@ RUN case "$DSIG_PUBLIC_FORM" in disabled|enabled) ;; *) echo "DSIG_PUBLIC_FORM m
     && node scripts/test-public-privacy-controls.mjs \
     && node scripts/test-public-form.mjs \
     && if [ "$DSIG_PUBLIC_FORM" = enabled ]; then node scripts/build-public-site.mjs /public "$DSIG_PUBLIC_EMAIL" --form --without-blog; \
-       else node scripts/build-public-site.mjs /public "$DSIG_PUBLIC_EMAIL" --without-blog; fi \
+       else node scripts/build-public-site.mjs /public "$DSIG_PUBLIC_EMAIL" --without-blog --signature; fi \
     && node scripts/public-caddyfile.mjs deploy/public/Caddyfile "$DSIG_PUBLIC_FORM" > /Caddyfile \
     && find /public -type d -exec chmod 0755 {} + \
     && find /public -type f -exec chmod 0644 {} +
