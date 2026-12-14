@@ -3,31 +3,44 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {gzipSync} from 'node:zlib';
 import {build} from './build-public-site.mjs';
 import {approvedContact} from './legal-content.mjs';
-import {applySignature,copy} from './public-signature.mjs';
+import {applySignature,copy,pruneCss} from './public-signature.mjs';
 import {buildPreview,serve,simulate} from './preview-public-signature.mjs';
 
-// Nothing that produces or publishes the website refers to the redesign.
-for(const file of ['Dockerfile.public','scripts/build-public-site.mjs','scripts/deploy-public.sh','scripts/public-release-gate.mjs','compose.public.yaml'])
- assert(!/public-signature/.test(fs.readFileSync(file,'utf8')),file+' must not use the redesign');
+// The form is reserved for the private preview: the published build can never include it.
+assert(!/applySignature\(out,/.test(fs.readFileSync('scripts/build-public-site.mjs','utf8')));
+const exports=fs.readFileSync('Dockerfile.public','utf8').split('\n').filter(l=>l.includes('build-public-site.mjs /public'));
+assert.equal(exports.filter(l=>l.includes('--signature')).length,1);assert(exports.every(l=>!(l.includes('--signature')&&l.includes('--form'))));
 
+const bundle=/^public-[a-f0-9]{16}\.css$/;
+// Only rules that cannot match are removed.
+assert.equal(pruneCss('a{b:c}.x,.y .z{d:e}@media(min-width:1px){.y{f:g}}.x:not(.y){h:i}.x:is(.y,.x){j:k}@font-face{l:m}',new Set(['x'])).replace(/\n/g,''),'a{b:c}.x{d:e}.x:not(.y){h:i}.x:is(.y,.x){j:k}@font-face{l:m}');
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-signature-test-'));
 try{
- const before=path.join(root,'before'),after=path.join(root,'after'),preview=path.join(root,'preview');
- build(before,approvedContact,{publishBlog:false});build(after,approvedContact,{publishBlog:false});
- const changed=applySignature(after),read=(dir,name)=>fs.readFileSync(path.join(dir,name),'utf8');
- assert.throws(()=>applySignature(after),/Signature/,'applied once only');
- assert.deepEqual(fs.readdirSync(after).filter(f=>!fs.existsSync(path.join(before,f))).sort(),['public-signature.css','public-signature.js']);
- for(const name of fs.readdirSync(before).filter(f=>fs.statSync(path.join(before,f)).isFile())){
+ const before=path.join(root,'before'),after=path.join(root,'after'),preview=path.join(root,'preview'),published=path.join(root,'published');
+ build(before,approvedContact,{publishBlog:false});build(after,approvedContact,{publishBlog:false});build(published,approvedContact,{publishBlog:false,signature:true});
+ const changed=applySignature(after,{form:true}),read=(dir,name)=>fs.readFileSync(path.join(dir,name),'utf8');
+ assert.throws(()=>build(path.join(root,'refused'),approvedContact,{signature:true,form:true}),/no public contact form/);
+ assert.throws(()=>applySignature(after,{form:true}),/Signature/,'applied once only');
+ assert.deepEqual(fs.readdirSync(after).filter(f=>!fs.existsSync(path.join(before,f))&&!bundle.test(f)),['public-signature.js']);
+ assert.deepEqual(fs.readdirSync(published).filter(f=>!fs.existsSync(path.join(before,f))&&!bundle.test(f)),[]);
+ for(const name of fs.readdirSync(before).filter(f=>fs.statSync(path.join(before,f)).isFile()&&!bundle.test(f))){
+  if(name!=='index.html'&&name!=='en.html')assert.equal(read(published,name),read(before,name),'published '+name);
   if(!changed.includes(name))assert.equal(read(after,name),read(before,name),name);
  }
  assert(changed.every(f=>/^(?:index|en|expertise-.+|offres-.+|offers-.+)\.html$/.test(f)));
  const seo=html=>[...html.matchAll(/<title>[\s\S]*?<\/title>|<meta [^>]*>|<link rel="(?:canonical|alternate)"[^>]*>|<script type="application\/ld\+json">[\s\S]*?<\/script>/g)].map(m=>m[0]);
  for(const name of changed)assert.deepEqual(seo(read(after,name)),seo(read(before,name)),name+': search data');
  const subjects={};
- for(const [name,lang] of [['index.html','fr'],['en.html','en']]){
-  const html=read(after,name),old=read(before,name);
+ for(const [dir,name,lang] of [[after,'index.html','fr'],[after,'en.html','en'],[published,'index.html','fr'],[published,'en.html','en']]){
+  const html=read(dir,name),old=read(before,name);
+  assert.deepEqual(seo(html),seo(old),name+': search data');
+  const styles=[...html.matchAll(/<link rel="stylesheet" href="\/([^"]+)">/g)].map(m=>m[1]);assert.equal(styles.length,1);
+  const css=read(dir,styles[0]);assert.equal(styles[0],'public-'+createHash('sha256').update(css).digest('hex').slice(0,16)+'.css');
+  assert(gzipSync(css).length<=14*1024,'CSS budget: '+gzipSync(css).length);
   const ids=[...html.matchAll(/ id="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(ids).size,ids.length,name+': duplicate id');
   for(const [,id] of old.matchAll(/ id="([^"]+)"/g))assert(ids.includes(id),name+': lost anchor #'+id);
   for(const [,id] of html.matchAll(/href="#([^"]+)"/g))assert(ids.includes(id),name+': dead anchor #'+id);
@@ -35,6 +48,13 @@ try{
   for(const link of pages(old))assert(kept.has(link),name+': lost link '+link);
   assert.equal(html.match(/<h1>/g).length,1);assert(html.includes('<span>'+copy[lang].title[0]+'</span> <span>'+copy[lang].title[1]+'</span>'));
   assert(html.indexOf('id="contact"')<html.indexOf('class="offer-grid"')&&html.indexOf('id="contact"')<html.indexOf('corporate-pillar-grid'),name+': contact before the offers');
+  assert(!/<a href="#references">(?!Parcours du fondateur|Founder’s experience)/.test(html),'founder experience shown as references');
+  assert(html.includes('mailto:'+approvedContact));
+  if(dir===published){
+   assert(!/<(?:form|input|textarea|select)\b/i.test(html)&&!html.includes('public-signature.js')&&!html.includes('/api/'),name+': no form may be published');
+   assert(new RegExp('<section class="sig-contact sig-by-mail" id="contact"[\\s\\S]*?<a class="btn" href="mailto:'+approvedContact+'\\?subject=').test(html),name+': email button');
+   continue;
+  }
   const form=html.match(/<form id="demande"[\s\S]*?<\/form>/)[0];
   assert.deepEqual([...form.matchAll(/<(?:input|textarea)[^>]* name="([^"]+)"/g)].map(m=>m[1]),['org','email','sujet','message','website']);
   assert(!/type="(?:file|tel)"/.test(form));assert(html.includes('mailto:'+approvedContact));
@@ -72,4 +92,4 @@ try{
   assert.equal(server.address().address,'127.0.0.1');
  }finally{server.close();}
 }finally{fs.rmSync(root,{recursive:true,force:true});}
-console.log('PASS: private redesign, addresses, search data and legal pages preserved, sending simulated');
+console.log('PASS: institutional home page published without a form; private form preview; addresses, search data and legal pages preserved, sending simulated');

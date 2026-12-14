@@ -3,6 +3,7 @@
 !dist/**
 !scripts/
 !scripts/*.mjs
+!scripts/public-signature.css
 !deploy/
 !deploy/public/
 !deploy/public/Caddyfile

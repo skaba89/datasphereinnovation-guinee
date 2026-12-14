@@ -41,7 +41,7 @@ const root=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-privacy-'));
 let files=0;
 try{
  const out=path.join(root,'public');
- build(out,approvedContact,{publishBlog:false});
+ build(out,approvedContact,{publishBlog:false,signature:true});
  const walk=dir=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(dir,e.name)):[path.join(dir,e.name)]);
  for(const file of walk(out).filter(f=>/\.(?:html|js|css)$/.test(f))){
   files++;

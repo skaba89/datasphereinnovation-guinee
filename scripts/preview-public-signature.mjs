@@ -15,7 +15,7 @@ import {applySignature,limits} from './public-signature.mjs';
 const bannerText={fr:'Aperçu privé : envoi simulé, données fictives uniquement (adresse en @example.com). Le site en ligne n’a pas de formulaire.',en:'Private preview: simulated sending, fictitious data only (@example.com address). The live website has no form.'};
 export function buildPreview(out){
  build(out,approvedContact,{publishBlog:false});
- const changed=applySignature(out);
+ const changed=applySignature(out,{form:true});
  for(const name of fs.readdirSync(out).filter(f=>f.endsWith('.html'))){
   const file=path.join(out,name),html=fs.readFileSync(file,'utf8'),lang=html.match(/<html lang="(fr|en)"/)[1];
   const marked=html.replace('content="index,follow,max-image-preview:large"','content="noindex,nofollow"').replace('</body>','<p class="preview-note" role="note">'+bannerText[lang]+'</p></body>').replace('</head>','<link rel="stylesheet" href="/preview-note.css"></head>');

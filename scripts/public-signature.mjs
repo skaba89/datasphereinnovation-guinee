@@ -1,8 +1,9 @@
-// "Signature institutionnelle" (V360): private redesign of the home page and contact, applied AFTER the
-// regular public export. build-public-site.mjs, Dockerfile.public and the release gate do not use this
-// module, so the published website is unchanged until a separate decision.
+// "Signature institutionnelle" (V360, V361): home page and contact, applied at the end of the public export
+// (build option "signature"). The published website has NO form: the contact section opens an email.
+// The four-field form (form:true) exists only in the private preview, with simulated sending.
 import fs from 'node:fs';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {approvedContact,legalPaths} from './legal-content.mjs';
 
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -13,6 +14,7 @@ export const copy=Object.freeze({
   steps:[['Sources','Applications, fichiers, terrain'],['Données','Contrôlées, reliées, documentées'],['Décisions','Indicateurs, alertes, pilotage']],
   nav:['Expertises','Offres','Solutions','À propos'],founder:'Parcours du fondateur',
   contact:['Parlons de votre projet','Décrivez votre besoin en quelques lignes. Votre message sert uniquement à vous répondre.','Vous préférez l’e-mail ?','Conakry, Guinée · France'],
+  mail:['Présentez votre organisation et votre besoin en quelques lignes, par e-mail.','Écrire à DSIG','Votre messagerie s’ouvre avec un nouveau message. Vous pouvez aussi copier cette adresse :','N’envoyez ni données sensibles, ni CV, ni document personnel lors du premier contact.','Demande de contact'],
   fields:['Organisation','E-mail professionnel','Sujet','Message'],
   errors:['Indiquez votre organisation.','Indiquez une adresse e-mail valide, par exemple nom@organisation.com.','Indiquez le sujet de votre demande.','Écrivez votre message.'],
   note:['Les quatre champs sont nécessaires. N’envoyez ni données sensibles, ni CV, ni document personnel.','Notice de confidentialité'],
@@ -24,6 +26,7 @@ export const copy=Object.freeze({
   steps:[['Sources','Applications, files, field input'],['Data','Checked, connected, documented'],['Decisions','Indicators, alerts, steering']],
   nav:['Expertise','Services','Solutions','About'],founder:'Founder’s experience',
   contact:['Discuss your project','Describe your needs in a few lines. Your message is only used to answer you.','Prefer email?','Conakry, Guinea · France'],
+  mail:['Tell us about your organisation and your needs in a few lines, by email.','Email DSIG','Your email application opens with a new message. You can also copy this address:','Do not send sensitive data, CVs or personal documents during initial contact.','Contact request'],
   fields:['Organisation','Work email','Subject','Message'],
   errors:['Enter your organisation.','Enter a valid email address, for example name@organisation.com.','Enter the subject of your request.','Write your message.'],
   note:['All four fields are needed. Do not send sensitive data, CVs or personal documents.','Privacy notice'],
@@ -66,6 +69,12 @@ function contactSection(t,lang,subjects){
   '<p class="sig-status" id="demande-status" role="status" tabindex="-1"></p></form>'+
   '<div class="sig-contact-mail"><p class="sig-mail">'+esc(prefer)+'<br><a href="mailto:'+approvedContact+'">'+approvedContact+'</a></p><p>'+esc(place)+'</p></div></section>';
 }
+function mailSection(t,lang){
+ const [title,,,place]=t.contact,[text,button,help,note,subject]=t.mail;
+ return '<section class="sig-contact sig-by-mail" id="contact" aria-labelledby="contact-title"><div class="sig-contact-text"><h2 id="contact-title">'+esc(title)+'</h2><p>'+esc(text)+'</p><p>'+esc(place)+'</p></div>'+
+  '<div class="sig-contact-mail"><a class="btn" href="mailto:'+approvedContact+'?subject='+encodeURIComponent(subject)+'">'+esc(button)+'</a><p class="sig-mail">'+esc(help)+'<br><a href="mailto:'+approvedContact+'">'+approvedContact+'</a></p>'+
+  '<p class="sig-note">'+esc(note)+' <a href="'+legalPaths[lang].privacy+'">'+esc(t.note[1])+'</a></p></div></section>';
+}
 export const script=`// Contact form: same-origin only, no double submission, a receipt is shown only when the server returned one.
 (()=>{const form=document.getElementById('demande');if(!form)return;
 const status=document.getElementById('demande-status'),button=form.querySelector('[type=submit]'),states=JSON.parse(form.dataset.states),subjects=JSON.parse(form.dataset.subjects);
@@ -98,7 +107,7 @@ form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;
 });})();
 `;
 
-function redesignHome(html,lang,offerSubjects){
+function redesignHome(html,lang,offerSubjects,form){
  const t=copy[lang],en=lang==='en',subjects={};
  for(const [,title,slug] of html.matchAll(/<h4>([^<]*)<\/h4>(?:(?!<\/article>)[\s\S])*?href="\/expertise-(?:en-)?([a-z0-9-]+)\.html"/g))subjects['expertise-'+slug]=plain(title);
  if(Object.keys(subjects).length<20)throw Error('Signature: expertise subjects not found');
@@ -110,35 +119,81 @@ function redesignHome(html,lang,offerSubjects){
  const page=en?'offers':'offres',[expertise,services,solutions,about]=t.nav;
  html=once(html,/<nav id="links"[^>]*>[\s\S]*?<\/nav>/,'<nav id="links" aria-label="'+(en?'Main navigation':'Navigation principale')+'"><a href="#services">'+expertise+'</a><a href="/'+page+'.html">'+services+'</a><a href="/'+page+'-saas.html">'+solutions+'</a>'+sectors+'<a href="#apropos">'+about+'</a>'+other+'<a class="sig-menu-contact" href="#contact">Contact</a></nav>','menu');
  // First screen, then the contact form, before any offer card. The entry cards only repeated the menu.
- html=once(html,/<section class="hero" id="accueil">[\s\S]*?<\/section>/,hero(t)+contactSection(t,lang,subjects),'hero');
+ html=once(html,/<section class="hero" id="accueil">[\s\S]*?<\/section>/,hero(t)+(form?contactSection(t,lang,subjects):mailSection(t,lang)),'hero');
  html=once(html,/<section class="entry-band"[\s\S]*?<\/section>/,'','entry cards');
  html=once(html,'<section class="section" id="contact">','<section class="section" id="accompagnement">','former contact section');
  html=once(html,/<div class="contact"><div>[\s\S]*?<div class="contact-public">[\s\S]*?<\/div><\/div>(?=<\/section>)/,'<p class="sig-back"><a class="btn" href="#contact" data-contact>'+esc(t.action)+'</a></p>','former email block');
  // The founder's experience is never labelled as DSIG references.
  html=html.replace(/(<a href="#references">)[^<]*(<\/a>)/g,(_,a,b)=>a+esc(t.founder)+b);
  // Subject of each remaining contact button, in the language of the page.
- html=html.replace(/<a ([^>]*)data-need="([^"]*)"([^>]*)>([\s\S]*?)<\/a>/g,(all,before,need,after,label,at)=>{
+ if(form)html=html.replace(/<a ([^>]*)data-need="([^"]*)"([^>]*)>([\s\S]*?)<\/a>/g,(all,before,need,after,label,at)=>{
   const base=t.needs[plain(need)];if(!base)throw Error('Signature: unknown need '+need);
   const heading=before.includes('sector-choice')?plain(label):base===t.needs['Candidature spontanée']?plain([...html.slice(0,at).matchAll(/<h3>([\s\S]*?)<\/h3>/g)].at(-1)?.[1]??''):'';
   return '<a '+before+'data-subject="'+esc(heading?base+(en?': ':' : ')+heading:base)+'"'+after.replace(/ data-expertise="[^"]*"/,'')+'>'+label+'</a>';});
- html=once(html,'</head>','<link rel="stylesheet" href="/public-signature.css"></head>','head');
  html=once(html,'<body class="corporate-premium">','<body class="corporate-premium signature">','body');
- return once(html,'</body>','<script defer src="/public-signature.js"></script></body>','end of body');
+ return !form?html:once(html,'</body>','<script defer src="/public-signature.js"></script></body>','end of body');
 }
 
+// Splits on a separator, outside parentheses, brackets and quotes.
+function splitTop(text,separator){
+ const parts=[''];let depth=0,quote='';
+ for(const c of text){
+  if(quote){if(c===quote)quote='';}else if(c==='"'||c==="'")quote=c;else if('(['.includes(c))depth++;else if(')]'.includes(c))depth--;
+  if(c===separator&&!depth&&!quote)parts.push('');else parts[parts.length-1]+=c;
+ }
+ return parts;
+}
+// Drops the selectors that need a class or id absent from the known names. Anything uncertain is kept.
+export function pruneCss(css,known){
+ const alive=selector=>{
+  let plain=selector.replace(/\[[^\]]*\]/g,''),before;
+  do{before=plain;plain=plain.replace(/:[a-z-]+\([^()]*\)/g,'');}while(plain!==before);
+  return [...plain.matchAll(/[.#]([a-zA-Z_][\w-]*)/g)].every(m=>known.has(m[1]));
+ };
+ let out='',i=0;
+ while(i<css.length){
+  const open=css.indexOf('{',i),semi=css.indexOf(';',i);
+  if(open<0){out+=css.slice(i);break;}
+  if(semi>=0&&semi<open){out+=css.slice(i,semi+1);i=semi+1;continue;}
+  let depth=1,k=open+1;for(;k<css.length&&depth;k++){if(css[k]==='{')depth++;else if(css[k]==='}')depth--;}
+  if(depth)throw Error('Signature: unbalanced stylesheet');
+  const head=css.slice(i,open).trim(),body=css.slice(open+1,k-1);i=k;
+  if(/^@(?:media|supports)\b/.test(head)){const inner=pruneCss(body,known);if(inner.trim())out+=head+'{'+inner+'}\n';}
+  else if(head.startsWith('@'))out+=head+'{'+body+'}\n';
+  else{const kept=splitTop(head,',').filter(alive);if(kept.length)out+=kept.map(x=>x.trim()).join(',')+'{'+body.trim()+'}\n';}
+ }
+ return out;
+}
+// Both home pages share one stylesheet, named after its content: the regular bundle without the rules they
+// no longer use, then the redesign. Names found in any exported script count as used.
+function homeBundle(out){
+ const files=['index.html','en.html'].map(name=>path.join(out,name)),pages=files.map(f=>fs.readFileSync(f,'utf8'));
+ const found=[...new Set(pages.flatMap(html=>[...html.matchAll(/<link rel="stylesheet" href="\/([^"]+)">/g)].map(m=>m[1])))];
+ if(found.length!==1||!/^public-[a-f0-9]{16}\.css$/.test(found[0]))throw Error('Signature: expected one stylesheet');
+ const scripts=[...fs.readdirSync(out).filter(f=>f.endsWith('.js')).map(f=>fs.readFileSync(path.join(out,f),'utf8'))];
+ const known=new Set([...pages.flatMap(html=>[...html.matchAll(/ (?:class|id)="([^"]*)"/g)].flatMap(m=>m[1].split(/\s+/))),...scripts.flatMap(js=>js.match(/[a-zA-Z_][\w-]*/g)??[])]);
+ const source=fs.readFileSync(path.join(out,found[0]),'utf8')+'\n'+fs.readFileSync(new URL('./public-signature.css',import.meta.url),'utf8');
+ const css=pruneCss(source.replace(/\/\*[\s\S]*?\*\//g,''),known),name='public-'+createHash('sha256').update(css).digest('hex').slice(0,16)+'.css';
+ fs.writeFileSync(path.join(out,name),css);
+ files.forEach((file,i)=>fs.writeFileSync(file,pages[i].replace(found[0],()=>name)));
+}
 // Rewrites an existing export in place. Returns the changed files.
-export function applySignature(out){
+export function applySignature(out,{form=false}={}){
  const changed=[],edit=(name,fn)=>{const file=path.join(out,name),before=fs.readFileSync(file,'utf8'),after=fn(before);if(after!==before){fs.writeFileSync(file,after);changed.push(name);}};
  const offerSubjects={fr:{},en:{}};
- for(const name of fs.readdirSync(out).sort()){
+ // Without a form, the expertise and offer pages keep their links: contact section or email with its subject.
+ if(form)for(const name of fs.readdirSync(out).sort()){
   const expertise=name.match(/^expertise-(en-)?([a-z0-9-]+)\.html$/),offer=name.match(/^(offres|offers)-([a-z0-9-]+)\.html$/);
   if(expertise)edit(name,html=>once(html,/<a class="btn" id="expertise-contact" href="[^"]*"/,'<a class="btn" id="expertise-contact" href="'+(expertise[1]?'/en.html':'/')+'?sujet=expertise-'+expertise[2]+'#contact"','expertise contact button'));
   // Quote and demonstration buttons keep the subject they already had as email links.
   if(offer){const lang=offer[1]==='offers'?'en':'fr';let n=0;
    edit(name,html=>html.replace(/(<a class="btn" href=")mailto:[^"?]*\?subject=([^"]*)"/g,(_,before,subject)=>{const key='offre-'+offer[2]+(n++?'-'+n:'');offerSubjects[lang][key]=decodeURIComponent(subject);return before+(lang==='en'?'/en.html':'/')+'?sujet='+key+'#contact"';}));}
  }
- for(const lang of ['fr','en'])edit(lang==='fr'?'index.html':'en.html',html=>redesignHome(html,lang,offerSubjects[lang]));
- fs.copyFileSync(new URL('./public-signature.css',import.meta.url),path.join(out,'public-signature.css'));
- fs.writeFileSync(path.join(out,'public-signature.js'),script);
+ for(const lang of ['fr','en'])edit(lang==='fr'?'index.html':'en.html',html=>redesignHome(html,lang,offerSubjects[lang],form));
+ if(form)fs.writeFileSync(path.join(out,'public-signature.js'),script);
+ homeBundle(out);
+ // The bundle replaced on the home pages is removed when no page requests it any more.
+ const pages=fs.readdirSync(out).filter(f=>f.endsWith('.html')).map(f=>fs.readFileSync(path.join(out,f),'utf8'));
+ for(const name of fs.readdirSync(out).filter(f=>/^public-[a-f0-9]{16}\.css$/.test(f)))if(!pages.some(html=>html.includes('/'+name)))fs.unlinkSync(path.join(out,name));
  return changed;
 }

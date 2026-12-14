@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import threading
 import unittest
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 # Lowest ratio between the text and each colour painted behind it: every gradient stop counts.
@@ -29,7 +29,7 @@ class PublicButtonTests(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.site = pathlib.Path(cls.tmp.name) / "site"
         subprocess.run(["node", str(ROOT / "scripts/build-public-site.mjs"), str(cls.site),
-                        "contact@dsig-consulting.com", "--without-blog"], check=True, stdout=subprocess.DEVNULL)
+                        "contact@dsig-consulting.com", "--without-blog", "--signature"], check=True, stdout=subprocess.DEVNULL)
         handler = type("Quiet", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *args: None})
         cls.server = http.server.ThreadingHTTPServer(
             ("127.0.0.1", 0), functools.partial(handler, directory=str(cls.site)))
@@ -56,6 +56,30 @@ class PublicButtonTests(unittest.TestCase):
                 with self.subTest(page=file.name, button=text):
                     self.assertGreaterEqual(ratio, 4.5)
         self.assertGreater(seen, 100)
+
+    def test_published_home_leads_to_email_without_form(self):
+        for width in (320, 390, 1440):
+            for path in ("index.html", "en.html"):
+                with self.subTest(width=width, page=path):
+                    page = self.browser.new_page(viewport={"width": width, "height": 900})
+                    errors, posts = [], []
+                    page.on("pageerror", lambda error, errors=errors: errors.append(str(error)))
+                    page.on("request", lambda request, posts=posts: posts.append(request.url) if request.method != "GET" else None)
+                    page.goto(self.base + path)
+                    self.assertEqual(page.locator("form,input,textarea").count(), 0)
+                    email = page.locator("#contact .btn")
+                    self.assertRegex(email.get_attribute("href"), r"^mailto:contact@dsig-consulting\.com\?subject=\w")
+                    for link in (".sig-actions .btn", ".sector-choice >> nth=0", ".offer-grid .btn >> nth=0"):
+                        page.locator(link).click()
+                        expect(email).to_be_in_viewport()
+                    if width < 1101:
+                        page.click("#menu")
+                        page.locator("#links .sig-menu-contact").click()
+                        expect(page.locator("#links")).to_be_hidden()
+                        expect(email).to_be_in_viewport()
+                    self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth-innerWidth"), 0)
+                    self.assertEqual(errors + posts, [])
+                    page.close()
 
     def test_saas_calls_to_action_on_mobile_and_keyboard(self):
         for name, labels in (("offres-saas.html", ["Demander un devis", "Demander une démonstration"]),
