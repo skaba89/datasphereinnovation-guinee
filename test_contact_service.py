@@ -52,6 +52,30 @@ class ContactServiceTests(unittest.TestCase):
         with contact_service.connect() as db:
             return db.execute('SELECT id,besoin,status,payload FROM contact_requests').fetchall()
 
+    def test_short_form_is_closed_by_default_then_strict(self):
+        short = {'org': 'Org fictive', 'email': 'awa@example.invalid', 'sujet': 'Architecture Data', 'message': 'Besoin fictif', 'website': '', 'language': 'fr'}
+        self.assertEqual(self.post(short)[0], 400)
+        self.assertEqual(self.rows(), [])
+        with patch.dict(os.environ, {'DSIG_CONTACT_SHORT_FORM': '1'}):
+            def send(**changes):
+                contact_service.LIMITER = contact_service.RateLimiter()
+                return self.post({**short, **changes})
+            for changes in ({'org': ' '}, {'email': 'awa@example'}, {'sujet': None}, {'sujet': 'x' * 161}, {'message': ''}, {'message': 'x' * 3001},
+                            {'nom': 'x'}, {'telephone': '620000000'}, {'language': 'de'}, {'message': 'a\x00b'}):
+                self.assertEqual(send(**changes)[0], 400, changes)
+            self.assertEqual(send(email='x', language='en')[1]['error'], 'Enter a valid email address.')
+            self.assertEqual(self.rows(), [])
+            status, body = send()
+            self.assertEqual((status, self.rows()[0][1]), (201, 'Autre demande'))
+            stored = json.loads(Fernet(self.key.encode()).decrypt(self.rows()[0][3]))
+            self.assertEqual(stored, {'nom': '', 'org': 'Org fictive', 'email': 'awa@example.invalid', 'telephone': '', 'solution': 'Architecture Data', 'message': 'Besoin fictif'})
+            self.assertEqual(send(), (200, body))
+            # As a browser sends it (UTF-8): the longest accented message fits the request limit.
+            self.assertEqual(self.post(None, raw=json.dumps({**short, 'message': 'é' * 3000}, ensure_ascii=False).encode())[0], 201)
+            self.assertEqual(send(**{'website': 'spam', 'message': 'autre'})[0], 201)
+            self.assertEqual(len(self.rows()), 2)
+            self.assertEqual(self.post({**FORM, 'message': 'Formulaire complet'})[0], 201)
+
     def test_accepts_valid_request_encrypted_at_rest(self):
         status, body = self.post(FORM)
         self.assertEqual(status, 201)

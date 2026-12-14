@@ -87,3 +87,11 @@ Les pages d'offres mènent au formulaire prérempli (`/?offre=saas&demande=devis
 python -m unittest test_contact_service test_contact_import
 ```
 CI : construction de l'image, absence du code REC, santé, refus 503 tant que fermé, 404 hors `/api/contact`, composition validée.
+
+## Formulaire à 4 champs (V362) — fermé par défaut
+
+Organisation, e-mail, sujet, message. Refusé (400) tant que `DSIG_CONTACT_SHORT_FORM=1` n'est pas positionné, en plus de `DSIG_CONTACT_ENABLED=1`. Même antispam, chiffrement, limites et détection de doublons. Le sujet est rangé dans `solution`, le type vaut « Autre demande », et le nom reste vide.
+
+Avant toute activation publique : valider l'absence de nom et de case de confidentialité avec l'avis juridique, compléter la notice, et adapter `contact_import.py`, qui refuse aujourd'hui une demande sans nom.
+
+Aperçu local, données fictives et base effacée à l'arrêt : `python3 scripts/preview_public_signature.py`

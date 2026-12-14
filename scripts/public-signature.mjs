@@ -1,6 +1,6 @@
-// "Signature institutionnelle" (V360, V361): home page and contact, applied at the end of the public export
+// "Signature institutionnelle" (V360 to V362): home page and contact, applied at the end of the public export
 // (build option "signature"). The published website has NO form: the contact section opens an email.
-// The four-field form (form:true) exists only in the private preview, with simulated sending.
+// The four-field form (form:true) exists only in the private preview, served with throwaway data.
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -10,7 +10,7 @@ const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').re
 const plain=html=>html.replace(/<[^>]*>/g,' ').replaceAll('&amp;','&').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&quot;','"').replace(/\s+/g,' ').trim();
 export const copy=Object.freeze({
  fr:{title:['Des données fiables.','Des systèmes qui suivent.'],intro:'Conseil Data & IA, architecture SI et logiciels métiers pour les entreprises et institutions en Guinée.',
-  action:'Parlons de votre projet',more:'Voir nos expertises',flow:'Comment les sources deviennent des décisions',
+  action:'Parlons de votre projet',more:'Voir un exemple',flow:'Comment les sources deviennent des décisions',
   steps:[['Sources','Applications, fichiers, terrain'],['Données','Contrôlées, reliées, documentées'],['Décisions','Indicateurs, alertes, pilotage']],
   nav:['Expertises','Offres','Solutions','À propos'],founder:'Parcours du fondateur',
   contact:['Parlons de votre projet','Décrivez votre besoin en quelques lignes. Votre message sert uniquement à vous répondre.','Vous préférez l’e-mail ?','Conakry, Guinée · France'],
@@ -20,9 +20,19 @@ export const copy=Object.freeze({
   note:['Les quatre champs sont nécessaires. N’envoyez ni données sensibles, ni CV, ni document personnel.','Notice de confidentialité'],
   send:'Envoyer ma demande',off:'L’envoi demande JavaScript. Vous pouvez nous écrire par e-mail.',
   states:{sending:'Envoi en cours…',invalid:'Vérifiez les champs signalés.',failed:'L’envoi n’a pas abouti. Votre message est conservé ci-dessus. Réessayez, ou écrivez-nous à '+approvedContact+'.',busy:'Trop de demandes en peu de temps. Réessayez dans quelques minutes.'},
+  offer:{title:'Ce que nous faisons',result:'Vous obtenez :',entries:[
+   ['Data & IA','Réunir les données dispersées, les rendre fiables, puis les utiliser pour suivre et prévoir.','des données contrôlées, des tableaux de bord compris par vos équipes, des cas d’usage IA évalués avant d’investir.',[['Architecture Data','expertise-architecture-data'],['Business Intelligence','expertise-business-intelligence-analytics'],['Intelligence artificielle','expertise-intelligence-artificielle-data-science']]],
+   ['Architecture SI','Mettre de l’ordre entre vos applications, vos échanges et votre hébergement.','une carte claire de l’existant, une cible réaliste et une feuille de route par étapes.',[['Architecture SI','expertise-architecture-si-solutions'],['Cloud et exploitation','expertise-cloud-devops-sre'],['Conseil et audit','offres-conseil-audit']]],
+   ['Logiciels métiers','Concevoir l’outil qui correspond à votre façon de travailler, quand aucun logiciel existant ne convient.','une application testée avec vos utilisateurs, documentée et transmise à vos équipes.',[['Développement logiciel','expertise-developpement-logiciel'],['Solutions par secteur','offres-saas'],['Projet au forfait','offres-forfait']]]]},
+  example:{flag:'Exemple fictif',title:'Un camion, trois identifiants : retrouver le coût réel d’un véhicule',lead:'Situation imaginée pour illustrer notre méthode. Ce n’est ni un client, ni une réalisation de DSIG.',
+   sources:[['Carburant','Camion 12'],['Atelier','TR-0457'],['Comptabilité','IMMO-2031']],one:['Un seul véhicule','V-012','Carburant, entretien et amortissement réunis'],
+   steps:[['Le problème','Chaque service suit le même camion sous un nom différent. Personne ne peut dire ce qu’il coûte vraiment.'],['Les données reliées','Une table de correspondance, validée par les équipes, rattache les trois identifiants au même véhicule.'],['La décision possible','Comparer les véhicules sur une base commune, puis choisir : réparer, remplacer ou réaffecter.'],['Ce que nous livrerions','La table de correspondance, les contrôles de qualité, un tableau de bord par véhicule et la formation des équipes.']],
+   action:'Parler d’un besoin similaire',subject:'Relier des données dispersées'},
+  institutions:{title:'Institutions publiques',text:'Nous partons du service rendu à l’usager et des moyens réels de l’administration, y compris lorsque la connexion est limitée.',page:'secteurs-administrations',action:'Voir notre approche pour les administrations',
+   needs:[['Des démarches trop longues','Simplifier les étapes et les pièces demandées avant de les numériser.'],['Des services qui ne partagent pas leurs données','Définir des référentiels communs et des règles d’accès.'],['Des délais difficiles à suivre','Mesurer le traitement des dossiers avec quelques indicateurs partagés.']]},
   needs:{'Conseil & expertise':'Conseil et expertise','Mission en régie':'Mission en régie','Projet au forfait':'Projet au forfait','Candidature spontanée':'Candidature'}},
  en:{title:['Reliable data.','Systems that keep pace.'],intro:'Data & AI consulting, systems architecture and business software for companies and institutions in Guinea.',
-  action:'Discuss your project',more:'See our expertise',flow:'How sources become decisions',
+  action:'Discuss your project',more:'See an example',flow:'How sources become decisions',
   steps:[['Sources','Applications, files, field input'],['Data','Checked, connected, documented'],['Decisions','Indicators, alerts, steering']],
   nav:['Expertise','Services','Solutions','About'],founder:'Founder’s experience',
   contact:['Discuss your project','Describe your needs in a few lines. Your message is only used to answer you.','Prefer email?','Conakry, Guinea · France'],
@@ -32,9 +42,19 @@ export const copy=Object.freeze({
   note:['All four fields are needed. Do not send sensitive data, CVs or personal documents.','Privacy notice'],
   send:'Send my request',off:'Sending requires JavaScript. You can email us instead.',
   states:{sending:'Sending…',invalid:'Please check the highlighted fields.',failed:'Your request could not be sent. Your message is kept above. Try again, or email us at '+approvedContact+'.',busy:'Too many requests in a short time. Please try again in a few minutes.'},
+  offer:{title:'What we do',result:'You get:',entries:[
+   ['Data & AI','Bring scattered data together, make it reliable, then use it to monitor and forecast.','checked data, dashboards your teams understand, and AI use cases assessed before you invest.',[['Data Architecture','expertise-en-architecture-data'],['Business Intelligence','expertise-en-business-intelligence-analytics'],['Artificial intelligence','expertise-en-intelligence-artificielle-data-science']]],
+   ['Systems architecture','Bring order to your applications, data exchanges and hosting.','a clear map of what exists, a realistic target and a step-by-step roadmap.',[['Systems architecture','expertise-en-architecture-si-solutions'],['Cloud and operations','expertise-en-cloud-devops-sre'],['Consulting and audit','offers-conseil-audit']]],
+   ['Business software','Design the tool that fits the way you work when no existing software does.','an application tested with your users, documented and handed over to your teams.',[['Software development','expertise-en-developpement-logiciel'],['Solutions by sector','offers-saas'],['Fixed-price project','offers-forfait']]]]},
+  example:{flag:'Fictitious example',title:'One truck, three identifiers: finding the real cost of a vehicle',lead:'An imagined situation to illustrate our method. It is neither a client nor a DSIG project.',
+   sources:[['Fuel','Truck 12'],['Workshop','TR-0457'],['Accounting','IMMO-2031']],one:['A single vehicle','V-012','Fuel, maintenance and depreciation together'],
+   steps:[['The problem','Each department tracks the same truck under a different name. Nobody can say what it really costs.'],['Connected data','A matching table, approved by the teams, links the three identifiers to the same vehicle.'],['The possible decision','Compare vehicles on a common basis, then choose: repair, replace or reassign.'],['What we would deliver','The matching table, data quality checks, a dashboard per vehicle and team training.']],
+   action:'Discuss a similar need',subject:'Connecting scattered data'},
+  institutions:{title:'Public institutions',text:'We start from the service provided to citizens and the actual means of the administration, including where connectivity is limited.',page:'sectors-administrations',action:'See our approach for public administrations',
+   needs:[['Procedures that take too long','Simplify steps and required documents before digitising them.'],['Departments that do not share data','Define common reference data and access rules.'],['Processing times that are hard to track','Measure case handling with a few shared indicators.']]},
   needs:{'Conseil & expertise':'Consulting and expertise','Mission en régie':'Staff augmentation','Projet au forfait':'Fixed-price project','Candidature spontanée':'Application'}}
 });
-export const limits=Object.freeze({org:180,email:254,sujet:160,message:4000});
+export const limits=Object.freeze({org:180,email:254,sujet:160,message:3000});
 
 function once(html,pattern,replacement,label){
  const found=typeof pattern==='string'?html.split(pattern).length-1:[...html.matchAll(new RegExp(pattern.source,pattern.flags.includes('g')?pattern.flags:pattern.flags+'g'))].length;
@@ -50,11 +70,30 @@ const diagram='<svg viewBox="0 0 560 230" aria-hidden="true" focusable="false"><
 
 function hero(t){
  return '<section class="sig-hero" id="accueil"><div class="sig-intro"><h1>'+t.title.map(line=>'<span>'+esc(line)+'</span>').join(' ')+'</h1><p>'+esc(t.intro)+'</p>'+
-  '<div class="sig-actions"><a class="btn" href="#contact" data-contact>'+esc(t.action)+'</a><a class="sig-link" href="#services">'+esc(t.more)+'</a></div></div>'+
+  '<div class="sig-actions"><a class="btn" href="#contact" data-contact>'+esc(t.action)+'</a><a class="sig-link" href="#exemple">'+esc(t.more)+'</a></div></div>'+
   '<figure class="sig-flow" aria-label="'+esc(t.flow)+'">'+diagram+'<ol>'+t.steps.map(([name,detail])=>'<li><strong>'+esc(name)+'</strong><span>'+esc(detail)+'</span></li>').join('')+'</ol></figure></section>';
 }
+// Three entries, then one fictitious example and the public institutions: rules and space, no stacked cards.
+function offerSection(t){
+ const o=t.offer;
+ return '<section class="section sig-offer" aria-labelledby="pillars-title"><h2 id="pillars-title">'+esc(o.title)+'</h2>'+
+  o.entries.map(([name,text,result,links])=>'<article class="sig-entry"><h3>'+esc(name)+'</h3><div><p>'+esc(text)+'</p><p class="sig-result"><strong>'+esc(o.result)+'</strong> '+esc(result)+'</p></div><ul>'+
+   links.map(([label,href])=>'<li><a href="/'+href+'.html">'+esc(label)+'</a></li>').join('')+'</ul></article>').join('')+'</section>';
+}
+function exampleSection(t){
+ const e=t.example;
+ return '<section class="section sig-example" id="exemple" aria-labelledby="example-title"><p class="sig-flag">'+esc(e.flag)+'</p><h2 id="example-title">'+esc(e.title)+'</h2><p class="sig-lead">'+esc(e.lead)+'</p>'+
+  '<div class="sig-match"><dl>'+e.sources.map(([who,id])=>'<div><dt>'+esc(who)+'</dt><dd>'+esc(id)+'</dd></div>').join('')+'</dl><p class="sig-one"><span>'+esc(e.one[0])+'</span><strong>'+esc(e.one[1])+'</strong><span>'+esc(e.one[2])+'</span></p></div>'+
+  '<ol class="sig-steps">'+e.steps.map(([name,text])=>'<li><h3>'+esc(name)+'</h3><p>'+esc(text)+'</p></li>').join('')+'</ol>'+
+  '<p><a class="sig-link" href="#contact" data-subject="'+esc(e.subject)+'">'+esc(e.action)+'</a></p></section>';
+}
+function publicSection(t){
+ const p=t.institutions;
+ return '<section class="section sig-public" id="institutions" aria-labelledby="public-title"><div><h2 id="public-title">'+esc(p.title)+'</h2><p>'+esc(p.text)+'</p><p><a class="sig-link" href="/'+p.page+'.html">'+esc(p.action)+'</a></p></div>'+
+  '<ul>'+p.needs.map(([need,answer])=>'<li><strong>'+esc(need)+'</strong><span>'+esc(answer)+'</span></li>').join('')+'</ul></section>';
+}
 function contactSection(t,lang,subjects){
- const names=['org','email','sujet','message'],types={email:'type="email" autocomplete="email" inputmode="email"',org:'autocomplete="organization"',sujet:'autocomplete="off"'};
+ const names=['org','email','sujet','message'],types={email:'type="email" pattern="[^\\s@]+@[^\\s@]+\\.[^\\s@]+" autocomplete="email" inputmode="email"',org:'autocomplete="organization"',sujet:'autocomplete="off"'};
  const fields=names.map((name,i)=>{
   const common='id="f-'+name+'" name="'+name+'" required maxlength="'+limits[name]+'" aria-describedby="e-'+name+'" data-error="'+esc(t.errors[i])+'"';
   return '<div class="sig-field sig-'+name+'"><label for="f-'+name+'">'+esc(t.fields[i])+'</label>'+
@@ -98,7 +137,8 @@ form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;
  const data=Object.fromEntries(new FormData(form).entries());data.language=document.documentElement.lang==='en'?'en':'fr';
  try{const response=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),credentials:'omit',signal:AbortSignal.timeout(20000)});
   const body=await response.json().catch(()=>({}));
-  if(response.status===201&&typeof body?.id==='string'&&body.id&&typeof body.message==='string'&&body.message.includes(body.id)){form.reset();filled='';say(body.message,'done')}
+  // 200: the same request was already accepted a moment ago, the server returns its reference again.
+  if((response.status===201||response.status===200)&&typeof body?.id==='string'&&body.id&&typeof body.message==='string'&&body.message.includes(body.id)){form.reset();filled='';say(body.message,'done')}
   else if(response.status===429)say(states.busy,'error');
   else if(response.status===400&&typeof body?.error==='string')say(body.error,'error');
   else say(states.failed,'error');
@@ -121,6 +161,7 @@ function redesignHome(html,lang,offerSubjects,form){
  // First screen, then the contact form, before any offer card. The entry cards only repeated the menu.
  html=once(html,/<section class="hero" id="accueil">[\s\S]*?<\/section>/,hero(t)+(form?contactSection(t,lang,subjects):mailSection(t,lang)),'hero');
  html=once(html,/<section class="entry-band"[\s\S]*?<\/section>/,'','entry cards');
+ html=once(html,/<section class="section corporate-pillars"[\s\S]*?<\/section>/,offerSection(t)+exampleSection(t)+publicSection(t),'three pillars');
  html=once(html,'<section class="section" id="contact">','<section class="section" id="accompagnement">','former contact section');
  html=once(html,/<div class="contact"><div>[\s\S]*?<div class="contact-public">[\s\S]*?<\/div><\/div>(?=<\/section>)/,'<p class="sig-back"><a class="btn" href="#contact" data-contact>'+esc(t.action)+'</a></p>','former email block');
  // The founder's experience is never labelled as DSIG references.

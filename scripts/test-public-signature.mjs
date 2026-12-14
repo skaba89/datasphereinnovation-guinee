@@ -8,7 +8,7 @@ import {gzipSync} from 'node:zlib';
 import {build} from './build-public-site.mjs';
 import {approvedContact} from './legal-content.mjs';
 import {applySignature,copy,pruneCss} from './public-signature.mjs';
-import {buildPreview,serve,simulate} from './preview-public-signature.mjs';
+import {buildPreview} from './preview-public-signature.mjs';
 
 // The form is reserved for the private preview: the published build can never include it.
 assert(!/applySignature\(out,/.test(fs.readFileSync('scripts/build-public-site.mjs','utf8')));
@@ -47,9 +47,15 @@ try{
   const pages=h=>new Set([...h.matchAll(/href="\/?([a-z0-9-]+\.html)"/g)].map(m=>m[1])),kept=pages(html);
   for(const link of pages(old))assert(kept.has(link),name+': lost link '+link);
   assert.equal(html.match(/<h1>/g).length,1);assert(html.includes('<span>'+copy[lang].title[0]+'</span> <span>'+copy[lang].title[1]+'</span>'));
-  assert(html.indexOf('id="contact"')<html.indexOf('class="offer-grid"')&&html.indexOf('id="contact"')<html.indexOf('corporate-pillar-grid'),name+': contact before the offers');
+  assert(html.indexOf('id="contact"')<html.indexOf('class="offer-grid"'),name+': contact before the offers');
   assert(!/<a href="#references">(?!Parcours du fondateur|Founder’s experience)/.test(html),'founder experience shown as references');
   assert(html.includes('mailto:'+approvedContact));
+  // V362: three entries, one example marked as fictitious, public institutions, all after the contact section.
+  const order=['id="accueil"','id="contact"','sig-offer','id="exemple"','id="institutions"','id="offres"'].map(x=>html.indexOf(x));
+  assert(order.every((at,i)=>at>0&&(!i||at>order[i-1])),name+': order of the sections');
+  assert.equal(html.match(/class="sig-entry"/g).length,3);assert(html.includes('<a class="sig-link" href="#exemple">'));
+  const example=html.match(/id="exemple"[\s\S]*?<\/section>/)[0];
+  assert(example.includes(lang==='fr'?'Exemple fictif':'Fictitious example')&&example.includes(lang==='fr'?'ni un client':'neither a client')&&!/%|€|GNF/.test(example),name+': fictitious example');
   if(dir===published){
    assert(!/<(?:form|input|textarea|select)\b/i.test(html)&&!html.includes('public-signature.js')&&!html.includes('/api/'),name+': no form may be published');
    assert(new RegExp('<section class="sig-contact sig-by-mail" id="contact"[\\s\\S]*?<a class="btn" href="mailto:'+approvedContact+'\\?subject=').test(html),name+': email button');
@@ -75,21 +81,8 @@ try{
  for(const name of ['mentions-legales.html','confidentialite.html','legal-en.html','privacy-en.html'])
   assert.equal(read(preview,name).match(/<main[\s\S]*<\/main>/)[0],read(before,name).match(/<main[\s\S]*<\/main>/)[0],name);
 
- // Simulated sending: fictitious addresses only, and a receipt only for a complete request.
- const good={org:'Organisation fictive',email:'nom@example.com',sujet:'Architecture Data',message:'Message fictif',website:'',language:'fr'},send=patch=>simulate(JSON.stringify({...good,...patch}));
- const ok=send({});assert.equal(ok.status,201);assert(ok.body.simulated&&ok.body.message.includes(ok.body.id));
- for(const patch of [{org:' '},{email:''},{sujet:null},{message:'x'.repeat(4001)},{website:'spam'},{email:'personne@gmail.com'},{email:'a@example.com.evil.org'},{email:approvedContact}])assert.equal(send(patch).status,400,JSON.stringify(patch).slice(0,60));
- assert.equal(simulate('not json').status,400);assert.equal(simulate('null').status,400);
- assert.equal(send({email:'panne@example.com'}).status,503);assert.equal(send({email:'limite@example.com'}).status,429);
- const source=fs.readFileSync('scripts/preview-public-signature.mjs','utf8');
- assert(!/nodemailer|smtp|resend|fetch\(|https:|appendFile|createWriteStream/i.test(source.replace(/^\/\/.*$/gm,'')),'the preview must not reach any service');
-
- const {server,url}=await serve(preview,{delay:0});
- try{
-  const get=p=>fetch(url.slice(0,-1)+p,{redirect:'manual'});
-  const moved=await get('/expertise-architecture-data?a=1');assert.equal(moved.status,301);assert.equal(moved.headers.get('location'),'/expertise-architecture-data.html?a=1');
-  for(const p of ['/inconnu','/admin','/..%2f..%2fetc%2fpasswd','/api/contact'])assert.equal((await get(p)).status,404,p);
-  assert.equal(server.address().address,'127.0.0.1');
- }finally{server.close();}
+ // Nothing in the preview launcher can reach a mail provider or a CRM.
+ const launcher=fs.readFileSync('scripts/preview_public_signature.py','utf8').split('"""').slice(2).join('');
+ assert(!/urllib|requests|smtp|notify|export_crm|https:/i.test(launcher)&&fs.readFileSync('scripts/preview_public_contact.py','utf8').includes("('127.0.0.1', port)"),'the preview must not reach any service');
 }finally{fs.rmSync(root,{recursive:true,force:true});}
-console.log('PASS: institutional home page published without a form; private form preview; addresses, search data and legal pages preserved, sending simulated');
+console.log('PASS: institutional home page published without a form; private form preview; addresses, search data and legal pages preserved');

@@ -43,3 +43,33 @@ def validate(payload, needs=None, demo_requires_solution=True):
     if demo_requires_solution and values["besoin"] != "Demande de démonstration":
         values["solution"] = ""
     return values
+
+
+# Four-field public form (V362). Opt-in on the contact service only; REC and the full form are unchanged.
+# 3000 characters: an accented message still fits the 8 KB request limit.
+SHORT_SIZES = {"org": 180, "email": 254, "sujet": 160, "message": 3000}
+SHORT_ERRORS = {
+    "fr": {"invalid": "Demande invalide.", "org": "Indiquez votre organisation.", "email": "Indiquez une adresse e-mail valide.",
+           "sujet": "Indiquez le sujet de votre demande.", "message": "Écrivez votre message."},
+    "en": {"invalid": "Invalid request.", "org": "Enter your organisation.", "email": "Enter a valid email address.",
+           "sujet": "Enter the subject of your request.", "message": "Write your message."}}
+
+
+def validate_short(payload):
+    """Organisation, email, subject and message. No name and no consent box: neither is invented here."""
+    language = payload.get("language") if isinstance(payload, dict) else None
+    errors = SHORT_ERRORS["en" if language == "en" else "fr"]
+    if not isinstance(payload, dict) or payload.get("website") or language not in ("fr", "en") \
+            or set(payload) - set(SHORT_SIZES) - {"website", "language"}:
+        raise ValueError(errors["invalid"])
+    given = {}
+    for key, maximum in SHORT_SIZES.items():
+        value = payload.get(key)
+        if not isinstance(value, str) or not value.strip() or len(value) > maximum or "\x00" in value:
+            raise ValueError(errors[key])
+        given[key] = value.strip()
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", given["email"]):
+        raise ValueError(errors["email"])
+    # Same record as the full form: the free subject is already carried by "solution".
+    return {"nom": "", "org": given["org"], "email": given["email"], "besoin": "Autre demande",
+            "solution": given["sujet"], "message": given["message"], "telephone": ""}

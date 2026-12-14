@@ -1,20 +1,25 @@
-"""V360 redesign in a real browser: menu, keyboard, form states, contrast. Simulated sending only."""
+"""V360 redesign in a real browser: menu, keyboard, form states, contrast. Real service code, throwaway data."""
 import functools
 import pathlib
 import re
-import subprocess
+import sys
+import threading
+import time
 import unittest
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from preview_public_signature import SignatureRehearsal, contact_service  # noqa: E402
 RATIOS = re.search(r'RATIOS = """(.*?)"""', (ROOT / 'scripts/test-public-buttons-browser.py').read_text(encoding='utf-8'), re.S)[1].replace('\\\\', '\\')
 
 
 class SignatureTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.process = subprocess.Popen(['node', 'scripts/preview-public-signature.mjs', '--port', '0'], cwd=ROOT, stdout=subprocess.PIPE, text=True)
-        cls.base = re.search(r'http://127\.0\.0\.1:\d+/', cls.process.stdout.readline())[0]
+        cls.rehearsal = SignatureRehearsal()
+        cls.base = cls.rehearsal.url
+        threading.Thread(target=cls.rehearsal.http.serve_forever, daemon=True).start()
         cls.pw = sync_playwright().start()
         cls.browser = cls.pw.chromium.launch()
 
@@ -22,9 +27,22 @@ class SignatureTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.browser.close()
         cls.pw.stop()
-        cls.process.terminate()
-        cls.process.wait(10)
-        cls.process.stdout.close()
+        cls.rehearsal.http.shutdown()
+        cls.rehearsal.close()
+
+    def setUp(self):
+        contact_service.LIMITER = contact_service.RateLimiter()
+        with contact_service.connect() as db:
+            db.execute('DELETE FROM contact_requests')
+
+    def stored(self):
+        with contact_service.connect() as db:
+            return db.execute('SELECT count(*) FROM contact_requests').fetchone()[0]
+
+    @staticmethod
+    def slow(route):
+        time.sleep(.5)
+        route.continue_()
 
     @staticmethod
     def reply(body, route):
@@ -48,7 +66,7 @@ class SignatureTests(unittest.TestCase):
         page.fill('#f-message', 'Message fictif de test.')
 
     def test_main_button_leads_to_the_fields(self):
-        for width in (320, 390, 768, 1440):
+        for width in (320, 360, 390, 768, 1440):
             for path in ('', 'en.html'):
                 with self.subTest(width=width, path=path):
                     page = self.open(path, width)
@@ -97,11 +115,11 @@ class SignatureTests(unittest.TestCase):
         self.assertIn('confidentialite', page.evaluate('document.activeElement.href'))
         page.keyboard.press('Tab')
         page.keyboard.press('Enter')
-        expect(page.locator('#demande-status')).to_contain_text('APERCU-')
+        expect(page.locator('#demande-status')).to_contain_text('Votre demande a bien été reçue. Référence')
         expect(page.locator('#demande-status')).to_be_focused()
 
     def test_valid_request_is_confirmed(self):
-        for path, word in (('', 'Aucun message n’a été envoyé'), ('en.html', 'No message was sent')):
+        for path, word in (('', 'Votre demande a bien été reçue'), ('en.html', 'Your request has been received')):
             page = self.open(path)
             self.fill(page)
             page.click('#demande button')
@@ -110,6 +128,8 @@ class SignatureTests(unittest.TestCase):
             self.assertEqual(len(self.sent), 1)
             self.assertEqual(set(self.sent[0]), {'org', 'email', 'sujet', 'message', 'website', 'language'})
             self.assertEqual(self.errors, [])
+        # Same request again (in English): the first reference is returned and nothing more is stored.
+        self.assertEqual(self.stored(), 1)
 
     def test_invalid_request_is_explained_and_not_sent(self):
         page = self.open()
@@ -129,13 +149,19 @@ class SignatureTests(unittest.TestCase):
     def test_failures_never_look_like_a_receipt(self):
         page = self.open()
         status = page.locator('#demande-status')
-        for email, text in (('panne@example.com', 'n’a pas abouti'), ('limite@example.com', 'Trop de demandes'), ('personne@entreprise.com', 'adresse fictive')):
+        for email, text in (('panne@example.com', 'n’a pas abouti'), ('personne@entreprise.com', 'adresse fictive')):
             self.fill(page, email)
             page.click('#demande button')
             expect(status).to_contain_text(text)
             expect(status).to_have_attribute('data-kind', 'error')
             expect(page.locator('#f-message')).to_have_value('Message fictif de test.')
             expect(page.locator('#demande button')).to_be_enabled()
+        for _ in range(contact_service.CLIENT_LIMIT):
+            contact_service.LIMITER.allow('127.0.0.1')
+        self.fill(page)
+        page.click('#demande button')
+        expect(status).to_contain_text('Trop de demandes')
+        self.assertEqual(self.stored(), 0)
         for body in ('{}', '<html>', '{"id":"X1","message":"ok"}'):
             page.route('**/api/contact', functools.partial(self.reply, body))
             status.evaluate("node => { node.textContent = ''; }")
@@ -150,10 +176,12 @@ class SignatureTests(unittest.TestCase):
     def test_double_click_sends_once(self):
         page = self.open()
         self.fill(page)
+        # A slow connection, so that both clicks really happen before the answer.
+        page.route('**/api/contact', self.slow)
         page.dblclick('#demande button')
         page.evaluate("document.getElementById('demande').requestSubmit()")
-        expect(page.locator('#demande-status')).to_contain_text('APERCU-')
-        self.assertEqual(len(self.sent), 1)
+        expect(page.locator('#demande-status')).to_contain_text('Votre demande a bien été reçue. Référence')
+        self.assertEqual((len(self.sent), self.stored()), (1, 1))
 
     def test_subject_is_prefilled(self):
         page = self.open('expertise-architecture-data.html')
@@ -173,6 +201,16 @@ class SignatureTests(unittest.TestCase):
         page.fill('#f-sujet', 'Mon sujet')
         page.locator('.sector-choice', has_text='Commerce').click()
         expect(page.locator('#f-sujet')).to_have_value('Mon sujet')
+
+    def test_example_leads_to_a_prefilled_request(self):
+        for width in (360, 1440):
+            for path, subject in (('', 'Relier des données dispersées'), ('en.html', 'Connecting scattered data')):
+                page = self.open(path, width)
+                page.locator('.sig-actions .sig-link').click()
+                expect(page.locator('#exemple h2')).to_be_in_viewport()
+                page.locator('#exemple .sig-link').click()
+                expect(page.locator('#f-sujet')).to_have_value(subject)
+                expect(page.locator('#f-org')).to_be_in_viewport()
 
     def test_without_javascript_nothing_can_be_sent(self):
         page = self.open(java_script_enabled=False)
