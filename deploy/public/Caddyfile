@@ -32,6 +32,15 @@
     redir /blog-en-cybersecurite-pme-guinee.html /expertise-en-cybersecurite-devsecops.html 301
     redir /blog-transformation-digitale-guinee.html /expertise-transformation-digitale-strategie.html 301
     redir /blog-en-transformation-digitale-guinee.html /expertise-en-transformation-digitale-strategie.html 301
+    # An address typed without .html leads to the canonical page, only when that page exists.
+    @missing_suffix {
+        not path */ *.*
+        file {
+            root /srv/public
+            try_files {path}.html
+        }
+    }
+    redir @missing_suffix {path}.html{?query} 301
     @health path /healthz
     handle @health {
         respond "ok" 200

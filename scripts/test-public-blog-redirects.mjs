@@ -15,7 +15,7 @@ for(const post of posts){
  expected.set('/blog-en-'+post.slug+'.html','/expertise-en-'+post.expertise+'.html');
 }
 for(const mode of ['disabled','enabled']){
- const found=[...publicCaddyfile(source,mode).matchAll(/^ *redir (\S+) (\S+) (\d+)$/gm)];
+ const found=[...publicCaddyfile(source,mode).matchAll(/^ *redir (\/\S+) (\S+) (\d+)$/gm)];
  assert.equal(found.length,expected.size);
  assert.deepEqual(new Map(found.map(m=>[m[1],m[2]])),expected);
  assert(found.every(m=>m[3]==='301'));

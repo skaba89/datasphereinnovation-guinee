@@ -70,6 +70,7 @@ jobs:
           node scripts/test-public-blog-redirects.mjs
           node scripts/test-public-privacy-controls.mjs
           node scripts/test-public-mail-provider.mjs
+          node scripts/test-public-signature.mjs
           node scripts/test-public-seo-editorial.mjs
           node scripts/test-public-design-v6.mjs
           node scripts/test-public-editorial-comparison.mjs
@@ -144,6 +145,8 @@ jobs:
           python scripts/test-public-preview-server-browser.py -v
       - name: Public contact journey, fictitious data and test mailbox
         run: python scripts/test-public-contact-browser.py -v
+      - name: Private redesign preview, simulated sending
+        run: python scripts/test-public-signature-browser.py -v
   docker-smoke:
     runs-on: ubuntu-latest
     steps:
@@ -321,11 +324,12 @@ jobs:
           fi
           if grep -q 'https://dsig-consulting.com/blog' "$RUNNER_TEMP/sitemap.xml"; then exit 1; fi
           test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' http://127.0.0.1:8080/blog.html)" = '301 http://127.0.0.1:8080/'
-          for route in $(sed -n 's/^ *redir \([^ ]*\) .*/\1/p' deploy/public/Caddyfile); do
+          for route in $(sed -n 's/^ *redir \(\/[^ ]*\) .*/\1/p' deploy/public/Caddyfile); do
             test "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$route")" = 301
             test "$(curl -sSL -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$route")" = 200
           done
-          for route in /blog-inconnu.html /accounts.html /connexion.html /api/admin/requests /.env /server.py; do
+          test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' 'http://127.0.0.1:8080/expertise-architecture-data?utm_source=x')" = '301 http://127.0.0.1:8080/expertise-architecture-data.html?utm_source=x'
+          for route in /inconnu /accounts /admin /connexion /blog-inconnu.html /accounts.html /connexion.html /api/admin/requests /.env /server.py; do
             test "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$route")" = 404
           done
       - name: Test isolated PROD contact service image
