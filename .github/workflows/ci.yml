@@ -68,6 +68,8 @@ jobs:
           node scripts/test-public-solution-editorial.mjs
           node scripts/test-public-blog-editorial.mjs
           node scripts/test-public-blog-redirects.mjs
+          node scripts/test-public-privacy-controls.mjs
+          node scripts/test-public-mail-provider.mjs
           node scripts/test-public-seo-editorial.mjs
           node scripts/test-public-design-v6.mjs
           node scripts/test-public-editorial-comparison.mjs

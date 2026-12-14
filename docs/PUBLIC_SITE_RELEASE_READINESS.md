@@ -1,6 +1,22 @@
 # Mise à jour du site public dsig-consulting.com — état et prérequis
 
-Mesures du 2 décembre 2026, en lecture seule. Aucune publication n'a été faite.
+## État au 14 décembre 2026
+
+| Point | État |
+|---|---|
+| Champs juridiques | 15 sur 17 renseignés ; restent `applicable_law` et `supervisory_authority` (avis externe signé) |
+| Gate de publication | Bloqué, comme prévu : 2 champs et 7 approbations liées au commit exact |
+| Version candidate | Sans formulaire ni blog, 110 pages ; anciennes adresses du blog redirigées |
+| Notice de confidentialité | Contrôlée contre l'export par `scripts/test-public-privacy-controls.mjs` |
+| Prestataire de messagerie | `node scripts/check-public-mail-provider.mjs` juste avant publication |
+| Journaux, HSTS | Purge à 365 jours active ; `max-age=31536000` servi |
+
+Les sections suivantes conservent les mesures du 2 décembre 2026 ; ce tableau prévaut en cas d'écart
+(notamment sur les 17 champs, HSTS et le nombre de pages).
+
+## Mesures du 2 décembre 2026
+
+En lecture seule. Aucune publication n'a été faite.
 
 ## 1. Écart entre la production et `main`
 

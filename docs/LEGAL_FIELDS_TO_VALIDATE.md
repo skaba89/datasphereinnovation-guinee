@@ -23,8 +23,8 @@ Le champ facultatif `valueEn` donne la version anglaise de la même valeur valid
 | `data_controller` | DSIG-CONSULTING | Confirmation de la direction |
 | `email_retention` | 3 ans / 3 years | Confirmation de la direction (cohérent avec `DSIG_CONTACT_RETENTION_DAYS` = 1095) |
 | `host_contact` | https://www.ovhcloud.com | Confirmation de la direction |
-| `email_provider` | IONOS | Confirmation de la direction ; MX `mx00.ionos.fr` / `mx01.ionos.fr`, SPF `include:_spf-eu.ionos.com` |
-| `log_retention` | 12 mois / 12 months | Confirmation de la direction (voir le point d'exploitation : la rotation des journaux Docker doit être mise en place pour que cette durée soit respectée) |
+| `email_provider` | IONOS | Confirmation de la direction ; MX IONOS, à revérifier avant publication avec `node scripts/check-public-mail-provider.mjs` |
+| `log_retention` | 12 mois / 12 months | Confirmation de la direction ; appliquée par `docs/LOG_RETENTION.md` |
 
 ## Encore à fournir
 
@@ -33,11 +33,13 @@ Le champ facultatif `valueEn` donne la version anglaise de la même valeur valid
 | `applicable_law` | Revue juridique : droit guinéen de la protection des données personnelles ; RGPD si des personnes situées dans l'UE sont visées (le site mentionne la France) | Avis juridique écrit |
 | `supervisory_authority` | Revue juridique | Autorité compétente confirmée par le juriste |
 
-### Point d'exploitation constaté (non modifié)
+Les formulations proposées et les questions pour le conseil sont conservées hors de ce dépôt public.
 
-Les journaux Docker des conteneurs `dsig-public-vitrine-1` et `vps-proxy-caddy-1` utilisent le pilote `json-file` **sans rotation** (`max-size` et `max-file` absents). Le conteneur REC, lui, est limité à 5 × 10 Mo.
-Ces journaux ne contiennent pas d'accès HTTP, mais ils peuvent contenir des erreurs avec des données techniques. La durée réellement conservée n'est donc pas bornée.
-La correction (options de journalisation, puis recréation des conteneurs) touche la production et le proxy partagé. Elle demande une autorisation explicite et une fenêtre d'intervention.
+Contrôles techniques de la notice : `scripts/test-public-privacy-controls.mjs` (export sans formulaire, traceur ni ressource tierce) et `scripts/check-public-mail-provider.mjs` (prestataire publié comparé aux MX). Ils prouvent la cohérence technique, pas la conformité juridique.
+
+### Conservation des journaux
+
+La rotation et la purge quotidienne à 365 jours sont en place : voir `docs/LOG_RETENTION.md`.
 
 ## Après réception des informations restantes
 
