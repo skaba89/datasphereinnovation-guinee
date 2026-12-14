@@ -5,11 +5,22 @@
 | Point | État |
 |---|---|
 | Champs juridiques | 15 sur 17 renseignés ; restent `applicable_law` et `supervisory_authority` (avis externe signé) |
-| Gate de publication | Bloqué, comme prévu : 2 champs et 7 approbations liées au commit exact |
+| Gate de publication | Bloqué par défaut : 2 champs et 7 approbations liées au commit exact. Dérogation possible du propriétaire, voir ci-dessous |
 | Version candidate | Sans formulaire ni blog, 110 pages ; anciennes adresses du blog redirigées |
 | Notice de confidentialité | Contrôlée contre l'export par `scripts/test-public-privacy-controls.mjs` |
 | Prestataire de messagerie | `node scripts/check-public-mail-provider.mjs` juste avant publication |
 | Journaux, HSTS | Purge à 365 jours active ; `max-age=31536000` servi |
+
+### Dérogation du propriétaire (V359)
+
+Le propriétaire peut publier avant l'avis juridique externe, au moyen d'un bloc `legal_waiver` dans
+l'enregistrement privé (statut `ACCEPTED_BY_OWNER`, champs concernés, nom, preuve, date) et du statut
+`WAIVED_BY_OWNER` pour `legal_privacy_review`. Cette dérogation :
+- **n'est pas une validation juridique** : le résultat indique `WAIVED_BY_OWNER_EXTERNAL_ADVICE_PENDING` ;
+- couvre uniquement `applicable_law` et `supervisory_authority`, qui restent vides ; les pages continuent
+  d'afficher « Mentions incomplètes » ;
+- ne dispense d'aucune des 6 autres approbations ni d'aucune obligation légale ;
+- ne permet pas le formulaire de contact, toujours refusé à la construction.
 
 Les sections suivantes conservent les mesures du 2 décembre 2026 ; ce tableau prévaut en cas d'écart
 (notamment sur les 17 champs, HSTS et le nombre de pages).
