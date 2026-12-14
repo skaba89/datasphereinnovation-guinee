@@ -71,6 +71,7 @@ jobs:
           node scripts/test-public-privacy-controls.mjs
           node scripts/test-public-mail-provider.mjs
           node scripts/test-public-signature.mjs
+          node scripts/test-public-premium.mjs
           node scripts/test-public-seo-editorial.mjs
           node scripts/test-public-design-v6.mjs
           node scripts/test-public-editorial-comparison.mjs
@@ -310,6 +311,9 @@ jobs:
           if curl -fsS http://127.0.0.1:8080/ | grep -qE '<form|public-signature\.js'; then echo '::error::form on the published home page'; exit 1; fi
           curl -fsSI http://127.0.0.1:8080/ | grep -i "^content-security-policy: default-src 'self'; script-src 'self'; style-src 'self'"
           curl -fsSI http://127.0.0.1:8080/ | grep -i '^permissions-policy: '
+          test "$(curl -s -o "$RUNNER_TEMP/lost.html" -w '%{http_code}' http://127.0.0.1:8080/adresse-inconnue)" = 404
+          grep -q 'Page introuvable' "$RUNNER_TEMP/lost.html"
+          curl -sI http://127.0.0.1:8080/adresse-inconnue | grep -i '^content-security-policy: '
           curl -fsSI http://127.0.0.1:8080/ | grep -i '^cache-control: no-cache'
           curl -fsSI http://127.0.0.1:8080/en.html | grep -i '^cache-control: no-cache'
           bundle=$(curl -fsS http://127.0.0.1:8080/ | grep -o 'public-[a-f0-9]\{16\}\.css' | head -1)

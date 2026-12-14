@@ -8,11 +8,13 @@ import {build} from './build-public-site.mjs';
 import {approvedContact} from './legal-content.mjs';
 import {publicCaddyfile} from './public-caddyfile.mjs';
 import {applySignature} from './public-signature.mjs';
+import {applyPremium} from './public-premium.mjs';
 
 const bannerText={fr:'Aperçu privé : données fictives uniquement (adresse en @example.com), effacées à l’arrêt. Aucun e-mail n’est envoyé.',en:'Private preview: fictitious data only (@example.com address), deleted on exit. No email is sent.'};
 export function buildPreview(out){
  build(out,approvedContact,{publishBlog:false});
  const changed=applySignature(out,{form:true});
+ applyPremium(out);
  for(const name of fs.readdirSync(out).filter(f=>f.endsWith('.html'))){
   const file=path.join(out,name),html=fs.readFileSync(file,'utf8'),lang=html.match(/<html lang="(fr|en)"/)[1];
   const marked=html.replace('content="index,follow,max-image-preview:large"','content="noindex,nofollow"').replace('</body>','<p class="preview-note" role="note">'+bannerText[lang]+'</p></body>').replace('</head>','<link rel="stylesheet" href="/preview-note.css"></head>');
