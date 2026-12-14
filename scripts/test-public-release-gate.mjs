@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {required,validate} from './public-release-gate.mjs';
+import {required,validate,waivable} from './public-release-gate.mjs';
 import {legalReadiness} from './legal-content.mjs';
 const legalOk={complete:true,missing:[]};
 const sha='a'.repeat(40);
@@ -43,4 +43,19 @@ for(const legal of [{complete:true,missing:['supervisory_authority']},{complete:
 }
 assert.equal(validate(valid,sha.toUpperCase(),legalOk).publication_authorized,false);
 
-console.log('PASS: public release gate, approval required, revision-bound and legal identity blocking');
+// Owner waiver (V359): explicit, dated, limited to the external legal conclusions, never shown as a validation.
+const pendingLegal={complete:false,missing:[...waivable]};
+const waiver={status:'ACCEPTED_BY_OWNER',fields:[...waivable],reviewer:'Fixture owner',evidence:'Fixture decision',date:'2026-12-14'};
+const waivedRecord={...structuredClone(valid),legal_waiver:waiver};waivedRecord.gates.legal_privacy_review.status='WAIVED_BY_OWNER';
+const accepted=validate(waivedRecord,sha,pendingLegal);
+assert.equal(accepted.status,'PASS');assert.deepEqual(accepted.legal_missing,[...waivable]);assert.equal(accepted.legal_validation,'WAIVED_BY_OWNER_EXTERNAL_ADVICE_PENDING');
+assert.equal(validate(valid,sha,legalOk).legal_validation,'CONFIRMED');
+assert.equal(validate(waivedRecord,sha).status,'PASS','the repository currently lacks only waivable fields');
+for(const patch of [{status:'PASS'},{fields:['applicable_law']},{fields:[...waivable,'nif']},{fields:['applicable_law','applicable_law']},{fields:'applicable_law'},{reviewer:''},{reviewer:'todo'},{evidence:' '},{date:'14/12/2026'},{date:null}])
+ assert.equal(validate({...waivedRecord,legal_waiver:{...waiver,...patch}},sha,pendingLegal).publication_authorized,false,JSON.stringify(patch));
+for(const missing of [['nif'],[...waivable,'nif'],[],null])assert.equal(validate({...waivedRecord,legal_waiver:{...waiver,fields:missing}},sha,{complete:false,missing}).publication_authorized,false);
+for(const key of required.filter(k=>k!=='legal_privacy_review')){const c=structuredClone(waivedRecord);c.gates[key].status='WAIVED_BY_OWNER';assert.equal(validate(c,sha,pendingLegal).publication_authorized,false,key);}
+{const c=structuredClone(waivedRecord);delete c.legal_waiver;assert.equal(validate(c,sha,pendingLegal).publication_authorized,false);assert.equal(validate(c,sha,legalOk).publication_authorized,false);}
+assert.equal(validate({...waivedRecord,legal_waiver:Object.create(waiver)},sha,pendingLegal).publication_authorized,false);
+
+console.log('PASS: public release gate, approval required, revision-bound, legal identity blocking unless waived by the owner');

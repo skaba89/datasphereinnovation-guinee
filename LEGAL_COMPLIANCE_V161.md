@@ -14,7 +14,7 @@ Statut : **NO-GO publication**. Les pages existent, mais l’identité juridique
 
 - Tout champ juridique vaut `null` tant qu’il n’est pas confirmé. Il s’affiche « Non publié — en attente de validation officielle » / « Not published — awaiting official validation », jamais sous forme de valeur fictive.
 - `assertPublishable` refuse : valeur non confirmée, confirmation sans source officielle ni validateur nommé, valeurs de type TODO, XXX, « à confirmer », 0000.
-- `scripts/public-release-gate.mjs` ajoute le contrôle `legal_identity` : même avec les 7 approbations humaines, la publication reste `FAIL` tant qu’un champ manque. `node scripts/legal-content.mjs` liste les champs manquants (code de sortie 1).
+- `scripts/public-release-gate.mjs` ajoute le contrôle `legal_identity` : même avec les 7 approbations humaines, la publication reste `FAIL` tant qu’un champ manque. Seule exception : la dérogation explicite du propriétaire (V359, `docs/PUBLIC_SITE_RELEASE_READINESS.md`), qui ne vaut pas validation juridique. `node scripts/legal-content.mjs` liste les champs manquants (code de sortie 1).
 
 ## Informations juridiques manquantes (17)
 
