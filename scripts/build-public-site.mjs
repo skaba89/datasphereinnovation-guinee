@@ -32,6 +32,7 @@ import {referenceClaims,requireReferenceClaims,renderReferenceClaims} from './re
 import {renderTenderMatrix,tenderMatrixCss} from './tender-matrix.mjs';
 import {loadReferenceLogos,renderReferenceLogos} from './reference-logos.mjs';
 import {applySignature} from './public-signature.mjs';
+import {applyPremium} from './public-premium.mjs';
 import {renderLegalMain,renderPrivacyMain,legalPaths,legalFields,legalReadiness,approvedContact} from './legal-content.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -345,6 +346,8 @@ export function build(out,contact,options={}){
  // Institutional home page (V361), email contact only: the form keeps its own page until a separate decision.
  const signature=options.signature??false;
  if(typeof signature!=='boolean')throw Error('Invalid signature mode');
+ const design=options.design??false;
+ if(typeof design!=='boolean'||(design&&!signature))throw Error('The website design requires the institutional home page.');
  if(signature&&form)throw Error('The institutional home page has no public contact form.');
  if(typeof publishBlog!=='boolean')throw Error('Invalid blog publication mode');
  if(options.customPalette!==undefined&&options.palette!==undefined)throw Error('Select one public palette source');
@@ -577,15 +580,16 @@ export function build(out,contact,options={}){
  put(out,'public-menu.js',`const menu=document.querySelector('#menu'),nav=document.querySelector('#links');function closeMenu(){nav.classList.remove('open');menu.setAttribute('aria-expanded','false')}menu.onclick=()=>menu.setAttribute('aria-expanded',String(nav.classList.toggle('open')));nav.addEventListener('click',e=>{if(e.target.closest('a'))closeMenu()});document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();menu.focus()}});document.querySelectorAll('.corporate-mega').forEach(d=>{d.addEventListener('click',e=>{if(e.target.closest('a'))d.open=false});document.addEventListener('click',e=>{if(!d.contains(e.target))d.open=false});d.addEventListener('keydown',e=>{if(e.key==='Escape'&&d.open){e.preventDefault();e.stopPropagation();d.open=false;d.querySelector('summary').focus()}})});`);
  if(form)put(out,'public-contact.js',publicContactScript);
  if(signature)applySignature(out);
+ if(design)applyPremium(out);
  put(out,'robots.txt','User-agent: *\n'+(preview?'Disallow':'Allow')+': /\nSitemap: '+origin+'/sitemap.xml\n');
  put(out,'sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+pages.sort().map(u=>'<url><loc>'+origin+u+'</loc></url>').join('\n')+'\n</urlset>\n');
  return pages.length;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const flags=process.argv.slice(4),form=flags.includes('--form');
- if(process.argv.length<4||new Set(flags).size!==flags.length||flags.some(f=>!['--form','--without-blog','--catalogue-preview','--signature'].includes(f)))throw Error('Usage: node scripts/build-public-site.mjs NEW_DIRECTORY APPROVED_EMAIL [--form] [--without-blog] [--catalogue-preview] [--signature]');
+ if(process.argv.length<4||new Set(flags).size!==flags.length||flags.some(f=>!['--form','--without-blog','--catalogue-preview','--signature','--design'].includes(f)))throw Error('Usage: node scripts/build-public-site.mjs NEW_DIRECTORY APPROVED_EMAIL [--form] [--without-blog] [--catalogue-preview] [--signature] [--design]');
  const cataloguePreview=flags.includes('--catalogue-preview');
  // --form always uses the real legal data: it fails until every legal field is validated.
- console.log('Indexable public pages: '+build(path.resolve(process.argv[2]),process.argv[3],{form,publishBlog:!flags.includes('--without-blog'),signature:flags.includes('--signature'),cataloguePreview}));
+ console.log('Indexable public pages: '+build(path.resolve(process.argv[2]),process.argv[3],{form,publishBlog:!flags.includes('--without-blog'),signature:flags.includes('--signature'),design:flags.includes('--design'),cataloguePreview}));
  if(cataloguePreview)console.log('PREVIEW ONLY: unapproved product sheets included, do not deploy this export.');
 }

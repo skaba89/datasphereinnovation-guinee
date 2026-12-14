@@ -29,7 +29,7 @@ class PublicButtonTests(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.site = pathlib.Path(cls.tmp.name) / "site"
         subprocess.run(["node", str(ROOT / "scripts/build-public-site.mjs"), str(cls.site),
-                        "contact@dsig-consulting.com", "--without-blog", "--signature"], check=True, stdout=subprocess.DEVNULL)
+                        "contact@dsig-consulting.com", "--without-blog", "--signature", "--design"], check=True, stdout=subprocess.DEVNULL)
         handler = type("Quiet", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *args: None})
         cls.server = http.server.ThreadingHTTPServer(
             ("127.0.0.1", 0), functools.partial(handler, directory=str(cls.site)))
@@ -69,12 +69,12 @@ class PublicButtonTests(unittest.TestCase):
                     self.assertEqual(page.locator("form,input,textarea").count(), 0)
                     email = page.locator("#contact .btn")
                     self.assertRegex(email.get_attribute("href"), r"^mailto:contact@dsig-consulting\.com\?subject=\w")
-                    for link in (".sig-actions .btn", ".sector-choice >> nth=0", ".offer-grid .btn >> nth=0"):
+                    for link in (".hero .btn", "#exemple .ghost", ".jobs a >> nth=0"):
                         page.locator(link).click()
                         expect(email).to_be_in_viewport()
-                    if width < 1101:
+                    if width < 1021:
                         page.click("#menu")
-                        page.locator("#links .sig-menu-contact").click()
+                        page.locator("#links>.btn").click()
                         expect(page.locator("#links")).to_be_hidden()
                         expect(email).to_be_in_viewport()
                     self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth-innerWidth"), 0)
@@ -89,7 +89,7 @@ class PublicButtonTests(unittest.TestCase):
                 page.goto(self.base + name)
                 self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth-innerWidth"), 0)
                 reached = []
-                for _ in range(60):
+                for _ in range(120):
                     page.keyboard.press("Tab")
                     text, outline, shadow = page.evaluate(
                         "()=>{const e=document.activeElement,s=getComputedStyle(e);"
@@ -98,7 +98,7 @@ class PublicButtonTests(unittest.TestCase):
                         reached.append(text)
                         # White ring then dark ring: one of them contrasts with any page background.
                         self.assertEqual(outline, "solid 3px rgb(255, 255, 255)")
-                        self.assertEqual(shadow, "rgb(53, 9, 80) 0px 0px 0px 6px")
+                        self.assertEqual(shadow, "rgb(37, 5, 56) 0px 0px 0px 6px")
                     if reached == labels:
                         break
                 self.assertEqual(reached, labels, f"{name} {width}")

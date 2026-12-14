@@ -70,7 +70,7 @@ class SignatureTests(unittest.TestCase):
             for path in ('', 'en.html'):
                 with self.subTest(width=width, path=path):
                     page = self.open(path, width)
-                    page.locator('.sig-actions .btn').click()
+                    page.locator('.hero .btn').click()
                     expect(page.locator('#f-org')).to_be_in_viewport()
                     if width == 1440:
                         expect(page.locator('#f-org')).to_be_focused()
@@ -86,17 +86,17 @@ class SignatureTests(unittest.TestCase):
         expect(menu).to_have_attribute('aria-expanded', 'false')
         expect(menu).to_be_focused()
         menu.click()
-        page.locator('#links .sig-menu-contact').click()
+        page.locator('#links>.btn').click()
         expect(page.locator('#links')).to_be_hidden()
         expect(page.locator('#f-org')).to_be_in_viewport()
         page = self.open()
-        self.assertEqual(page.locator('#links>a:visible,#links>details').all_inner_texts()[:5], ['Expertises', 'Offres', 'Solutions', 'Secteurs', 'À propos'])
-        sectors = page.locator('#links summary')
+        self.assertEqual(page.locator('#links>a:visible,#links>details').all_inner_texts()[:5], ['Expertises', 'Secteurs', 'Offres', 'À propos', 'English'])
+        sectors = page.locator('#links summary', has_text='Secteurs')
         sectors.focus()
         page.keyboard.press('Enter')
-        expect(page.locator('#links details a').first).to_be_visible()
+        expect(page.locator('#links a[href="/secteurs-mines.html"]')).to_be_visible()
         page.keyboard.press('Escape')
-        expect(page.locator('#links details a').first).to_be_hidden()
+        expect(page.locator('#links a[href="/secteurs-mines.html"]')).to_be_hidden()
         expect(sectors).to_be_focused()
         page.locator('#links a', has_text='English').click()
         expect(page).to_have_url(self.base + 'en.html')
@@ -105,7 +105,7 @@ class SignatureTests(unittest.TestCase):
         page = self.open()
         page.keyboard.press('Tab')
         self.assertEqual(page.evaluate('document.activeElement.getAttribute("href")'), '#main')
-        page.locator('.sig-actions .btn').focus()
+        page.locator('.hero .btn').focus()
         self.assertNotEqual(page.evaluate('getComputedStyle(document.activeElement).outlineStyle'), 'none')
         page.keyboard.press('Enter')
         expect(page.locator('#f-org')).to_be_focused()
@@ -196,21 +196,51 @@ class SignatureTests(unittest.TestCase):
         expect(page.locator('#f-sujet')).to_have_value(re.compile('^Demande de démonstration'))
         page = self.open('?sujet=<b>x</b>')
         expect(page.locator('#f-sujet')).to_have_value('')
-        page.locator('.sector-choice', has_text='Santé').click()
-        expect(page.locator('#f-sujet')).to_have_value('Conseil et expertise : Santé')
+        page.locator('.jobs li', has_text='Finance, audit').locator('a').click()
+        expect(page.locator('#f-sujet')).to_have_value('Candidature : Finance, audit & conseil')
         page.fill('#f-sujet', 'Mon sujet')
-        page.locator('.sector-choice', has_text='Commerce').click()
+        page.locator('.jobs li', has_text='Cybersécurité').locator('a').click()
         expect(page.locator('#f-sujet')).to_have_value('Mon sujet')
 
     def test_example_leads_to_a_prefilled_request(self):
         for width in (360, 1440):
             for path, subject in (('', 'Relier des données dispersées'), ('en.html', 'Connecting scattered data')):
                 page = self.open(path, width)
-                page.locator('.sig-actions .sig-link').click()
+                page.locator('.hero .ghost').click()
                 expect(page.locator('#exemple h2')).to_be_in_viewport()
-                page.locator('#exemple .sig-link').click()
+                page.locator('#exemple .ghost').click()
                 expect(page.locator('#f-sujet')).to_have_value(subject)
                 expect(page.locator('#f-org')).to_be_in_viewport()
+
+    def test_truck_labels_never_cover_the_title(self):
+        for width, height in ((320, 640), (390, 844), (768, 1024), (1020, 800), (1021, 700), (1180, 760), (1280, 720), (1366, 768), (1440, 900), (1680, 1050), (1920, 1080), (2560, 1300)):
+            for path in ('', 'en.html'):
+                with self.subTest(width=width, path=path):
+                    page = self.open(path, width)
+                    page.set_viewport_size({'width': width, 'height': height})
+                    hits = page.evaluate('''() => {const ranges=[...document.querySelectorAll('.hero h1 span,.hero .in>p,.hero .go a')].flatMap(e=>{const r=document.createRange();r.selectNodeContents(e);return [...r.getClientRects()]});
+                        const labels=[...document.querySelectorAll('.hero-scene g[class^=tags] rect,.hero-scene g[class^=tags] path')].filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect());
+                        if(labels.length!==6)throw Error('labels: '+labels.length);
+                        const cut=labels.filter(l=>l.left<0||l.right>innerWidth).length;
+                        return cut+ranges.filter(a=>labels.some(b=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom)).length}''')
+                    self.assertEqual(hits, 0)
+
+    def test_every_page_fits_every_screen(self):
+        names = sorted(p.name for p in (pathlib.Path(self.rehearsal.tmp.name) / 'site').glob('*.html'))
+        self.assertGreater(len(names), 110)
+        for width in (320, 390, 768, 1021, 1440, 1920):
+            page = self.open(width=width)
+            for name in names if width in (320, 1021) else ['index.html', 'en.html', 'secteurs.html', 'offers-saas.html', 'expertise-en-appels-d-offres-marches.html', 'privacy-en.html', '404.html']:
+                with self.subTest(width=width, page=name):
+                    page.goto(self.base + name)
+                    self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth-innerWidth'), 0)
+            if width > 1020:
+                for label in ('Expertises', 'Secteurs', 'Offres'):
+                    page.goto(self.base)
+                    page.locator('#links summary', has_text=label).click()
+                    box = page.locator('#links details[open] .corporate-mega-panel').bounding_box()
+                    self.assertTrue(box['x'] >= 0 and box['x'] + box['width'] <= width and box['y'] + box['height'] <= 900, (width, label, box))
+            self.assertEqual(self.errors, [])
 
     def test_without_javascript_nothing_can_be_sent(self):
         page = self.open(java_script_enabled=False)
