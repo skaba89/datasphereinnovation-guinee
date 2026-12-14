@@ -82,6 +82,17 @@ for(const lang of ['fr','en']){
  assert(legal.includes('href="'+legalPaths[lang].privacy+'"'));assert(privacy.includes('href="'+legalPaths[lang].legal+'"'));
  assert(!/SQLite|Resend|recette locale|test mailbox|boîte de test/i.test(privacy),'public privacy must not describe REC processing');
  assert(/REC/.test(privacy),'public privacy must state REC separation');
+ // The notice states who receives the data, where it goes and which rights exist; legal conclusions stay pending.
+ for(const pattern of lang==='en'
+  ?[/access it/,/corrected or erased/,/object to its use/,/outside Guinea/,/Writing to us is optional/,/keeps no log of visits/]
+  :[/à y accéder/,/rectifier ou effacer/,/vous opposer à leur utilisation/,/hors de Guinée/,/Nous écrire est facultatif/,/ne tient pas de journal des visites/])assert.match(privacy,pattern);
+ const later=lang==='en'?/after legal review/:/après revue juridique/,complaint=lang==='en'?/lodge a complaint/:/adresser une réclamation/;
+ assert.match(privacy,later);assert.doesNotMatch(privacy,complaint);
+ assert.doesNotMatch(privacy,/hébergé en France|hosted in France/,'server location not established');
+ assert(!/L\/2016\/037|RGPD|GDPR/.test(privacy),'no legal framework may be asserted before external validation');
+ const validatedFields=clone();confirm(validatedFields.find(f=>f.id==='supervisory_authority'),'Fixture authority');
+ const reviewed=renderPrivacyMain(lang,approvedContact,validatedFields);
+ assert.match(reviewed,complaint);assert.doesNotMatch(reviewed,later);
 }
 
 // 4. Fully confirmed fixture: values shown, banner removed, readiness complete.

@@ -7,7 +7,7 @@ Engagement publié dans les mentions légales (`log_retention` : 12 mois). Il es
 | Rotation Docker `json-file` (`max-size 10m`, `max-file 5`) | Borne le **volume** (50 Mo par conteneur) | `compose.public.yaml` (#747) ; `vps-proxy/compose.yml` (commit local `f5c56d3`, 3 déc. 2026) |
 | Purge quotidienne `container_log_retention.py --days 365 --apply` | Borne l'**âge** : supprime les lignes de plus de 365 jours | `/etc/cron.d/dsig-log-retention` sur le VPS |
 
-Aucune des deux couches Caddy n'enregistre de journal d'accès HTTP : les journaux concernés sont les messages d'erreur et de démarrage des conteneurs.
+Aucune des deux couches Caddy n'enregistre de journal d'accès HTTP : les journaux concernés sont les messages d'erreur et de démarrage des conteneurs. Les messages d'erreur du proxy contiennent l'adresse IP, l'adresse demandée et les en-têtes de la requête : ce sont des données personnelles, couvertes par la purge et décrites dans la notice de confidentialité.
 
 ## Purge
 
