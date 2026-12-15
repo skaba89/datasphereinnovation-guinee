@@ -129,9 +129,9 @@ body.cx :is(a,button,input,select,textarea,summary):focus-visible{outline:3px so
 .cx-cta-act p{font-size:15px}
 .cx-cta .cx-note{font-size:14px;color:#C9BEE0}
 /* Homepage contact: the band sits inside the mail-only section, whose inherited signature/premium styles are neutralised. */
-body.cx #contact.sig-contact{display:block;padding:0;gap:0;background:none;border:0;color:inherit}
-body.cx #contact.sig-contact .cx-btn{text-decoration:none}
-body.cx #contact.sig-contact .cx-cta a.cx-btn-light{color:var(--cx-night)}
+body.cx-home #contact.sig-contact{display:block;padding:0;gap:0;background:none;border:0;color:inherit}
+body.cx-home #contact.sig-contact .cx-btn{text-decoration:none}
+body.cx-home #contact.sig-contact .cx-cta a.cx-btn-light{color:var(--cx-night)}
 @media(max-width:900px){.cx-cta .cx-in{grid-template-columns:minmax(0,1fr)}}
 /* Contact band of the premium pages (sectors, offers, expertise), aligned with the new call to action. */
 body.cx .ask{background:var(--cx-night);color:#E9E3F7}
@@ -163,6 +163,27 @@ body.cx details.fold>summary{display:flex;align-items:center;min-height:44px;cur
 .cx-contact .sig-contact{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);padding:clamp(40px,6vw,88px) var(--cx-side);background:var(--cx-white)}
 .cx-contact .sig-contact .btn{border-radius:999px;background:var(--cx-primary);color:var(--cx-white)}
 @media(max-width:900px){.cx-contact .sig-contact{grid-template-columns:minmax(0,1fr)}}
+/* V175 public form on the contact page (only in builds that passed the legal gate). */
+.cx-form{min-width:0}
+.cx-form form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px;margin:0;padding:clamp(20px,3vw,32px);background:var(--cx-surface);border:1px solid var(--cx-rule);border-radius:var(--cx-radius,16px)}
+.cx-form form>*{grid-column:1/-1;margin:0}
+.cx-form form>label:nth-of-type(2){grid-column:1}.cx-form form>label:nth-of-type(3){grid-column:2}
+.cx-form label{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 8px;color:var(--cx-night);font-size:15px;font-weight:600}
+.cx-form label small{color:var(--cx-muted);font-weight:400}
+.cx-form :is(input:not([type=checkbox]),select,textarea){flex:1 0 100%;width:100%;min-height:48px;padding:12px 14px;border:1px solid #8E84A3;border-radius:10px;background:var(--cx-white);color:var(--cx-text);font:inherit;font-weight:400}
+.cx-form textarea{min-height:140px;resize:vertical}
+.cx-form :is(input,select,textarea):focus-visible{outline:3px solid var(--cx-primary);outline-offset:2px;border-color:var(--cx-primary)}
+.cx-form .consent-label{display:flex;align-items:flex-start;gap:12px;font-weight:500}
+.cx-form .consent-label input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--cx-primary)}
+.cx-form .footnote{color:var(--cx-muted);font-size:14px;line-height:1.6}
+.cx-form .footnote a,.cx-form form~p a{color:var(--cx-primary);text-decoration:underline;text-underline-offset:3px}
+.cx-form .request-honeypot{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+.cx-form button.btn{justify-self:start;min-height:48px;padding:12px 26px;border:0;border-radius:999px;background:var(--cx-primary);color:var(--cx-white);font:inherit;font-weight:700;cursor:pointer}
+.cx-form button.btn:hover{background:var(--cx-primary-dark)}
+.cx-form button.btn:disabled{background:#6E6580;cursor:not-allowed}
+.cx-form #request-status:not(:empty){padding:12px 14px;border-radius:10px;background:var(--cx-lavender-soft);color:var(--cx-night)}
+.cx-form form~p{margin:16px 0 0;color:var(--cx-muted)}
+@media(max-width:600px){.cx-form form{grid-template-columns:minmax(0,1fr)}.cx-form form>label:is(:nth-of-type(2),:nth-of-type(3)){grid-column:1}.cx-form button.btn{width:100%;justify-self:stretch}}
 /* Catalogue */
 .cx-filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:16px;align-items:end;margin-bottom:16px;padding:20px;border:1px solid var(--cx-rule);border-radius:var(--cx-radius);background:var(--cx-white);box-shadow:var(--cx-shadow)}
 .cx-filters[hidden]{visibility:hidden}
@@ -207,7 +228,7 @@ body.cx{--cx-radius:6px;--cx-radius-sm:4px;--cx-shadow:none;--cx-shadow-hover:0 
 .cx-hero-media::after{background:none}
 .cx-cta{background:var(--cx-surface);color:var(--cx-text)}.cx-cta h2{color:var(--cx-night)}.cx-cta p,.cx-cta .cx-note{color:var(--cx-muted)}.cx-cta a:not(.cx-btn){color:var(--cx-primary)}
 .cx-cta a.cx-btn-light{background:var(--cx-primary);border-color:var(--cx-primary);color:var(--cx-white)}
-body.cx #contact.sig-contact .cx-cta a.cx-btn-light{color:var(--cx-white)}
+body.cx-home #contact.sig-contact .cx-cta a.cx-btn-light{color:var(--cx-white)}
 /*@end*/
 /*@variant b*/
 /* B — Purple Premium: immersive violet hero, lavender accents. */

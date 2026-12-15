@@ -1,6 +1,7 @@
 """V365 DSIG Software Collection, rendered: no horizontal overflow from 360 to 1920 px, mobile menu and submenus
 by keyboard, catalogue filters (search, industry, need, count, reset, empty state), readable buttons, visible focus,
-reduced motion. The local Chromium can be named with DSIG_CHROMIUM."""
+reduced motion; with the legally gated form (test-only legal data): layout, validation, submission and
+failure fallback against a mocked API. The local Chromium can be named with DSIG_CHROMIUM."""
 import functools
 import http.server
 import os
@@ -156,6 +157,109 @@ class PublicCollectionBrowserTests(unittest.TestCase):
         self.assertEqual(page.evaluate("getComputedStyle(document.querySelector('.cx-card')).transform"), "none")
         self.assertIn(page.evaluate("getComputedStyle(document.querySelector('.cx-btn')).transitionDuration"), ["0s", "0s, 0s, 0s, 0s"])
 
+
+    def test_contact_page_layout(self):
+        # The homepage contact reset must not reach the contact page (regression of the V365 activation).
+        page = self.page(1440)
+        page.goto(self.base + "contact.html")
+        self.assertEqual(page.evaluate("getComputedStyle(document.querySelector('#contact')).display"), "grid")
+        self.assertGreater(page.locator("#contact-title").bounding_box()["x"], 40)
+
+
+# Test-only build: fictitious validated legal fields, never deployed. The real build refuses the form (legal gate).
+FORM_BUILD = """
+const [root,out]=process.argv.slice(1);
+const {build}=await import(root+'/scripts/build-public-site.mjs');
+const {legalFields}=await import(root+'/scripts/legal-content.mjs');
+const fields=legalFields.map(f=>({...f,value:'Valeur de recette '+f.id,confirmed:true,source:'Pièce de recette',validatedBy:'Validateur de recette'}));
+build(out,'contact@dsig-consulting.com',{form:true,fields,publishBlog:false,signature:true,design:true,collection:true});
+"""
+
+
+class PublicCollectionFormBrowserTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.site = pathlib.Path(cls.tmp.name) / "site"
+        subprocess.run(["node", "--input-type=module", "-e", FORM_BUILD, str(ROOT), str(cls.site)], check=True, stdout=subprocess.DEVNULL)
+        handler = type("Quiet", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *args: None})
+        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(handler, directory=str(cls.site)))
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.base = f"http://127.0.0.1:{cls.server.server_port}/"
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch(executable_path=os.environ.get("DSIG_CHROMIUM") or None)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.tmp.cleanup()
+
+    def page(self, width, status=201, body='{"id":"DSIG-0001","message":"Demande DSIG-0001 reçue."}'):
+        context = self.browser.new_context(viewport={"width": width, "height": 900})
+        self.addCleanup(context.close)
+        page = context.new_page()
+        sent = []
+        def api(route):
+            sent.append(route.request.post_data_json)
+            route.fulfill(status=status, content_type="application/json", body=body)
+        page.route("**/api/contact", api)
+        return page, sent
+
+    def fill(self, page):
+        page.fill("input[name=nom]", "Awa Test")
+        page.fill("input[name=org]", "Organisation de recette")
+        page.fill("input[name=email]", "awa@example.org")
+        page.select_option("select[name=besoin]", "Partenariat")
+        page.fill("textarea[name=message]", "Message de recette pour le formulaire public.")
+        page.check("input[name=consent]")
+
+    def test_layout_on_every_width(self):
+        for width in WIDTHS:
+            with self.subTest(width=width):
+                page, _ = self.page(width)
+                page.goto(self.base + "contact.html")
+                self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+                expect(page.locator("#request button[type=submit]")).to_be_enabled()
+                self.assertFalse(page.locator("#request-unavailable").count())
+                trap = page.locator(".request-honeypot").bounding_box()
+                self.assertLessEqual(trap["width"] * trap["height"], 1)
+                for field in page.locator("#request :is(input:not([name=website]),select,textarea,button)").all():
+                    box = field.bounding_box()
+                    self.assertGreaterEqual(min(box["width"], box["height"]), 22)
+
+    def test_submission_success(self):
+        page, sent = self.page(390)
+        page.goto(self.base + "contact.html")
+        page.click("#request button[type=submit]")
+        expect(page.locator("#request-status")).to_contain_text("Vérifiez")
+        self.assertEqual(sent, [])
+        self.fill(page)
+        page.click("#request button[type=submit]")
+        expect(page.locator("#request-status")).to_have_text("Demande DSIG-0001 reçue.")
+        self.assertEqual(len(sent), 1)
+        data = sent[0]
+        self.assertEqual((data["nom"], data["besoin"], data["consent"], data["language"], data["website"]),
+                         ("Awa Test", "Partenariat", True, "fr", ""))
+        expect(page.locator("input[name=nom]")).to_have_value("")
+
+    def test_submission_failure_offers_email(self):
+        page, sent = self.page(1440, status=503, body="{}")
+        page.goto(self.base + "contact-us.html")
+        self.fill(page)
+        page.click("#request button[type=submit]")
+        expect(page.locator("#request-status")).to_contain_text("contact@dsig-consulting.com")
+        self.assertEqual(sent[0]["language"], "en")
+        expect(page.locator("#request button[type=submit]")).to_be_enabled()
+
+    def test_home_pages_keep_email_contact(self):
+        page, _ = self.page(1440)
+        for name in ["index.html", "en.html"]:
+            page.goto(self.base + name)
+            self.assertEqual(page.locator("form").count(), 0)
+            self.assertEqual(page.locator("#contact.sig-by-mail").count(), 1)
 
 if __name__ == "__main__":
     unittest.main()

@@ -10,10 +10,11 @@ import {approvedContact} from './legal-content.mjs';
 import {applySignature,copy,pruneCss} from './public-signature.mjs';
 import {buildPreview} from './preview-public-signature.mjs';
 
-// The form is reserved for the private preview: the published build can never include it.
+// The signature form is reserved for the private preview: the published build can never include it.
+// V365: the legally gated V175 form may only be published with the collection design, on its contact pages.
 assert(!/applySignature\(out,/.test(fs.readFileSync('scripts/build-public-site.mjs','utf8')));
 const exports=fs.readFileSync('Dockerfile.public','utf8').split('\n').filter(l=>l.includes('build-public-site.mjs /public'));
-assert.equal(exports.filter(l=>l.includes('--signature')).length,1);assert(exports.every(l=>!(l.includes('--signature')&&l.includes('--form'))));
+assert.equal(exports.filter(l=>l.includes('--signature')&&!l.includes('--form')).length,1);assert(exports.every(l=>!(l.includes('--signature')&&l.includes('--form'))||l.includes('--collection')));
 
 const bundle=/^public-[a-f0-9]{16}\.css$/;
 // Only rules that cannot match are removed.

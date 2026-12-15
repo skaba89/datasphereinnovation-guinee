@@ -159,3 +159,12 @@ Décisions attendues du responsable, **dans cet ordre** :
 7. Après publication : `public-postdeploy-smoke.mjs` (à étendre aux 8 nouvelles pages), Search Console, mesures terrain.
 
 Retour arrière : retirer l'option `--collection` ; aucune donnée ni configuration VPS n'est concernée.
+
+## Formulaire de contact (V365, demandé par le responsable le 15/12/2026)
+
+- Le formulaire V175 (nom, organisation, e-mail, type de demande, sujet facultatif, message, consentement, pot de miel) s'affiche dans le nouveau design, **sur les pages Contact uniquement**. L'accueil garde le bloc « Construisons votre prochain projet. », qui mène à la page Contact.
+- **Toujours verrouillé** : `--form` échoue tant que `legal-content.mjs` n'est pas complet (manquent : `applicable_law`, `supervisory_authority`, à fournir par une revue juridique avec source et validateur nommé). Aucune valeur n'a été inventée.
+- `build-public-site.mjs` : `--form` est accepté avec le design seulement si `--collection` est présent ; sans collection, le refus d'origine est conservé.
+- Tests : `test-public-collection.mjs` (section 9, avec données juridiques fictives réservées au test) ; `test-public-collection-browser.py` (mise en page de 360 à 1920 px, validation, envoi réussi et envoi en échec contre une API simulée, accueil sans formulaire). `test-public-signature.mjs` : le formulaire de l'aperçu privé reste interdit en production ; le formulaire V175 n'est admis qu'avec `--collection`. axe-core : 0 violation sur les pages avec formulaire.
+- Correctif : la règle CSS qui neutralise le bloc contact de l'accueil (PR #919) s'appliquait aussi à la page Contact et cassait sa mise en page. Elle est désormais limitée à l'accueil (`body.cx-home`). Un test navigateur couvre ce cas.
+- Mise en service : ordre de `PUBLIC_FORM_V175.md` (données juridiques, service de contact sur le VPS, image `enabled`, gate, preuve d'envoi réel, `DSIG_CONTACT_ENABLED=1`).
