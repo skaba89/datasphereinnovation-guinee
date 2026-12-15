@@ -9,6 +9,7 @@ import {build} from './build-public-site.mjs';
 import {approvedContact,legalFields,legalReadiness} from './legal-content.mjs';
 import {products} from './product-content.mjs';
 import {productApprovals} from './product-approvals.mjs';
+import {approvedFixture,fixtureApprover} from './product-approval-fixture.mjs';
 import {contrastRatio} from './public-palettes.mjs';
 import {collectionCss,collectionPages,variants} from './public-collection.mjs';
 import {collectionText,movedAnchors,needBySector} from './public-collection-content.mjs';
@@ -119,8 +120,8 @@ try{
  for(const f of publicSolutionFamilies)assert(needBySector[f.sector],f.sector);
 
  // 6. An approved product (test record only) appears on the homepage, in the catalogue and in the sitemap, with its sheet.
- const approved=structuredClone(productApprovals);approved['kora-finance']={approved:true,approver:'Test approver',date:'2026-01-01',availability:'private-acceptance'};
- const withProduct=path.join(root,'product');build(withProduct,approvedContact,{...options,collection:true,productApprovals:approved});
+ const approved=structuredClone(productApprovals);approved['kora-finance']=approvedFixture('kora-finance');
+ const withProduct=path.join(root,'product');build(withProduct,approvedContact,{...options,collection:true,productApprovals:approved,authorisedApprovers:[fixtureApprover]});
  const home=read(withProduct,'index.html');
  assert(home.includes('>Kora Finance<')&&home.includes('En recette privée'));
  assert.equal((home.match(/class="cx-card cx-(?:solution|product)"/g)??[]).length,1);

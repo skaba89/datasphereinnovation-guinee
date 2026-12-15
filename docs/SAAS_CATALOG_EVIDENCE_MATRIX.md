@@ -58,8 +58,8 @@ Décision du responsable. Les slugs, adresses et dépôts ne changent pas. Les f
 | Académie Guinéenne | `gestion-scolaire-pro` | Gestion Scolaire Pro | Instance en ligne, titrée « Academy Guinée » | Graphie unique du nom |
 | Kora Finance | `kora-finance` | inchangé | Instance en ligne | Offre commerciale |
 | MineFleet360 | `minefleet-360` | MineFleet 360 | Instance en ligne, titrée « MINEFLEET 360 » | Offre commerciale |
-| FretSignal | `logistiq-360-africa` | LogistiQ 360 Africa | Aucune instance joignable constatée | Rien : correspondance confirmée par DSIG le 13 décembre 2026 |
-| DossierGO | `tender360-africa` | Tender360 Africa | Aucune instance joignable constatée | Rien : correspondance confirmée par DSIG le 13 décembre 2026 |
+| FretSignal | `logistiq-360-africa` | LogistiQ 360 Africa | Aucune instance joignable constatée | Correspondance confirmée le 13 décembre 2026 ; le 15 décembre, le propriétaire a décidé de garder la fiche au référentiel interne, « En développement », non publiée et non commercialisable (voir `docs/CATALOGUE_PUBLICATION_WORKFLOW.md`) |
+| DossierGO | `tender360-africa` | Tender360 Africa | Aucune instance joignable constatée | Correspondance confirmée le 13 décembre 2026 ; le 15 décembre, le propriétaire a décidé de garder la fiche au référentiel interne, « En développement », non publiée et non commercialisable (voir `docs/CATALOGUE_PUBLICATION_WORKFLOW.md`) |
 
 Une instance en ligne ne prouve pas une disponibilité commerciale : l'état affiché reste « non vérifié » jusqu'à une décision enregistrée.
 

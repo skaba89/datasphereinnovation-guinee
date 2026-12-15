@@ -26,7 +26,7 @@ import {requireExpertiseEditorial,resolveExpertiseEditorial} from './public-expe
 import {publicSolutionFamilies} from './public-solution-families.mjs';
 import {requireSolutionEditorial,resolveSolutionEditorial} from './public-solution-editorial.mjs';
 import {products} from './product-content.mjs';
-import {productApprovals,requireProductApprovals,availabilityLabels} from './product-approvals.mjs';
+import {productApprovals,requireProductApprovals,availabilityLabels,authorisedApprovers} from './product-approvals.mjs';
 import {productObservations} from './product-observations.mjs';
 import {referenceClaims,requireReferenceClaims,renderReferenceClaims} from './reference-claims.mjs';
 import {renderTenderMatrix,tenderMatrixCss} from './tender-matrix.mjs';
@@ -376,8 +376,9 @@ export function build(out,contact,options={}){
  const homeEditorial=options.homeEditorial===undefined?null:requireHomeEditorial(options.homeEditorial);
  const preview=options.cataloguePreview??false;
  if(typeof preview!=='boolean')throw Error('Invalid catalogue preview mode');
- // Publication gate: without a named and dated human approval, a product is never exported.
- const records=requireProductApprovals(options.productApprovals??productApprovals);
+ // Publication gate (V368): a product is exported only after every mandatory criterion is traced and an
+ // authorised DSIG manager has approved it.
+ const records=requireProductApprovals(options.productApprovals??productApprovals,{approvers:options.authorisedApprovers??authorisedApprovers});
  const claims=requireReferenceClaims(options.referenceClaims??referenceClaims);
  const catalogue={preview,records,products:products.filter(product=>preview||records[product.slug].approved)};
  // The public form needs every legal field officially validated (V161), or an owner waiver limited to the
