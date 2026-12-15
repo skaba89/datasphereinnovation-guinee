@@ -9,6 +9,7 @@ Le formulaire public est **prêt mais verrouillé**. Il n'apparaît sur la vitri
 > Le verrou juridique est inchangé : la construction échoue tant qu'un des 17 champs n'est pas validé
 > (2 manquants au 15/12/2026 : cadre juridique applicable, autorité de contrôle). Le service de contact reçoit
 > le formulaire complet V175 par sa route par défaut (`DSIG_CONTACT_SHORT_FORM` n'est pas nécessaire).
+> Les demandes rejoignent le CRM DSIG par le transfert chiffré V273 (voir `CONTACT_SERVICE_V174.md`), testé de bout en bout.
 
 ## Construction
 
