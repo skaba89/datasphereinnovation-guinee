@@ -15,6 +15,8 @@ import {photo} from './public-photos.mjs';
 import {collectionText,needBySector,sectorLabel,movedAnchors} from './public-collection-content.mjs';
 
 const origin='https://dsig-consulting.com';
+// Hero: modern work scene from the licensed registry (Burst). Not taken in Guinea and not DSIG: no place caption.
+export const heroPhoto='analyse';
 export const variants=Object.freeze(['final','a','b','c']);
 export const collectionPages=Object.freeze(Object.fromEntries(['fr','en'].map(lang=>[lang,Object.fromEntries(Object.entries(collectionText[lang].pages).map(([k,v])=>[k,v.path]))])));
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -97,7 +99,7 @@ function homeMain(lang,catalogue){
  return '<main id="main" tabindex="-1">'+
   '<section class="cx-hero" id="accueil" aria-labelledby="hero-title"><div class="cx-hero-in"><div class="cx-hero-text"><p class="cx-eyebrow">'+h.eyebrow+'</p><h1 id="hero-title">'+h.title+'</h1><p class="cx-lead">'+h.lead+'</p>'+
    '<div class="cx-actions"><a class="cx-btn" href="'+p.contact+'">'+h.primary+'</a><a class="cx-btn cx-btn-ghost" href="'+p.catalogue+'">'+h.secondary+'</a></div></div>'+
-   '<figure class="cx-hero-media">'+photo('palais','(max-width:900px) 100vw,46vw',' fetchpriority="high" decoding="async"')+'<figcaption>'+icon('local')+h.caption+'</figcaption></figure></div></section>'+
+   '<figure class="cx-hero-media">'+photo(heroPhoto,'(max-width:900px) 100vw,46vw',' fetchpriority="high" decoding="async"')+'</figure></div></section>'+
   '<section class="cx-section" id="services" aria-labelledby="expertise-title"><div class="cx-in"><div class="cx-head"><h2 id="expertise-title">'+t.expertise.title+'</h2><p>'+t.expertise.lead+'</p></div><div class="cx-grid cx-grid-4">'+
    t.expertise.cards.map(([ic,name,about,href])=>'<article class="cx-card cx-expertise">'+icon(ic,' cx-icon-box')+'<h3>'+esc(name)+'</h3><p>'+esc(about)+'</p><a class="cx-link" href="'+href+'">'+t.expertise.more+'<span class="cx-sr"> : '+esc(name)+'</span>'+icon('arrow')+'</a></article>').join('')+
    '</div><p class="cx-more"><a class="cx-link" href="'+p.expertise+'">'+t.expertise.all+icon('arrow')+'</a></p></div></section>'+

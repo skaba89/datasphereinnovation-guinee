@@ -60,7 +60,7 @@ try{
   assert.equal((main.match(/class="cx-card cx-expertise"/g)??[]).length,4);
   assert((main.match(/class="cx-card cx-(?:solution|product)"/g)??[]).length<=3);
   assert(!/Ils nous font confiance|They trust us/i.test(html));
-  assert(html.includes('photo-palais-1600.webp'),'hero shows the Conakry photograph');
+  assert(html.includes('photo-analyse-1600.webp'),'hero shows the modern work photograph');assert(!/<figcaption/.test(html),'hero photograph carries no place caption');
   // Old anchors moved to dedicated pages keep a destination.
   for(const [id,page] of Object.entries(movedAnchors[lang]))assert(new RegExp('\\bid="'+id+'"').test(read(after,page.slice(1))),id+' moved to '+page);
  }

@@ -84,7 +84,7 @@ Le même balisage reçoit l'une des quatre feuilles (`collectionVariant`) :
 | A — Corporate Minimal | Surfaces blanches, violet en accent, angles carrés, sans ombre |
 | B — Purple Premium | Hero violet immersif, accents lavande |
 | C — African Tech Premium | Accents or du logo, fond sable, motif tissé dessiné pour DSIG |
-| **Finale** | Structure de A, identité violette de B, ancrage guinéen (photo de Conakry) et liseré tissé discret de C |
+| **Finale** | Structure de A, identité violette de B, photo moderne sous licence et liseré tissé discret de C |
 
 ## CMS et générateur
 
