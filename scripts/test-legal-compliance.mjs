@@ -61,6 +61,9 @@ assert.throws(()=>assertPublishable([...clone(),{...clone()[0]}]),'duplicate id'
 // 3. Rendering: pending items are explicit, never fake identifiers.
 for(const lang of ['fr','en']){
  const legal=renderLegalMain(lang),privacy=renderPrivacyMain(lang);
+ // Real recipients of email (15 Dec 2026): IONOS, then automatic forwarding to Google (Gmail), named in both languages.
+ assert(/Gmail/.test(privacy)&&/Google/.test(privacy)&&/IONOS/.test(privacy)&&/(États-Unis|United States)/.test(privacy),lang+': email forwarding to Gmail disclosed');
+ assert(!/(autre prestataire|another provider)/.test(privacy),lang+': no vague mailbox provider');
  // Without validated data, no legal identifier may appear.
  for(const html of [renderLegalMain(lang,approvedContact,unvalidated()),renderPrivacyMain(lang,approvedContact,unvalidated())])
   assert(!/GN\.TCC|RCCM\s*:?\s*[A-Z]{2}[.\-]?\d|NIF\)?\s*:?\s*\d|[Cc]apital(?: social)?\s*:?\s*\d|\b\d{6,}\b/.test(html),'no legal identifier may appear');
