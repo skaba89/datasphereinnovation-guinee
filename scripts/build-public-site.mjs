@@ -34,7 +34,7 @@ import {loadReferenceLogos,renderReferenceLogos} from './reference-logos.mjs';
 import {applySignature} from './public-signature.mjs';
 import {applyPremium} from './public-premium.mjs';
 import {applyCollection,variants as collectionVariants} from './public-collection.mjs';
-import {renderLegalMain,renderPrivacyMain,legalPaths,legalFields,legalReadiness,approvedContact} from './legal-content.mjs';
+import {renderLegalMain,renderPrivacyMain,legalPaths,legalFields,legalReadiness,contactFormAllowed,approvedContact} from './legal-content.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const source=path.join(root,'dist');
@@ -380,8 +380,10 @@ export function build(out,contact,options={}){
  const records=requireProductApprovals(options.productApprovals??productApprovals);
  const claims=requireReferenceClaims(options.referenceClaims??referenceClaims);
  const catalogue={preview,records,products:products.filter(product=>preview||records[product.slug].approved)};
- // The public form can only be published once every legal field is officially validated (V161).
- if(form&&!legalReadiness(fields).complete)throw Error('Public contact form refused: legal information is incomplete ('+legalReadiness(fields).missing.length+' missing).');
+ // The public form needs every legal field officially validated (V161), or an owner waiver limited to the
+ // two external legal conclusions (V366). The waiver is explicit: never implied by the default build.
+ const ownerLegalWaiver=options.ownerLegalWaiver===true;
+ if(form&&!contactFormAllowed(fields,ownerLegalWaiver))throw Error('Public contact form refused: legal information is incomplete ('+legalReadiness(fields).missing.length+' missing).');
  const logos=loadReferenceLogos(source);
  // mkdir fails if destination exists: no overwrite of an existing release.
  fs.mkdirSync(out,{mode:0o755});
@@ -557,7 +559,7 @@ export function build(out,contact,options={}){
   put(out,filename,html);pages.push(home(lang));
   // Legal and privacy notices: noindex, outside the sitemap, rendered from the validated legal source only.
   for(const kind of ['privacy','legal']){
-   const file=legalPaths[lang][kind].slice(1),main=kind==='legal'?renderLegalMain(lang,contact,fields):renderPrivacyMain(lang,contact,fields,{form});
+   const file=legalPaths[lang][kind].slice(1),main=kind==='legal'?renderLegalMain(lang,contact,fields):renderPrivacyMain(lang,contact,fields,{form,ownerLegalWaiver});
    const html=read(file);
    if(!/<main[\s\S]*?<\/main>/.test(html)||!html.includes('content="noindex,nofollow"'))throw Error('Invalid notice source: '+file);
    put(out,file,html.replace(/<main[\s\S]*?<\/main>/,()=>main));
@@ -594,9 +596,9 @@ export function build(out,contact,options={}){
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const flags=process.argv.slice(4),form=flags.includes('--form');
- if(process.argv.length<4||new Set(flags).size!==flags.length||flags.some(f=>!['--form','--without-blog','--catalogue-preview','--signature','--design','--collection'].includes(f)))throw Error('Usage: node scripts/build-public-site.mjs NEW_DIRECTORY APPROVED_EMAIL [--form] [--without-blog] [--catalogue-preview] [--signature] [--design] [--collection]');
+ if(process.argv.length<4||new Set(flags).size!==flags.length||flags.some(f=>!['--form','--without-blog','--catalogue-preview','--signature','--design','--collection','--owner-legal-waiver'].includes(f)))throw Error('Usage: node scripts/build-public-site.mjs NEW_DIRECTORY APPROVED_EMAIL [--form] [--without-blog] [--catalogue-preview] [--signature] [--design] [--collection]');
  const cataloguePreview=flags.includes('--catalogue-preview');
  // --form always uses the real legal data: it fails until every legal field is validated.
- console.log('Indexable public pages: '+build(path.resolve(process.argv[2]),process.argv[3],{form,publishBlog:!flags.includes('--without-blog'),signature:flags.includes('--signature'),design:flags.includes('--design'),collection:flags.includes('--collection'),cataloguePreview}));
+ console.log('Indexable public pages: '+build(path.resolve(process.argv[2]),process.argv[3],{form,publishBlog:!flags.includes('--without-blog'),signature:flags.includes('--signature'),design:flags.includes('--design'),collection:flags.includes('--collection'),ownerLegalWaiver:flags.includes('--owner-legal-waiver'),cataloguePreview}));
  if(cataloguePreview)console.log('PREVIEW ONLY: unapproved product sheets included, do not deploy this export.');
 }

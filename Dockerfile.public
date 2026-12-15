@@ -7,13 +7,17 @@ ARG DSIG_PUBLIC_EMAIL
 # disabled (default): email link only. enabled: public contact form + /api/contact route (V175);
 # the build fails while any legal field is missing (scripts/legal-content.mjs).
 ARG DSIG_PUBLIC_FORM=disabled
+# none (default) or owner: owner waiver of the two external legal conclusions (V366), recorded in the image label
+# and still checked by scripts/public-release-gate.mjs at activation.
+ARG DSIG_PUBLIC_LEGAL_WAIVER=none
 RUN case "$DSIG_PUBLIC_FORM" in disabled|enabled) ;; *) echo "DSIG_PUBLIC_FORM must be disabled or enabled" >&2; exit 1;; esac \
+    && case "$DSIG_PUBLIC_LEGAL_WAIVER" in none) waiver= ;; owner) waiver=--owner-legal-waiver ;; *) echo "DSIG_PUBLIC_LEGAL_WAIVER must be none or owner" >&2; exit 1;; esac \
     && node scripts/test-public-site.mjs \
     && node scripts/test-public-indexing.mjs \
     && node scripts/test-legal-compliance.mjs \
     && node scripts/test-public-privacy-controls.mjs \
     && node scripts/test-public-form.mjs \
-    && if [ "$DSIG_PUBLIC_FORM" = enabled ]; then node scripts/build-public-site.mjs /public "$DSIG_PUBLIC_EMAIL" --form --without-blog --signature --design --collection; \
+    && if [ "$DSIG_PUBLIC_FORM" = enabled ]; then node scripts/build-public-site.mjs /public "$DSIG_PUBLIC_EMAIL" --form --without-blog --signature --design --collection $waiver; \
        else node scripts/build-public-site.mjs /public "$DSIG_PUBLIC_EMAIL" --without-blog --signature --design --collection; fi \
     && node scripts/public-caddyfile.mjs deploy/public/Caddyfile "$DSIG_PUBLIC_FORM" > /Caddyfile \
     && find /public -type d -exec chmod 0755 {} + \
@@ -24,7 +28,8 @@ FROM caddy:2-alpine
 RUN apk upgrade --no-cache
 ARG DSIG_PUBLIC_EMAIL
 ARG DSIG_PUBLIC_FORM=disabled
-LABEL com.dsig.public.email=$DSIG_PUBLIC_EMAIL com.dsig.public.form=$DSIG_PUBLIC_FORM
+ARG DSIG_PUBLIC_LEGAL_WAIVER=none
+LABEL com.dsig.public.email=$DSIG_PUBLIC_EMAIL com.dsig.public.form=$DSIG_PUBLIC_FORM com.dsig.public.legal_waiver=$DSIG_PUBLIC_LEGAL_WAIVER
 COPY --from=build /public/ /srv/public/
 COPY --from=build --chmod=0644 /Caddyfile /etc/caddy/Caddyfile
 USER 10001:10001

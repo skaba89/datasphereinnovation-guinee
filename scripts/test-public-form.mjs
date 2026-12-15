@@ -13,6 +13,15 @@ const caddy=fs.readFileSync(new URL('../deploy/public/Caddyfile',import.meta.url
 try{
  // 1. Real legal data is incomplete: the form build must be refused, the default build must not contain it.
  assert.throws(()=>build(path.join(tmp,'refused'),email,{form:true}),/legal information is incomplete/);
+ // V366: an explicit owner waiver covers only the two external legal conclusions, never a company fact.
+ {
+  const waived=path.join(tmp,'waived');
+  build(waived,email,{form:true,ownerLegalWaiver:true});
+  assert(fs.readFileSync(path.join(waived,'confidentialite.html'),'utf8').includes('Non publié'),'waived fields stay visibly unpublished');
+  assert.throws(()=>build(path.join(tmp,'waiver-truthy'),email,{form:true,ownerLegalWaiver:'yes'}),/legal information is incomplete/);
+  const noCompany=legalFields.map(f=>f.id==='rccm'?{...f,value:null,confirmed:false,source:'',validatedBy:''}:f);
+  assert.throws(()=>build(path.join(tmp,'waiver-company'),email,{form:true,ownerLegalWaiver:true,fields:noCompany}),/legal information is incomplete/);
+ }
  build(path.join(tmp,'default'),email);
  const plain=name=>fs.readFileSync(path.join(tmp,'default',name),'utf8');
  for(const page of ['index.html','en.html']){
