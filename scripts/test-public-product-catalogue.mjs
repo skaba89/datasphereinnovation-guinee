@@ -7,7 +7,8 @@ import {fileURLToPath} from 'node:url';
 import {gzipSync} from 'node:zlib';
 import {build} from './build-public-site.mjs';
 import {products,requireProducts} from './product-content.mjs';
-import {productApprovals,requireProductApprovals,availabilityLabels} from './product-approvals.mjs';
+import {productApprovals,requireProductApprovals,availabilityLabels,missingCriteria,authorisedApprovers} from './product-approvals.mjs';
+import {approvedFixture,fixtureApprover,pendingFixture} from './product-approval-fixture.mjs';
 import {sectors} from './sector-content.mjs';
 import {tenderMatrix} from './tender-matrix.mjs';
 
@@ -41,27 +42,56 @@ try{
   const copy=structuredClone(sheet);mutate(copy);assert.throws(()=>requireProducts(copy));
  }
 
- // Approval gate: strict records.
- const slug='makitiplus',approval={approved:true,approver:'Fixture approver',date:'2026-01-15',availability:'unverified'};
+ // Approval gate (V368): every criterion traced, publishable status, authorised approver.
+ const slug='makitiplus',approval=approvedFixture(slug),approvers=[fixtureApprover];
  const withRecord=record=>({...productApprovals,[slug]:record});
- assert.equal(requireProductApprovals(withRecord(approval))[slug].approved,true);
- const invalid=[
-  {approver:''},{approver:'  '},{approver:'TODO'},{approver:'à confirmer'},{approver:null},
-  {date:''},{date:'2026-02-30'},{date:'15/01/2026'},{date:'2999-01-01'},{date:null},
-  {approved:'true'},{approved:1},{approved:false},{availability:'live'},{availability:'toString'},{note:'extra'}
- ].map(patch=>({...approval,...patch}));
- invalid.push(null,[],{},{approved:true},{approved:false,approver:'',date:'',availability:'available'});
+ assert.equal(requireProductApprovals(withRecord(approval),{approvers})[slug].approved,true);
+ assert.deepEqual(missingCriteria(approval,approvers),[]);
+ // No DSIG manager is designated yet: nothing can be published with the real list.
+ assert.deepEqual(authorisedApprovers,[]);
+ assert.throws(()=>requireProductApprovals(withRecord(approval)),/authorised DSIG manager/);
+ // Owner decision of 15 Dec 2026: FretSignal and DossierGO stay internal, in development, unpublished.
+ for(const s of ['logistiq-360-africa','tender360-africa']){
+  const r=productApprovals[s];
+  assert(!r.approved&&r.availability==='development'&&r.approver===''&&r.history.some(h=>h.event==='status'&&h.date==='2026-12-15'));
+ }
+ for(const p of products)assert(!productApprovals[p.slug].approved,p.slug+': no product is published without the workflow');
+ const clone=()=>structuredClone(approval);
+ const mutated=[
+  r=>{r.approver='';},r=>{r.approver='TODO';},r=>{r.approver='Someone else';r.history.at(-1).by='Someone else';},
+  r=>{r.date='';},r=>{r.date='2026-02-30';},r=>{r.date='2999-01-01';},r=>{r.date='2026-01-01';r.history.at(-1).date='2026-01-01';},
+  r=>{r.approved='true';},r=>{r.approved=false;},r=>{r.availability='live';},r=>{r.note='extra';},
+  // a publishable status is required, and must match the validated commercial status
+  r=>{r.availability='development';r.checks.commercial_status.status='development';},
+  r=>{r.availability='unverified';r.checks.commercial_status.status='unverified';},
+  r=>{r.availability='available';},
+  // every criterion is mandatory and traced
+  ...['availability_verified','functional_qualification','technical_qualification','security_validation','authentic_screenshots','commercial_status'].flatMap(id=>[
+   r=>{r.checks[id]=null;},r=>{r.checks[id].evidence='TODO';},r=>{r.checks[id].by='';},r=>{r.checks[id].date='2999-01-01';},
+   r=>{r.history=r.history.filter(h=>h.event!==id);}]),
+  r=>{delete r.checks.security_validation;},r=>{r.checks.extra=null;},
+  r=>{r.checks.authentic_screenshots.files=[];},r=>{r.checks.authentic_screenshots.files=['https://example.com/x.png'];},
+  r=>{r.checks.authentic_screenshots.files=['assets/products/kora-finance/x.png'];},
+  r=>{r.history=r.history.filter(h=>h.event!=='approval');},r=>{r.history.reverse();},
+  r=>{r.history.push({date:'2026-01-15',by:'X Y',event:'unknown',detail:'Fixture'});},
+  r=>{r.history='none';},
+  r=>{r.history.push({date:'2026-01-15',by:'Fixture approver',event:'revocation',detail:'Fixture revocation'});}
+ ];
+ const invalid=mutated.map(m=>{const r=clone();m(r);return r;});
+ invalid.push(null,[],{},{approved:true},{...pendingFixture(),approver:'Fixture approver'});
  for(const record of invalid){
-  assert.throws(()=>requireProductApprovals(withRecord(record)),JSON.stringify(record));
+  assert.throws(()=>requireProductApprovals(withRecord(record),{approvers}),JSON.stringify(record));
   const refused=path.join(tmp,'refused');
-  assert.throws(()=>build(refused,email,{productApprovals:withRecord(record)}));
+  assert.throws(()=>build(refused,email,{productApprovals:withRecord(record),authorisedApprovers:approvers}));
   assert(!fs.existsSync(refused),'a refused approval must not leave an export');
  }
- for(const records of [null,[],{},{...productApprovals,unknown:approval}])assert.throws(()=>requireProductApprovals(records));
+ for(const records of [null,[],{},{...productApprovals,unknown:approval}])assert.throws(()=>requireProductApprovals(records,{approvers}));
+ // An unapproved record may track progress (status, partial criteria) without being published.
+ {const r=pendingFixture();r.availability='development';Object.assign(r,{history:[{date:'2026-01-10',by:'Fixture reviewer',event:'availability_verified',detail:'Fixture'}]});r.checks.availability_verified={by:'Fixture reviewer',date:'2026-01-10',evidence:'Fixture evidence'};requireProductApprovals(withRecord(r),{approvers});}
  assert.throws(()=>build(path.join(tmp,'refused'),email,{cataloguePreview:'true'}));
 
  // Standard export: no unapproved product page, name or link.
- const pending=Object.fromEntries(products.map(p=>[p.slug,{approved:false,approver:'',date:'',availability:'unverified'}]));
+ const pending=Object.fromEntries(products.map(p=>[p.slug,pendingFixture()]));
  const standard=path.join(tmp,'standard'),baseline=build(standard,email,{productApprovals:pending}),standardRead=reader(standard);
  assert(!fs.readdirSync(standard).some(n=>productFile.test(n)));
  assertLinks(standard);
@@ -112,7 +142,7 @@ try{
    assert(html.includes('href="/'+(en?'sectors':'secteurs')+'-'+product.sector+'.html"'));
    assert(html.includes(en?'They are not a list of verified features.':'Ils ne constituent pas une liste de fonctionnalités vérifiées.'));
    assert(html.includes('mailto:'+email+'?subject='+encodeURIComponent(en?'Private presentation: ':'Présentation privée : ')));
-   if(!productApprovals[product.slug].approved)assert(html.includes(availabilityLabels.unverified[lang]));
+   if(!productApprovals[product.slug].approved)assert(html.includes(availabilityLabels[productApprovals[product.slug].availability][lang]));
   }
  }
 
@@ -123,7 +153,7 @@ try{
 
  // One approved product: only its pages and the index are published, indexable and in the sitemap.
  const approved=path.join(tmp,'approved'),approvedRead=reader(approved);
- assert.equal(build(approved,email,{productApprovals:{...pending,[slug]:approval}}),baseline+4);
+ assert.equal(build(approved,email,{productApprovals:{...pending,[slug]:approval},authorisedApprovers:approvers}),baseline+4);
  assert.deepEqual(fs.readdirSync(approved).filter(n=>productFile.test(n)).sort(),['products-'+slug+'.html','products.html','produits-'+slug+'.html','produits.html']);
  assertLinks(approved);
  for(const name of ['produits.html','products.html','produits-'+slug+'.html','products-'+slug+'.html']){
