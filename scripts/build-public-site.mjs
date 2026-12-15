@@ -33,6 +33,7 @@ import {renderTenderMatrix,tenderMatrixCss} from './tender-matrix.mjs';
 import {loadReferenceLogos,renderReferenceLogos} from './reference-logos.mjs';
 import {applySignature} from './public-signature.mjs';
 import {applyPremium} from './public-premium.mjs';
+import {applyCollection,variants as collectionVariants} from './public-collection.mjs';
 import {renderLegalMain,renderPrivacyMain,legalPaths,legalFields,legalReadiness,approvedContact} from './legal-content.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -348,6 +349,8 @@ export function build(out,contact,options={}){
  if(typeof signature!=='boolean')throw Error('Invalid signature mode');
  const design=options.design??false;
  if(typeof design!=='boolean'||(design&&!signature))throw Error('The website design requires the institutional home page.');
+ const collection=options.collection??false,collectionVariant=options.collectionVariant??'final';
+ if(typeof collection!=='boolean'||(collection&&!design)||!collectionVariants.includes(collectionVariant))throw Error('The collection design requires the website design.');
  if(signature&&form)throw Error('The institutional home page has no public contact form.');
  if(typeof publishBlog!=='boolean')throw Error('Invalid blog publication mode');
  if(options.customPalette!==undefined&&options.palette!==undefined)throw Error('Select one public palette source');
@@ -581,15 +584,17 @@ export function build(out,contact,options={}){
  if(form)put(out,'public-contact.js',publicContactScript);
  if(signature)applySignature(out);
  if(design)applyPremium(out);
+ // V365: DSIG Software Collection redesign, opt-in until the owner approves it (see docs/design/REFONTE_V365.md).
+ if(collection)pages.push(...applyCollection(out,catalogue,{variant:collectionVariant}));
  put(out,'robots.txt','User-agent: *\n'+(preview?'Disallow':'Allow')+': /\nSitemap: '+origin+'/sitemap.xml\n');
  put(out,'sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+pages.sort().map(u=>'<url><loc>'+origin+u+'</loc></url>').join('\n')+'\n</urlset>\n');
  return pages.length;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const flags=process.argv.slice(4),form=flags.includes('--form');
- if(process.argv.length<4||new Set(flags).size!==flags.length||flags.some(f=>!['--form','--without-blog','--catalogue-preview','--signature','--design'].includes(f)))throw Error('Usage: node scripts/build-public-site.mjs NEW_DIRECTORY APPROVED_EMAIL [--form] [--without-blog] [--catalogue-preview] [--signature] [--design]');
+ if(process.argv.length<4||new Set(flags).size!==flags.length||flags.some(f=>!['--form','--without-blog','--catalogue-preview','--signature','--design','--collection'].includes(f)))throw Error('Usage: node scripts/build-public-site.mjs NEW_DIRECTORY APPROVED_EMAIL [--form] [--without-blog] [--catalogue-preview] [--signature] [--design] [--collection]');
  const cataloguePreview=flags.includes('--catalogue-preview');
  // --form always uses the real legal data: it fails until every legal field is validated.
- console.log('Indexable public pages: '+build(path.resolve(process.argv[2]),process.argv[3],{form,publishBlog:!flags.includes('--without-blog'),signature:flags.includes('--signature'),design:flags.includes('--design'),cataloguePreview}));
+ console.log('Indexable public pages: '+build(path.resolve(process.argv[2]),process.argv[3],{form,publishBlog:!flags.includes('--without-blog'),signature:flags.includes('--signature'),design:flags.includes('--design'),collection:flags.includes('--collection'),cataloguePreview}));
  if(cataloguePreview)console.log('PREVIEW ONLY: unapproved product sheets included, do not deploy this export.');
 }

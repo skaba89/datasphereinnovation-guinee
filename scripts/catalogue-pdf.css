@@ -1,0 +1,69 @@
+/* V365 institutional catalogue, A4 portrait. Same tokens as public-collection.css. */
+@page{size:A4;margin:0}
+@font-face{font-family:Manrope;src:url(manrope.woff2) format("woff2");font-weight:200 800}
+@font-face{font-family:Inter;src:url(inter.woff2) format("woff2");font-weight:100 900}
+:root{--night:#180B35;--primary:#7025B5;--lavender:#A78BFA;--soft:#EDE7FD;--surface:#F6F4FA;--text:#2A2238;--muted:#5A5068;--rule:#E4DEEE;--gold:#E5AC32}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font:400 10.5pt/1.55 Inter,Arial,sans-serif;color:var(--text);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2,h3,h4{font-family:Manrope,Arial,sans-serif;color:var(--night);letter-spacing:-.015em;margin:0}
+.page{position:relative;width:210mm;height:297mm;padding:22mm 18mm 24mm;overflow:hidden;page-break-after:always;break-after:page;background:#fff}
+.page:last-child{page-break-after:auto;break-after:auto}
+.page::before{content:"";position:absolute;left:0;top:0;right:0;height:3mm;background:repeating-linear-gradient(90deg,var(--night) 0 14mm,var(--primary) 14mm 19mm,var(--lavender) 19mm 22mm,var(--gold) 22mm 23.5mm)}
+.eyebrow{margin:0 0 4mm;color:var(--primary);font:700 8.5pt/1.3 Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase}
+h2{font-size:24pt;line-height:1.12;margin-bottom:5mm;max-width:150mm}
+h3{font-size:12pt;line-height:1.3;margin-bottom:2mm}
+h3.sub{margin:9mm 0 4mm;font-size:10pt;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+h4{font-size:9.5pt;margin-bottom:2mm}
+.lead{font-size:12.5pt;line-height:1.55;color:var(--muted);max-width:160mm;margin:0 0 8mm}
+p{margin:0 0 3mm}
+a{color:var(--primary);text-decoration:none;font-weight:600}
+.url{color:var(--muted);font-weight:400;font-size:8.5pt}
+.card{padding:6mm;border:.3mm solid var(--rule);border-radius:4mm;background:#fff;break-inside:avoid}
+.card p{color:var(--muted);font-size:9.8pt}
+.card.wide{margin-top:6mm}
+.cols2,.cols3{display:grid;gap:5mm}
+.cols2{grid-template-columns:1fr 1fr}.cols3{grid-template-columns:1fr 1fr 1fr}
+.small{font-size:7.9pt;line-height:1.35;gap:4mm}.small ul{margin:0;padding-left:3.5mm}.small li{margin:0 0 .6mm;color:var(--muted)}
+.expertise .cols2 .card{padding:4.5mm}.expertise .lead{margin-bottom:5mm}.expertise h3.sub{margin-top:6mm}
+.pills{display:flex;flex-wrap:wrap;gap:2.5mm;margin:0 0 8mm;padding:0;list-style:none}
+.pills li{padding:1.8mm 4mm;border:.3mm solid var(--rule);border-radius:10mm;font-weight:600;font-size:9.5pt;color:var(--night);background:var(--surface)}
+.rows .row{padding:6mm 0;border-bottom:.3mm solid var(--rule)}.rows p{color:var(--muted);max-width:150mm}
+.ic{width:10mm;height:10mm;padding:2.4mm;border-radius:2.5mm;background:var(--soft);fill:none;stroke:var(--primary);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.families .lead{margin-bottom:4mm}.families .note{margin-bottom:5mm}.fam{gap:4mm}.fam .card{padding:4mm}.fam h3{font-size:10.5pt}.fam p{font-size:8.8pt;margin:0}
+.chip{display:inline-block;margin:3mm 0 2mm!important;padding:.6mm 3mm;border-radius:10mm;background:var(--surface);color:var(--night)!important;font-size:7.8pt!important;font-weight:600}
+.note,.status{padding:3mm 4mm;border-left:1mm solid var(--lavender);background:var(--surface);font-size:9.5pt}
+.status.pending{border-color:var(--gold);background:#FFF6E5;color:#5C3D00}
+.ph{display:flex;align-items:center;gap:5mm;margin-bottom:4mm}.ph .ic{width:15mm;height:15mm;padding:3.6mm}.ph h2{margin:0}.ph .eyebrow{margin-bottom:1mm}
+.product .cols2{margin-top:5mm}
+.ticks{margin:0;padding:0;list-style:none}.ticks li{position:relative;padding-left:5mm;margin-bottom:1.6mm;font-size:9.5pt}
+.ticks li::before{content:"";position:absolute;left:.5mm;top:1.6mm;width:2.4mm;height:1.3mm;border:solid var(--primary);border-width:0 0 .5mm .5mm;transform:rotate(-45deg)}
+.fine{font-size:8.5pt!important;color:var(--muted)}
+.more{margin-top:3mm}
+.steps{display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin:4mm 0 0;padding:0;list-style:none}
+.steps li{padding:6mm;border-radius:4mm;background:var(--surface)}
+.steps span{display:inline-grid;place-items:center;width:8mm;height:8mm;margin-bottom:3mm;border-radius:50%;background:var(--night);color:#fff;font-weight:700;font-size:9pt}
+.contact p{color:var(--text);font-size:11pt}
+footer{position:absolute;left:18mm;right:18mm;bottom:10mm;display:flex;justify-content:space-between;padding-top:3mm;border-top:.3mm solid var(--rule);color:var(--muted);font-size:8pt}
+.draft{position:absolute;top:7mm;right:18mm;z-index:3;padding:1.5mm 4mm;border-radius:2mm;background:#B42318;color:#fff;font:700 8pt/1.3 Inter,sans-serif;letter-spacing:.04em}
+.internal .page::after{content:"";position:absolute;inset:0;border:1.2mm solid #B42318;pointer-events:none}
+/* Cover */
+.cover{padding:0;background:var(--night);color:#fff}
+.cover::before{top:auto;bottom:0;height:4mm}
+.cover-photo{position:absolute;right:0;top:0;width:100%;height:150mm;overflow:hidden}
+.cover-photo img{width:100%;height:100%;object-fit:cover;filter:saturate(.8)}
+.cover-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(24,11,53,.15),rgba(24,11,53,1))}
+.cover-in{position:absolute;left:18mm;right:18mm;bottom:24mm}
+.cover .logo{width:44mm;margin-bottom:12mm}
+.cover .eyebrow{color:var(--lavender)}
+.cover h1{color:#fff;font-size:38pt;line-height:1.04;letter-spacing:-.03em;margin-bottom:4mm}
+.cover .lead{color:#D9D0EC;margin-bottom:8mm}
+.cover-text{max-width:140mm;color:#E9E3F7;font-size:11.5pt}
+.cover-credit{margin-top:10mm;color:#A89CC4;font-size:7.5pt}
+/* Print version: light backgrounds, URLs printed after the links. */
+.print .cover{background:#fff;color:var(--text)}
+.print .cover-photo{height:120mm}.print .cover-photo::after{background:linear-gradient(180deg,transparent 60%,#fff)}
+.print .cover h1{color:var(--night)}.print .cover .lead,.print .cover-text{color:var(--muted)}.print .cover .eyebrow{color:var(--primary)}.print .cover-credit{color:var(--muted)}
+.print .cover .logo{filter:none;background:var(--night);padding:3mm 4mm;border-radius:2mm}
+.print .card,.print .steps li{background:#fff;border-color:#CFC6E0}
+.print .page::before{height:1.5mm}

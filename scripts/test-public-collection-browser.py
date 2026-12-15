@@ -1,0 +1,161 @@
+"""V365 DSIG Software Collection, rendered: no horizontal overflow from 360 to 1920 px, mobile menu and submenus
+by keyboard, catalogue filters (search, industry, need, count, reset, empty state), readable buttons, visible focus,
+reduced motion. The local Chromium can be named with DSIG_CHROMIUM."""
+import functools
+import http.server
+import os
+import pathlib
+import subprocess
+import tempfile
+import threading
+import unittest
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+WIDTHS = [360, 390, 430, 768, 1024, 1440, 1920]
+PAGES = ["index.html", "en.html", "logiciels.html", "software.html", "expertises.html", "a-propos.html", "contact.html",
+         "produits-kora-finance.html", "produits-minefleet-360.html", "expertise-appels-d-offres-marches.html",
+         "secteurs-mines.html", "offres-saas.html", "mentions-legales.html", "404.html"]
+RATIOS = """() => {
+ const light=c=>{const f=v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4};return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2])};
+ const colours=s=>(s.match(/rgba?\\([^)]+\\)/g)||[]).map(x=>x.match(/[\\d.]+/g).map(Number)).filter(c=>c.length<4||c[3]===1);
+ const ratio=(a,b)=>{const x=light(a),y=light(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+ return [...document.querySelectorAll('a.cx-btn,button.cx-btn')].filter(e=>e.getClientRects().length).map(e=>{
+  let node=e,behind=[];
+  while(node&&!behind.length){const s=getComputedStyle(node);behind=colours(s.backgroundImage);if(!behind.length)behind=colours(s.backgroundColor);node=node.parentElement}
+  const text=colours(getComputedStyle(e).color)[0];
+  return [e.textContent.trim(),Math.min(...(behind.length?behind:[[255,255,255]]).map(b=>ratio(text,b)))];
+ });
+}"""
+
+
+class PublicCollectionBrowserTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.site = pathlib.Path(cls.tmp.name) / "site"
+        # The private preview includes the product sheets, to test the sheet template; it is never deployed.
+        subprocess.run(["node", str(ROOT / "scripts/build-public-site.mjs"), str(cls.site), "contact@dsig-consulting.com",
+                        "--without-blog", "--signature", "--design", "--collection", "--catalogue-preview"],
+                       check=True, stdout=subprocess.DEVNULL)
+        handler = type("Quiet", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *args: None})
+        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(handler, directory=str(cls.site)))
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.base = f"http://127.0.0.1:{cls.server.server_port}/"
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch(executable_path=os.environ.get("DSIG_CHROMIUM") or None)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.tmp.cleanup()
+
+    def page(self, width, **extra):
+        context = self.browser.new_context(viewport={"width": width, "height": 900}, **extra)
+        self.addCleanup(context.close)
+        page = context.new_page()
+        requests = []
+        page.on("request", lambda r: requests.append(r.url))
+        page.requests = requests
+        return page
+
+    def test_no_horizontal_overflow_and_no_third_party(self):
+        for width in WIDTHS:
+            page = self.page(width)
+            for name in PAGES:
+                with self.subTest(width=width, page=name):
+                    page.goto(self.base + name)
+                    overflow = page.evaluate("document.documentElement.scrollWidth-document.documentElement.clientWidth")
+                    self.assertLessEqual(overflow, 0)
+                    small = page.evaluate("[...document.querySelectorAll('a,button,summary,select,input')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.height&&!e.closest('p,li,dd,nav.cx-crumbs,.cx-crumbs,.legal,.policy,footer,figcaption')&&(r.height<24||r.width<24)}).map(e=>e.textContent.trim()||e.outerHTML.slice(0,60))")
+                    self.assertEqual(small, [], "target size")
+            self.assertTrue(all(u.startswith(self.base) for u in page.requests), "third-party request")
+
+    def test_mobile_menu_and_submenus_by_keyboard(self):
+        page = self.page(390)
+        page.goto(self.base)
+        menu, nav = page.locator("#menu"), page.locator("#links")
+        expect(nav).to_be_hidden()
+        menu.focus()
+        page.keyboard.press("Enter")
+        expect(menu).to_have_attribute("aria-expanded", "true")
+        expect(nav).to_be_visible()
+        summary = nav.locator("summary", has_text="Logiciels")
+        summary.focus()
+        page.keyboard.press("Enter")
+        expect(nav.get_by_role("link", name="DSIG Software Collection")).to_be_visible()
+        page.keyboard.press("Escape")
+        page.keyboard.press("Escape")
+        expect(menu).to_have_attribute("aria-expanded", "false")
+        expect(menu).to_be_focused()
+
+    def test_desktop_submenu_and_language_switch(self):
+        page = self.page(1440)
+        page.goto(self.base)
+        page.locator("#links summary", has_text="Expertises").click()
+        link = page.get_by_role("link", name="Appels d’offres & Marchés").first
+        expect(link).to_be_visible()
+        link.click()
+        expect(page).to_have_url(self.base + "expertise-appels-d-offres-marches.html")
+        page.goto(self.base)
+        page.locator(".cx-lang").click()
+        expect(page).to_have_url(self.base + "en.html")
+        expect(page.locator("h1")).to_have_text("Accelerate your digital transformation.")
+
+    def test_catalogue_filters(self):
+        page = self.page(1440)
+        page.goto(self.base + "logiciels.html")
+        count, cards = page.locator("[data-count]"), page.locator("[data-item]:visible")
+        total = page.locator("[data-item]").count()
+        self.assertEqual(total, 11 + 12)
+        expect(count).to_have_text(f"{total} solutions affichées")
+        page.get_by_label("Rechercher une solution").fill("minière")
+        self.assertGreaterEqual(cards.count(), 1)
+        self.assertTrue(all("min" in t.lower() for t in cards.all_inner_texts()))
+        page.get_by_label("Rechercher une solution").fill("")
+        page.get_by_label("Secteur").select_option("education")
+        self.assertEqual(cards.count(), 3)  # two sheets and one family in the private preview
+        page.get_by_label("Besoin").select_option("commerce")
+        expect(count).to_have_text("0 solution affichée")
+        expect(page.locator("[data-empty]")).to_be_visible()
+        page.locator("[data-empty] button").click()
+        expect(count).to_have_text(f"{total} solutions affichées")
+        expect(page.get_by_label("Rechercher une solution")).to_be_focused()
+        page.get_by_label("Besoin").select_option("public")
+        page.get_by_role("button", name="Réinitialiser les filtres").first.click()
+        self.assertEqual(cards.count(), total)
+
+    def test_old_homepage_anchors_lead_to_their_new_page(self):
+        page = self.page(1440)
+        page.goto(self.base + "#apropos")
+        page.wait_for_url(self.base + "a-propos.html#apropos")
+        page.goto(self.base + "en.html#carriere")
+        page.wait_for_url(self.base + "about.html#carriere")
+
+    def test_buttons_readable_and_focus_visible(self):
+        page = self.page(1280)
+        for name in PAGES:
+            page.goto(self.base + name)
+            for text, ratio in page.evaluate(RATIOS):
+                with self.subTest(page=name, button=text):
+                    self.assertGreaterEqual(ratio, 4.5)
+        page.goto(self.base)
+        page.keyboard.press("Tab")
+        page.keyboard.press("Tab")
+        shadow = page.evaluate("getComputedStyle(document.activeElement).boxShadow")
+        self.assertNotEqual(shadow, "none")
+
+    def test_reduced_motion(self):
+        page = self.page(1440, reduced_motion="reduce")
+        page.goto(self.base)
+        card = page.locator(".cx-card").first
+        card.hover()
+        self.assertEqual(page.evaluate("getComputedStyle(document.querySelector('.cx-card')).transform"), "none")
+        self.assertIn(page.evaluate("getComputedStyle(document.querySelector('.cx-btn')).transitionDuration"), ["0s", "0s, 0s, 0s, 0s"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,147 @@
+// V365 DSIG Software Collection: same addresses plus eight pages, five homepage sections, the product gate untouched,
+// no third party, no form, every internal link resolves, design tokens meet WCAG AA contrast.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {gzipSync} from 'node:zlib';
+import {build} from './build-public-site.mjs';
+import {approvedContact} from './legal-content.mjs';
+import {products} from './product-content.mjs';
+import {productApprovals} from './product-approvals.mjs';
+import {contrastRatio} from './public-palettes.mjs';
+import {collectionCss,collectionPages,variants} from './public-collection.mjs';
+import {collectionText,movedAnchors,needBySector} from './public-collection-content.mjs';
+import {publicSolutionFamilies} from './public-solution-families.mjs';
+import {catalogueHtml,draftNotice} from './build-catalogue-pdf.mjs';
+
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-collection-test-'));
+const read=(dir,name)=>fs.readFileSync(path.join(dir,name),'utf8'),pages=dir=>fs.readdirSync(dir).filter(f=>f.endsWith('.html')).sort();
+const locs=xml=>[...xml.matchAll(/<loc>https:\/\/dsig-consulting\.com([^<]+)<\/loc>/g)].map(m=>m[1]);
+try{
+ const options={publishBlog:false,signature:true,design:true};
+ const before=path.join(root,'before'),after=path.join(root,'after');
+ build(before,approvedContact,options);build(after,approvedContact,{...options,collection:true});
+ // The option needs the premium design, and only known variants.
+ assert.throws(()=>build(path.join(root,'r1'),approvedContact,{publishBlog:false,signature:true,collection:true}),/requires the website design/);
+ assert.throws(()=>build(path.join(root,'r2'),approvedContact,{...options,collection:true,collectionVariant:'z'}),/requires the website design/);
+ // Production build unchanged until the owner enables the option.
+ assert(!read('.', 'Dockerfile.public').includes('--collection'),'collection design must stay opt-in');
+
+ // 1. Addresses: every page kept, eight new indexable pages, nothing else.
+ const added=Object.values(collectionPages).flatMap(p=>[p.expertise,p.about,p.contact,p.catalogue]);
+ assert.equal(added.length,8);
+ assert.deepEqual(pages(after),[...pages(before),...added.map(p=>p.slice(1))].sort());
+ assert.deepEqual(locs(read(after,'sitemap.xml')).sort(),[...locs(read(before,'sitemap.xml')),...added].sort());
+ assert.equal(read(after,'robots.txt'),read(before,'robots.txt'));
+
+ // 2. Product gate: no unapproved product anywhere in the public export.
+ const unapproved=products.filter(p=>!productApprovals[p.slug].approved);
+ const all=fs.readdirSync(after).filter(f=>/\.(html|xml|js|css|txt)$/.test(f)).map(f=>[f,read(after,f)]);
+ assert(!pages(after).some(f=>/^(produits|products)/.test(f)),'no product sheet without approval');
+ for(const p of unapproved)for(const [f,body] of all){
+  assert(!body.includes('/produits-'+p.slug+'.html')&&!body.includes('/products-'+p.slug+'.html'),f+' links '+p.slug);
+  assert(!body.includes('>'+p.name+'<')&&!body.includes(p[f.includes('en')?'en':'fr'].value),f+' shows '+p.name);
+ }
+ for(const lang of ['fr','en']){
+  const cat=read(after,collectionPages[lang].catalogue.slice(1));
+  assert(cat.includes(collectionText[lang].catalogue.pending),'catalogue explains why no product is listed');
+  assert.equal((cat.match(/class="cx-card cx-solution"/g)??[]).length,publicSolutionFamilies.length);
+  assert(!cat.includes('cx-product'));
+ }
+
+ // 3. Homepage: five sections in the expected order, one h1, the brief's wording, no more than three solution cards.
+ for(const lang of ['fr','en']){
+  const html=read(after,lang==='fr'?'index.html':'en.html'),main=html.match(/<main id="main"[^>]*>([\s\S]*)<\/main>/)[1],t=collectionText[lang];
+  assert.deepEqual([...main.matchAll(/<section\b[^>]*\bid="([^"]+)"/g)].map(m=>m[1]),['accueil','services','logiciels','secteurs','contact']);
+  assert.equal((main.match(/<section\b/g)??[]).length,5);
+  assert(html.includes('<h1 id="hero-title">'+t.hero.title+'</h1>'));
+  for(const text of [t.hero.eyebrow,t.hero.primary,t.hero.secondary,t.expertise.title,t.software.title,t.software.action,t.cta.title,t.cta.action])assert(html.includes(text),lang+': '+text);
+  assert.equal((main.match(/class="cx-card cx-expertise"/g)??[]).length,4);
+  assert((main.match(/class="cx-card cx-(?:solution|product)"/g)??[]).length<=3);
+  assert(!/Ils nous font confiance|They trust us/i.test(html));
+  assert(html.includes('photo-palais-1600.webp'),'hero shows the Conakry photograph');
+  // Old anchors moved to dedicated pages keep a destination.
+  for(const [id,page] of Object.entries(movedAnchors[lang]))assert(new RegExp('\\bid="'+id+'"').test(read(after,page.slice(1))),id+' moved to '+page);
+ }
+
+ // 4. Every page: the new header and footer, legal links, no third party, no form, links resolve.
+ const files=new Set(fs.readdirSync(after,{recursive:true}).map(f=>'/'+f.split(path.sep).join('/'))),ids=new Map();
+ for(const name of pages(after))ids.set('/'+name,new Set([...read(after,name).matchAll(/ id="([^"]+)"/g)].map(m=>m[1])));
+ for(const name of pages(after)){
+  const html=read(after,name),lang=html.match(/<html lang="(fr|en)"/)[1];
+  assert.equal((html.match(/<header class="cx-top">/g)??[]).length,1,name+': header');
+  assert.equal((html.match(/<footer class="cx-end">/g)??[]).length,1,name+': footer');
+  assert(!/<header class="top">|<footer class="end">/.test(html),name+': old chrome left');
+  assert.equal((html.match(/<h1[ >]/g)??[]).length,1,name+': one h1');
+  const list=[...html.matchAll(/ id="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(list).size,list.length,name+': duplicate id');
+  assert(!/ style="|<style|<script>|javascript:/.test(html),name+': refused by the CSP');
+  assert(!/<(?:form|textarea)\b/.test(html),name+': no form may be published');
+  if(!added.includes('/'+name)||!/logiciels|software/.test(name))assert(!/<(?:input|select)\b/.test(html),name+': inputs only in the catalogue filters');
+  assert(!/(?:src|href)="(?:https?:)?\/\/(?!dsig-consulting\.com)/.test(html.replace(/<main id="main" tabindex="-1" class="in credits"[\s\S]*?<\/main>/,'').replace(/<main class="policy"[\s\S]*?<\/main>/,'')),name+': third-party resource');
+  assert(html.includes('href="/mentions-legales.html"')||html.includes('href="/legal-en.html"'),name+': legal notice link');
+  assert(/<script defer src="\/public-collection\.js"><\/script>/.test(html));
+  for(const [,href] of html.matchAll(/href="(\/[^"#?]*)(?:#([^"]*))?"/g)){
+   const target=href==='/'?'/index.html':href;
+   assert(files.has(target),name+': dead link '+href);
+  }
+  for(const [,href,frag] of html.matchAll(/href="(\/[^"#?]*)#([^"]+)"/g)){if(frag==='page')continue;const t=href==='/'?'/index.html':href;assert(ids.get(t)?.has(frag),name+': missing anchor '+href+'#'+frag);}
+  for(const [,frag] of html.matchAll(/href="#([^"]+)"/g))assert(ids.get('/'+name).has(frag),name+': missing local anchor #'+frag);
+  assert(!/accounts\.html|connexion\.html|admin\.html|rec\.dsig-consulting\.com/.test(html),name+': private interface exposed');
+  if(added.includes('/'+name)){
+   assert(html.includes('<link rel="canonical" href="https://dsig-consulting.com/'+name+'">'),name+': canonical');
+   assert(/hreflang="fr"[\s\S]*hreflang="en"[\s\S]*hreflang="x-default"/.test(html),name+': hreflang');
+   assert(html.includes('content="index,follow,max-image-preview:large"'),name+': indexable');
+   JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  }
+  assert(gzipSync(html).length<=16*1024,name+' HTML budget');
+  void lang;
+ }
+ // Fonts are self-hosted, licensed, and the stylesheet stays light for slow connections.
+ for(const f of ['manrope.woff2','inter.woff2','manrope-licence.txt','inter-licence.txt','public-collection.js'])assert(files.has('/'+f),f);
+ const sheet=pages(after).map(n=>read(after,n).match(/href="\/(public-[a-f0-9]{16}\.css)"/)[1]);
+ assert.equal(new Set(sheet).size,1,'one stylesheet');
+ assert(gzipSync(read(after,sheet[0])).length<=16*1024,'CSS gzip budget');
+ assert(!/@import|url\((?:https?:)?\/\//.test(read(after,sheet[0])),'no remote CSS');
+
+ // 5. Design tokens: AA contrast for text (4.5) and large text or UI (3).
+ for(const [a,b,min,label] of [['#180B35','#FFFFFF',4.5,'night/white'],['#7025B5','#FFFFFF',4.5,'primary/white'],['#7025B5','#F6F4FA',4.5,'primary/surface'],['#5A5068','#FFFFFF',4.5,'muted/white'],['#5A5068','#F6F4FA',4.5,'muted/surface'],
+  ['#A78BFA','#180B35',4.5,'lavender/night'],['#D9D0EC','#180B35',4.5,'cta text'],['#C9BEE0','#180B35',4.5,'cta note'],['#CFC6E2','#10072A',4.5,'footer'],['#FFFFFF','#5A1A96',4.5,'button hover'],['#5C3D00','#FFF6E5',4.5,'pending status'],['#7A1111','#FDECEC',4.5,'internal banner'],['#8A5300','#F8F4EC',4.5,'variant C eyebrow'],['#CFC6E0','#FFFFFF',1.4,'input border (with label)']])
+  assert(contrastRatio(a,b)>=min,label+' '+contrastRatio(a,b).toFixed(2));
+ for(const v of variants)assert(collectionCss(v).length>1000);
+ assert(!collectionCss('final').includes('Corporate Minimal'));
+ for(const f of publicSolutionFamilies)assert(needBySector[f.sector],f.sector);
+
+ // 6. An approved product (test record only) appears on the homepage, in the catalogue and in the sitemap, with its sheet.
+ const approved=structuredClone(productApprovals);approved['kora-finance']={approved:true,approver:'Test approver',date:'2026-01-01',availability:'private-acceptance'};
+ const withProduct=path.join(root,'product');build(withProduct,approvedContact,{...options,collection:true,productApprovals:approved});
+ const home=read(withProduct,'index.html');
+ assert(home.includes('>Kora Finance<')&&home.includes('En recette privée'));
+ assert.equal((home.match(/class="cx-card cx-(?:solution|product)"/g)??[]).length,1);
+ assert(read(withProduct,'logiciels.html').includes('href="/produits-kora-finance.html"'));
+ assert(locs(read(withProduct,'sitemap.xml')).includes('/produits-kora-finance.html'));
+ const sheetHtml=read(withProduct,'produits-kora-finance.html');
+ assert(sheetHtml.includes('Périmètre à présenter')&&sheetHtml.includes('Aucune capture d’écran')&&!sheetHtml.includes('class="ask"'));
+ for(const p of unapproved.filter(p=>p.slug!=='kora-finance'))assert(!fs.existsSync(path.join(withProduct,'produits-'+p.slug+'.html')));
+
+ // 7. The internal preview keeps every sheet out of the index.
+ const preview=path.join(root,'preview');build(preview,approvedContact,{...options,collection:true,cataloguePreview:true});
+ for(const name of ['logiciels.html','software.html','produits-minefleet-360.html'])assert(read(preview,name).includes('content="noindex,nofollow"'),name);
+ assert(!locs(read(preview,'sitemap.xml')).some(u=>/produits|products|logiciels|software/.test(u)));
+ assert(read(preview,'logiciels.html').includes(collectionText.fr.catalogue.internal));
+ // 8. PDF catalogue, same sources: the public version lists approved products only; the internal one is marked on every page.
+ for(const lang of ['fr','en'])for(const print of [false,true]){
+  const pub=catalogueHtml(after,lang,{mode:'public',print}),internal=catalogueHtml(after,lang,{mode:'internal',print});
+  for(const p of unapproved)assert(!pub.includes('>'+p.name+'<'),'public PDF shows '+p.name);
+  assert(!pub.includes(draftNotice[lang]));
+  const pagesCount=(internal.match(/<section class="page /g)??[]).length;
+  assert.equal(pagesCount,7+products.length,'internal PDF: '+pagesCount+' pages');
+  assert.equal((internal.match(new RegExp(draftNotice[lang],'g'))??[]).length,pagesCount+1,'draft mark on every page');
+  assert(!/&amp;amp;|\bundefined\b|NaN/.test(pub+internal));
+  assert(!/(?:src|href)="(?!https:\/\/dsig-consulting\.com|mailto:contact@dsig-consulting\.com|[a-z0-9-]+\.(?:webp|svg))/.test(pub+internal),'PDF links');
+  for(const p of products)assert(internal.includes('>'+p.name+'<'));
+ }
+ const approvedPdf=catalogueHtml(after,'fr',{mode:'public',records:approved});
+ assert(approvedPdf.includes('>Kora Finance<')&&!approvedPdf.includes('>MineFleet360<'));
+ console.log('Public collection design: '+pages(after).length+' pages, '+added.length+' new, product gate and links verified.');
+}finally{fs.rmSync(root,{recursive:true,force:true});}

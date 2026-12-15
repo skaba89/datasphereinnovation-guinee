@@ -7,6 +7,7 @@ import {createHash} from 'node:crypto';
 import {approvedContact,legalPaths} from './legal-content.mjs';
 import {copy} from './public-signature.mjs';
 import {expertisePhoto,licences,offerPhoto,photo,photos,sectorPhoto} from './public-photos.mjs';
+import {products} from './product-content.mjs';
 
 const origin='https://dsig-consulting.com';
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -123,7 +124,9 @@ function expertise(html,t,lang,m,name){
 function editorial(html,t,lang,m,name){
  const main=one(html,/<main[\s\S]*<\/main>/,'main')[0],intro=one(main,/<div class="sector-intro">(?:<span class="tag">([\s\S]*?)<\/span>)?(<h1[\s\S]*?<\/h1>)(<p>[\s\S]*?<\/p>)<\/div>/,'introduction '+name);
  const crumbs=main.match(/<nav class="sector-breadcrumb"[^>]*>([\s\S]*?)<\/nav>/),slug=name.replace(/^(?:secteurs|sectors|offres|offers)-?/,'').replace('.html',''),offer=/^off/.test(name);
- const scene=slug?(offer?offerPhoto:sectorPhoto)[slug]??fail('no photograph for '+name):offer?'conference':'marche';
+ // V365: a product sheet (exported once approved, or in the private preview) opens on the photograph of its industry.
+ const product=/^(?:produits|products)(?:-|\.)/.test(name)?name.replace(/^(?:produits|products)-?/,'').replace('.html',''):null;
+ const scene=product!==null?(product?sectorPhoto[products.find(x=>x.slug===product)?.sector]??fail('no photograph for '+name):'analyse'):slug?(offer?offerPhoto:sectorPhoto)[slug]??fail('no photograph for '+name):offer?'conference':'marche';
  let rest=main.slice(main.indexOf('>')+1,main.lastIndexOf('</main>')).replace(intro[0],'').replace(crumbs?.[0]??'','').replaceAll(/<span class="tag">0\d<\/span>/g,'');
  // Each industry card opens on its own photograph.
  if(!slug&&!offer)rest=rest.replace(/<article><h3><a href="\/(?:secteurs|sectors)-([a-z-]+)\.html">/g,(a,x)=>a.replace('<h3>',photo(sectorPhoto[x]??fail('no photograph for '+x),tile)+'<h3>'));
