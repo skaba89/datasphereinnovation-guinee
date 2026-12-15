@@ -7,9 +7,10 @@ import {build} from './build-public-site.mjs';
 import {legalFields,approvedContact} from './legal-content.mjs';
 import {publicCaddyfile} from './public-caddyfile.mjs';
 
-export function previewContact(out){
+// collection:true builds the V365 design (form on the contact pages), as the image built with DSIG_PUBLIC_FORM=enabled.
+export function previewContact(out,{collection=false}={}){
  const fields=legalFields.map(field=>({...field,value:'Donnée fictive de recette ('+field.id+')',valueEn:'Fictitious test data ('+field.id+')',confirmed:true,source:'Aperçu privé, aucune valeur juridique',validatedBy:'Aperçu automatique'}));
- build(out,approvedContact,{form:true,fields,publishBlog:false});
+ build(out,approvedContact,{form:true,fields,publishBlog:false,...(collection?{signature:true,design:true,collection:true}:{})});
  for(const name of fs.readdirSync(out).filter(file=>file.endsWith('.html'))){
   const file=path.join(out,name),html=fs.readFileSync(file,'utf8');
   const marked=html.replace('content="index,follow,max-image-preview:large"','content="noindex,nofollow"')
@@ -24,6 +25,7 @@ export function previewContact(out){
  return caddy.match(/Content-Security-Policy "([^"]+)"/)[1];
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- if(process.argv.length!==3)throw Error('Usage: node scripts/preview-public-contact.mjs NEW_DIRECTORY');
- console.log(previewContact(path.resolve(process.argv[2])));
+ const flags=process.argv.slice(3);
+ if(process.argv.length<3||flags.some(f=>f!=='--collection'))throw Error('Usage: node scripts/preview-public-contact.mjs NEW_DIRECTORY [--collection]');
+ console.log(previewContact(path.resolve(process.argv[2]),{collection:flags.includes('--collection')}));
 }

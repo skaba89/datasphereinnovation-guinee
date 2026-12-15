@@ -44,6 +44,11 @@ python contact_service.py --notify < config.json    # {"api_key","sender","recip
 
 ## Transfert vers le CRM (V273)
 
+> **V365.** Le formulaire de la page Contact du nouveau design (`/contact.html`, `/contact-us.html`) suit ce parcours.
+> Il est vérifié de bout en bout par `scripts/test-public-collection-crm-browser.py` : saisie dans un vrai navigateur,
+> vrai service de contact, notification vers une boîte de test, lot chiffré, import dans un CRM jetable, accusé,
+> rejeu sans doublon. Répétition locale : `python scripts/preview_public_contact.py --collection`.
+
 Aucun lien réseau, base ou clé de stockage n'est partagé avec le CRM. Un opérateur transporte un lot chiffré puis rapporte l'accusé :
 
 ```bash
