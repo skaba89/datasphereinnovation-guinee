@@ -25,8 +25,10 @@ export const publicationCriteria=Object.freeze([
 const criterionIds=publicationCriteria.map(c=>c.id);
 // Statuses under which a product may be published (and sold). unverified and development stay internal.
 export const publishableAvailability=Object.freeze(['private-acceptance','authorised-pilot','available']);
-// DSIG managers authorised to approve a publication. Empty until DSIG names them: no product can be published.
-export const authorisedApprovers=Object.freeze([]);
+// DSIG managers authorised to approve a publication, designated by the owner on 15 Dec 2026 (V369):
+// Moussa KABA (gérant, représentant légal) and Sekouna KABA (directeur de la publication), see legal-content.mjs.
+// Being listed allows approving; it publishes nothing by itself: every criterion is still required.
+export const authorisedApprovers=Object.freeze(['Moussa KABA','Sekouna KABA']);
 const historyEvents=Object.freeze([...criterionIds,'status','approval','revocation']);
 const emptyChecks=()=>Object.fromEntries(criterionIds.map(id=>[id,null]));
 const pending=(patch={})=>({approved:false,approver:'',date:'',availability:'unverified',checks:emptyChecks(),history:[],...patch});

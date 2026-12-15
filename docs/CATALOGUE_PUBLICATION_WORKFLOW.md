@@ -19,7 +19,7 @@ Chaque critère porte la personne (`by`), la date (`date`) et la preuve (`eviden
 
 En plus des critères :
 - **Statut publiable :** le statut doit être « En recette privée », « Pilote autorisé » ou « Disponible commercialement ». Les statuts « Non vérifiée » et « En développement » restent internes et ne sont pas commercialisables.
-- **Approbation nominative :** elle est donnée par un responsable DSIG inscrit dans `authorisedApprovers`. **Cette liste est vide** tant que DSIG n'a désigné personne, donc aucune fiche ne peut être publiée.
+- **Approbation nominative :** elle est donnée par un responsable DSIG inscrit dans `authorisedApprovers`. Depuis le 15 décembre 2026 (V369), ce sont **Moussa KABA** (gérant) et **Sekouna KABA** (directeur de la publication). Être habilité permet d'approuver, mais ne publie rien : tous les critères restent obligatoires.
 
 ## Traçabilité
 L'historique (`history`) est rangé par date. Chaque critère rempli doit y figurer, avec la même personne et la même date.

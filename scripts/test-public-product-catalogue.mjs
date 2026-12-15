@@ -47,9 +47,16 @@ try{
  const withRecord=record=>({...productApprovals,[slug]:record});
  assert.equal(requireProductApprovals(withRecord(approval),{approvers})[slug].approved,true);
  assert.deepEqual(missingCriteria(approval,approvers),[]);
- // No DSIG manager is designated yet: nothing can be published with the real list.
- assert.deepEqual(authorisedApprovers,[]);
+ // Authorised DSIG managers (V369). Anyone else is refused, even with every criterion recorded.
+ assert.deepEqual(authorisedApprovers,['Moussa KABA','Sekouna KABA']);
  assert.throws(()=>requireProductApprovals(withRecord(approval)),/authorised DSIG manager/);
+ for(const name of authorisedApprovers){
+  const signed=structuredClone(approval);signed.approver=name;signed.history.at(-1).by=name;
+  assert.equal(requireProductApprovals(withRecord(signed))[slug].approved,true,name);
+  // Being authorised is not enough: a missing criterion still blocks publication.
+  const partial=structuredClone(signed);partial.checks.security_validation=null;
+  assert.throws(()=>requireProductApprovals(withRecord(partial)),/security_validation|criteria/);
+ }
  // Owner decision of 15 Dec 2026: FretSignal and DossierGO stay internal, in development, unpublished.
  for(const s of ['logistiq-360-africa','tender360-africa']){
   const r=productApprovals[s];
