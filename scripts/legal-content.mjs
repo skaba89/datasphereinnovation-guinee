@@ -61,6 +61,14 @@ export function assertPublishable(fields=legalFields){
  return true;
 }
 
+// Only the two external legal conclusions can be waived by the owner, never a company fact (V359, V366).
+export const ownerWaivableLegalIds=Object.freeze(['applicable_law','supervisory_authority']);
+// The contact form needs complete legal data, or an explicit owner waiver covering only the waivable fields.
+export function contactFormAllowed(fields=legalFields,ownerLegalWaiver=false){
+ const r=legalReadiness(fields);
+ return r.complete||(ownerLegalWaiver===true&&r.missing.every(id=>ownerWaivableLegalIds.includes(id)));
+}
+
 const requiredLegalIds=Object.freeze(legalFields.map(f=>f.id));
 export function legalReadiness(fields=legalFields){
  assertPublishable(fields);
@@ -110,7 +118,7 @@ function formSection(lang,fields){
 }
 
 export function renderPrivacyMain(lang,contact=approvedContact,fields=legalFields,options={}){
- if(options.form&&!legalReadiness(fields).complete)throw Error('Public contact form refused: legal information is incomplete.');
+ if(options.form&&!contactFormAllowed(fields,options.ownerLegalWaiver))throw Error('Public contact form refused: legal information is incomplete.');
  const en=lang==='en',ready=legalReadiness(fields),mail='<a href="mailto:'+esc(contact)+'">'+esc(contact)+'</a>';
  const p=(fr,english)=>'<p>'+(en?english:fr)+'</p>';
  return '<main class="policy" id="main" tabindex="-1"><div class="tag">'+(en?'TRANSPARENCY':'TRANSPARENCE')+'</div><h1>'+(en?'Privacy and personal data':'Confidentialité et données personnelles')+'</h1>'+banner(lang,ready)+

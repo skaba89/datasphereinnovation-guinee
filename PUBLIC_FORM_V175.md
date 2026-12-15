@@ -11,6 +11,12 @@ Le formulaire public est **prêt mais verrouillé**. Il n'apparaît sur la vitri
 > le formulaire complet V175 par sa route par défaut (`DSIG_CONTACT_SHORT_FORM` n'est pas nécessaire).
 > Les demandes rejoignent le CRM DSIG par le transfert chiffré V273 (voir `CONTACT_SERVICE_V174.md`), testé de bout en bout.
 
+> **V366 (15/12/2026).** Le propriétaire a décidé d'ouvrir le formulaire avant l'avis juridique externe. La construction
+> `enabled` accepte `--build-arg DSIG_PUBLIC_LEGAL_WAIVER=owner` (`--owner-legal-waiver`), qui ne couvre que le cadre
+> juridique applicable et l'autorité de contrôle : tout autre champ manquant fait toujours échouer la construction.
+> Les deux champs restent affichés « Non publié » ; l'image porte l'étiquette `com.dsig.public.legal_waiver=owner`,
+> et `public-release-gate.mjs` exige toujours la dérogation nominative dans le registre privé. Ce n'est pas un avis juridique.
+
 ## Construction
 
 ```bash

@@ -2,14 +2,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {legalReadiness,approvedContact} from './legal-content.mjs';
+import {legalReadiness,approvedContact,ownerWaivableLegalIds} from './legal-content.mjs';
 export const required=['ci_exact_sha','commercial_contact','legal_privacy_review','dns_proxy_review','rec_isolation','rollback_plan','owner_approval'];
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const own=(v,k)=>object(v)&&Object.hasOwn(v,k);
 const value=s=>typeof s==='string'&&s.trim().length>=3&&!/^(todo|tbd|pending|example|placeholder|a confirmer|à confirmer|non validé)$/i.test(s.trim());
 // Only external legal conclusions can be waived, never a company fact. The fields stay empty and the
 // website keeps stating that they are not validated; the contact form is still refused at build time.
-export const waivable=Object.freeze(['applicable_law','supervisory_authority']);
+export const waivable=ownerWaivableLegalIds;
 // Decision of the owner to publish before the external legal advice (V359). It is not a legal validation.
 export function ownerWaiver(record,legal){
  const waiver=own(record,'legal_waiver')?record.legal_waiver:null,missing=legal?.missing;
