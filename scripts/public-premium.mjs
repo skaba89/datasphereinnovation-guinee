@@ -1,4 +1,4 @@
-// V363: one design for the whole public website (home, expertise, sectors, offers, legal pages, 404).
+// V363, V364: one design for the whole public website (home, expertise, sectors, offers, legal pages, 404).
 // Applied last (build option "design"), on an export that already went through applySignature(). It keeps the addresses, the search
 // data, the legal texts and the wording already approved: it changes the layout, and the few texts listed in `texts`.
 import fs from 'node:fs';
@@ -6,7 +6,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {approvedContact,legalPaths} from './legal-content.mjs';
 import {copy} from './public-signature.mjs';
-import {homeScene,scenes} from './public-scenes.mjs';
+import {expertisePhoto,licences,offerPhoto,photo,photos,sectorPhoto} from './public-photos.mjs';
 
 const origin='https://dsig-consulting.com';
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -21,7 +21,7 @@ export const texts=Object.freeze({
   // The company is registered: it is no longer described as a project.
   company:['est un projet d’entreprise technologique fondé sur une conviction','est une entreprise technologique fondée sur une conviction'],
   menu:'Menu',services:'Offres',allServices:'Toutes les offres',sectors:'Secteurs',allSectors:'Tous les secteurs',expertise:'Expertises',about:'À propos',contact:'Parlons de votre projet',main:'Navigation principale',crumbs:'Fil d’Ariane',
-  scene:'Illustration : un camion minier porte trois identifiants différents, un par service, et un seul numéro relié, V-012.',caption:'Illustration d’un exemple fictif : un camion, trois identifiants.',seeExample:'Voir l’exemple',
+  scene:'Exemple fictif : le même camion porte trois identifiants différents, un par service, reliés au seul numéro V-012.',caption:'Exemple fictif : un camion, trois identifiants',credits:'Photos d’illustration et crédits',seeExample:'Voir l’exemple',
   board:['Ce que l’équipe verrait','Coût par véhicule, réparti par poste. Longueurs fictives, pour illustrer.',['Carburant','Entretien','Amortissement'],'V-012 ressort : son entretien pèse plus que celui des autres véhicules.','Diagramme fictif : coût de cinq véhicules réparti entre carburant, entretien et amortissement. V-012 est le plus coûteux, surtout en entretien.'],
   sectorsTitle:'Votre secteur, ses contraintes réelles',sectorsText:'Connectivité limitée, sites éloignés, outils qui ne se parlent pas : nous partons du terrain.',
   method:'Comment nous travaillons',index:'Toutes nos expertises',techs:'Technologies que nous utilisons',modes:'Trois façons de travailler ensemble',
@@ -31,7 +31,7 @@ export const texts=Object.freeze({
  en:{title:'DSIG | Data & AI, systems architecture and software in Guinea',description:'Data & AI consulting, systems architecture and business software for companies and institutions in Guinea. Based in Conakry, connected with France.',
   company:['is a technology company project founded on the belief','is a technology company founded on the belief'],
   menu:'Menu',services:'Services',allServices:'All services',sectors:'Industries',allSectors:'All industries',expertise:'Expertise',about:'About',contact:'Discuss your project',main:'Main navigation',crumbs:'Breadcrumb',
-  scene:'Illustration: a mining truck carries three different identifiers, one per department, and one connected number, V-012.',caption:'Illustration of a fictitious example: one truck, three identifiers.',seeExample:'See the example',
+  scene:'Fictitious example: the same truck carries three different identifiers, one per department, connected to the single number V-012.',caption:'Fictitious example: one truck, three identifiers',credits:'Illustrative photos and credits',seeExample:'See the example',
   board:['What the team would see','Cost per vehicle, split by item. Fictitious lengths, for illustration.',['Fuel','Maintenance','Depreciation'],'V-012 stands out: its maintenance weighs more than on the other vehicles.','Fictitious chart: cost of five vehicles split between fuel, maintenance and depreciation. V-012 costs the most, mainly in maintenance.'],
   sectorsTitle:'Your industry, its real constraints',sectorsText:'Limited connectivity, remote sites, tools that do not talk to each other: we start from the field.',
   method:'How we work',index:'All our expertise',techs:'Technologies we use',modes:'Three ways to work together',
@@ -39,11 +39,7 @@ export const texts=Object.freeze({
   band:['Discuss your project','Tell us about your organisation and your needs in a few lines.','Email DSIG'],legal:'Legal notice',privacy:'Privacy',company2:'Company',founder:'Founder’s experience',approach:'Method',careers:'Careers',top:'Back to top',tagline:'Conakry, Guinea · France',
   lost:['Page not found','This page does not exist or its address has changed.','Back to home','See industries','Email DSIG']}
 });
-// One landscape per page, chosen from the subject.
-const sectorScene={transport:'route',logistique:'port','transport-logistique':'entrepot',mines:'mines',industrie:'usine','btp-infrastructures':'chantier','energie-environnement':'energie',agriculture:'champs','commerce-distribution':'commerce','finance-comptabilite':'ville',banques:'banque',immobilier:'maisons','services-entreprises':'bureaux',telecoms:'telecoms',administrations:'institution',education:'ecole',sante:'hopital',culture:'culture'};
-const groupScene=['donnees','ville','banque','bureaux','telecoms','port'];
-const offerScene={'conseil-audit':'donnees',regie:'bureaux',forfait:'chantier',saas:'usine',formation:'ecole'};
-const img=(name,extra='')=>'<img src="/paysage-'+name+'.svg" width="1600" height="480" alt=""'+extra+'>';
+const tile='(max-width:560px) 112px,(max-width:1020px) 50vw,430px';
 
 // Content read from the export, so that this design never duplicates it.
 function readModel(html,lang){
@@ -68,12 +64,12 @@ function footer(t,lang,m,isHome){
  return '<footer class="end"><div class="end-in"><div class="who"><img src="/dsig-mark.svg" width="124" height="50" alt="DSIG" loading="lazy"><p>DataSphere Innovation Guinée<br>DSIG-CONSULTING SARL</p><p>'+t.tagline+'</p><a href="mailto:'+approvedContact+'">'+approvedContact+'</a></div>'+
   list(t.expertise,m.groups.map(g=>[at('services'),g.name]))+list(t.sectors,[['mines'],['transport'],['logistique'],['energie-environnement'],['administrations'],['banques']].map(([slug])=>{const i=m.families.flatMap(f=>f.items).find(x=>x.href.endsWith('-'+slug+'.html'));return [i.href,i.label];}).concat([[m.allSectors,t.allSectors]]))+
   list(t.services,[...m.offers.map(o=>[o.href,o.name])])+list(t.company2,[[at('apropos'),t.about],[at('approche'),t.approach],[at('references'),t.founder],[at('carriere'),t.careers],[at('contact'),'Contact']])+
-  '<p class="small">© 2026 DataSphere Innovation Guinée <a href="'+legalPaths[lang].legal+'">'+t.legal+'</a> <a href="'+legalPaths[lang].privacy+'">'+t.privacy+'</a> <a href="#page">'+t.top+'</a></p></div></footer>';
+  '<p class="small">© 2026 DataSphere Innovation Guinée <a href="'+legalPaths[lang].legal+'">'+t.legal+'</a> <a href="'+legalPaths[lang].privacy+'">'+t.privacy+'</a> <a href="/credits-photos.html">'+t.credits+'</a> <a href="#page">'+t.top+'</a></p></div></footer>';
 }
 // Open by default; the script folds these lists on small screens only.
 const fold=(name,body)=>'<details class="fold" open><summary><h3>'+name+'</h3></summary>'+body+'</details>';
 const contactBand=(t,subject)=>'<section class="ask" aria-labelledby="ask-title"><div class="in"><h2 id="ask-title">'+t.band[0]+'</h2><p>'+t.band[1]+'</p><a class="btn dark" href="mailto:'+approvedContact+'?subject='+encodeURIComponent(subject)+'">'+t.band[2]+'</a></div></section>';
-const pageHero=(t,{crumbs,kicker,title,lead,scene,action='',attrs=''})=>'<section class="lead"'+attrs+'>'+img(scene,' fetchpriority="high"')+'<div class="in">'+(crumbs?'<nav class="crumbs" aria-label="'+t.crumbs+'">'+crumbs+'</nav>':'')+'<div class="lead-text">'+(kicker?'<p class="kicker">'+kicker+'</p>':'')+title+lead+action+'</div></div></section>';
+const pageHero=(t,{crumbs,kicker,title,lead,scene,action='',attrs=''})=>'<section class="lead"'+attrs+'>'+photo(scene,'(max-width:760px) 100vw,62vw',' fetchpriority="high"')+'<div class="in">'+(crumbs?'<nav class="crumbs" aria-label="'+t.crumbs+'">'+crumbs+'</nav>':'')+'<div class="lead-text">'+(kicker?'<p class="kicker">'+kicker+'</p>':'')+title+lead+action+'</div></div></section>';
 
 // Fictitious chart: lengths only, no amount.
 function board(t){
@@ -93,13 +89,13 @@ function home(html,lang,m){
  const refList=(block)=>all(block,/<article><strong>([\s\S]*?)<\/strong><span>([\s\S]*?)<\/span><\/article>/).map(([,who,what])=>'<li><strong>'+who+'</strong><span>'+what+'</span></li>').join('');
  const [recent,older]=all(refs,/<h3 class="ref-heading">([\s\S]*?)<\/h3><div class="ref-grid[^"]*">([\s\S]*?)<\/div>/);
  return '<main id="main" tabindex="-1">'+
- '<section class="hero" id="accueil">'+homeScene(e.sources,e.one[1],t.scene)+'<div class="in"><h1>'+s.title.map(l=>'<span>'+esc(l)+'</span>').join(' ')+'</h1><p>'+esc(s.intro)+'</p><div class="go"><a class="btn" href="#contact" data-contact>'+esc(s.action)+'</a><a class="ghost" href="#exemple">'+t.seeExample+'</a></div></div><p class="caption">'+t.caption+'</p></section>'+
+ '<section class="hero" id="accueil">'+photo('accueil','(max-width:1020px) 100vw,68vw',' fetchpriority="high"')+'<div class="in"><h1>'+s.title.map(l=>'<span>'+esc(l)+'</span>').join(' ')+'</h1><p>'+esc(s.intro)+'</p><div class="go"><a class="btn" href="#contact" data-contact>'+esc(s.action)+'</a><a class="ghost" href="#exemple">'+t.seeExample+'</a></div></div><figure class="tags" role="img" aria-label="'+esc(t.scene)+'"><figcaption>'+t.caption+'</figcaption><ul>'+e.sources.map(([who,id])=>'<li><span>'+esc(who)+'</span>'+esc(id)+'</li>').join('')+'</ul><strong>'+esc(e.one[1])+'</strong></figure></section>'+
  contact+
- '<section class="in do" aria-labelledby="pillars-title"><h2 id="pillars-title">'+esc(o.title)+'</h2><div class="do-grid">'+o.entries.map(([name,about2,result,links],i)=>'<article>'+img(['donnees','ville','usine'][i],' loading="lazy"')+'<h3>'+esc(name)+'</h3><p>'+esc(about2)+'</p><p><strong>'+esc(o.result)+'</strong> '+esc(result)+'</p><ul>'+links.map(([label,href])=>'<li>'+link('/'+href+'.html',esc(label))+'</li>').join('')+'</ul></article>').join('')+'</div></section>'+
+ '<section class="in do" aria-labelledby="pillars-title"><h2 id="pillars-title">'+esc(o.title)+'</h2><div class="do-grid">'+o.entries.map(([name,about2,result,links],i)=>'<article>'+photo(['analyse','tableau','code'][i],'(max-width:760px) 90vw,430px')+'<h3>'+esc(name)+'</h3><p>'+esc(about2)+'</p><p><strong>'+esc(o.result)+'</strong> '+esc(result)+'</p><ul>'+links.map(([label,href])=>'<li>'+link('/'+href+'.html',esc(label))+'</li>').join('')+'</ul></article>').join('')+'</div></section>'+
  '<section class="night" id="exemple" aria-labelledby="example-title"><div class="in"><p class="flag">'+esc(e.flag)+'</p><h2 id="example-title">'+esc(e.title)+'</h2><p class="sub">'+esc(e.lead)+'</p><div class="case"><div class="match"><dl>'+e.sources.map(([who,id])=>'<div><dt>'+esc(who)+'</dt><dd>'+esc(id)+'</dd></div>').join('')+'</dl><p class="same"><span>'+esc(e.one[0])+'</span><strong>'+esc(e.one[1])+'</strong><span>'+esc(e.one[2])+'</span></p></div>'+board(t)+'</div>'+
   '<ol class="steps">'+e.steps.map(([name,about2])=>'<li><h3>'+esc(name)+'</h3><p>'+esc(about2)+'</p></li>').join('')+'</ol><a class="ghost" href="#contact"'+subject(e.subject)+'>'+esc(e.action)+'</a></div></section>'+
- '<section class="in places" id="secteurs"><div class="two"><h2>'+t.sectorsTitle+'</h2><p>'+t.sectorsText+'</p></div><div class="tiles">'+['mines','logistique','energie-environnement','agriculture'].map(slug=>{const i=sector(slug);return '<a href="'+i.href+'">'+img(sectorScene[slug],' loading="lazy"')+'<strong>'+i.label+'</strong></a>';}).join('')+'</div><div class="lists">'+m.families.map(f=>fold(f.name,'<ul>'+f.items.map(i=>'<li>'+link(i.href,i.label)+'</li>').join('')+'</ul>')).join('')+'</div><p>'+link(m.allSectors,t.allSectors)+'</p></section>'+
- '<section class="public" id="institutions" aria-labelledby="public-title">'+img('institution',' loading="lazy"')+'<div class="in"><h2 id="public-title">'+esc(p.title)+'</h2><p>'+esc(p.text)+'</p><ul>'+p.needs.map(([need,answer])=>'<li><strong>'+esc(need)+'</strong><span>'+esc(answer)+'</span></li>').join('')+'</ul><a class="btn dark" href="/'+p.page+'.html">'+esc(p.action)+'</a></div></section>'+
+ '<section class="in places" id="secteurs"><div class="two"><h2>'+t.sectorsTitle+'</h2><p>'+t.sectorsText+'</p></div><div class="tiles">'+['mines','logistique','energie-environnement','agriculture'].map(slug=>{const i=sector(slug);return '<a href="'+i.href+'">'+photo(sectorPhoto[slug],'(max-width:1020px) 50vw,340px')+'<strong>'+i.label+'</strong></a>';}).join('')+'</div><div class="lists">'+m.families.map(f=>fold(f.name,'<ul>'+f.items.map(i=>'<li>'+link(i.href,i.label)+'</li>').join('')+'</ul>')).join('')+'</div><p>'+link(m.allSectors,t.allSectors)+'</p></section>'+
+ '<section class="public" id="institutions" aria-labelledby="public-title">'+photo('palais','(max-width:1020px) 100vw,50vw')+'<div class="in"><h2 id="public-title">'+esc(p.title)+'</h2><p>'+esc(p.text)+'</p><ul>'+p.needs.map(([need,answer])=>'<li><strong>'+esc(need)+'</strong><span>'+esc(answer)+'</span></li>').join('')+'</ul><a class="btn dark" href="/'+p.page+'.html">'+esc(p.action)+'</a></div></section>'+
  '<section class="in" id="approche"><h2>'+t.method+'</h2><ol class="path">'+all(method,/<h3>([\s\S]*?)<\/h3><p>([\s\S]*?)<\/p>/).map(([,name,about2])=>'<li><h3>'+name+'</h3><p>'+about2+'</p></li>').join('')+'</ol></section>'+
  '<section class="pale" id="services"><div class="in"><h2>'+t.index+'</h2><div class="index" id="expertise-groups">'+m.groups.map(g=>fold(g.name,'<ul>'+g.items.map(i=>'<li>'+link(i.href,i.name)+'</li>').join('')+'</ul>')).join('')+'</div>'+
   '<details class="tech" id="technologies"><summary>'+t.techs+'</summary><dl>'+all(tech,/<h3>([\s\S]*?)<\/h3><p class="public-tech-benefit">([\s\S]*?)<\/p><p>([\s\S]*?)<\/p>/).map(([,name,why,list])=>'<div><dt>'+name+'</dt><dd>'+why+'<br>'+list+'</dd></div>').join('')+'</dl><p>'+one(tech,/<p class="footnote">([\s\S]*?)<\/p>/,'technology note')[1]+'</p></details></div></section>'+
@@ -118,29 +114,36 @@ function expertise(html,t,lang,m,name){
  const button=one(main,/<a class="btn" id="expertise-contact" href="([^"]+)"/,'contact link')[1];
  const rest=main.slice(main.indexOf('</p>',main.lastIndexOf('<p><a href="mailto:'))+4,main.lastIndexOf('</main>')),where=m.links.get(href)??[],home2=lang==='fr'?'/':'/en.html';
  if(heads.length!==3||notes.length!==2)fail('expertise layout '+name);
- return '<main id="expertise-detail" tabindex="-1">'+pageHero(t,{crumbs:'<a href="'+home2+'">'+(lang==='fr'?'Accueil':'Home')+'</a> / <a href="'+home2+'#services">'+t.expertise+'</a> / <span aria-current="page">'+title+'</span>',kicker:m.groups[g].name,title:'<h1 id="name">'+title+'</h1>',lead:'<p id="description">'+get('description')+'</p>',scene:groupScene[g],action:'<a class="btn" id="expertise-contact" href="'+button+'">'+t.contact+'</a>'})+
+ return '<main id="expertise-detail" tabindex="-1">'+pageHero(t,{crumbs:'<a href="'+home2+'">'+(lang==='fr'?'Accueil':'Home')+'</a> / <a href="'+home2+'#services">'+t.expertise+'</a> / <span aria-current="page">'+title+'</span>',kicker:m.groups[g].name,title:'<h1 id="name">'+title+'</h1>',lead:'<p id="description">'+get('description')+'</p>',scene:expertisePhoto[name.replace(/^expertise-(?:en-)?|\.html$/g,'')]??fail('no photograph for '+name),action:'<a class="btn" id="expertise-contact" href="'+button+'">'+t.contact+'</a>'})+
   '<section class="in goal"><div><h2>'+heads[0]+'</h2><p id="benefit">'+get('benefit')+'</p></div><div><h2>'+heads[1]+'</h2><p id="scope">'+get('scope')+'</p></div><div><h2>'+heads[2]+'</h2><p id="deliverables">'+get('deliverables')+'</p></div><p class="fine">'+notes.join('<br>')+'</p></section>'+
   (rest.trim()?'<div class="in body">'+rest+'</div>':'')+
   '<section class="pale"><div class="in near"><div><h2>'+t.near+'</h2><ul>'+m.groups[g].items.filter(i=>i.href!==href).map(i=>'<li><a href="'+i.href+'">'+i.name+'</a><span>'+i.about+'</span></li>').join('')+'</ul></div>'+(where.length?'<div><h2>'+t.where+'</h2><ul>'+where.map(i=>'<li><a href="'+i.href+'">'+i.label+'</a></li>').join('')+'</ul></div>':'')+'</div></section></main>';
 }
-// Sector, service and directory pages: the introduction becomes the landscape, the rest keeps its markup.
+// Sector, service and directory pages: the introduction opens on a photograph, the rest keeps its markup.
 function editorial(html,t,lang,m,name){
  const main=one(html,/<main[\s\S]*<\/main>/,'main')[0],intro=one(main,/<div class="sector-intro">(?:<span class="tag">([\s\S]*?)<\/span>)?(<h1[\s\S]*?<\/h1>)(<p>[\s\S]*?<\/p>)<\/div>/,'introduction '+name);
  const crumbs=main.match(/<nav class="sector-breadcrumb"[^>]*>([\s\S]*?)<\/nav>/),slug=name.replace(/^(?:secteurs|sectors|offres|offers)-?/,'').replace('.html',''),offer=/^off/.test(name);
- const scene=slug?(offer?offerScene:sectorScene)[slug]??fail('no landscape for '+name):offer?'chantier':'route';
+ const scene=slug?(offer?offerPhoto:sectorPhoto)[slug]??fail('no photograph for '+name):offer?'conference':'marche';
  let rest=main.slice(main.indexOf('>')+1,main.lastIndexOf('</main>')).replace(intro[0],'').replace(crumbs?.[0]??'','').replaceAll(/<span class="tag">0\d<\/span>/g,'');
- // Each industry card opens on its own landscape.
- if(!slug&&!offer)rest=rest.replace(/<article><h3><a href="\/(?:secteurs|sectors)-([a-z-]+)\.html">/g,(a,x)=>a.replace('<h3>',img(sectorScene[x]??fail('no landscape for '+x),' loading="lazy"')+'<h3>'));
- if(!slug&&offer)rest=rest.replace(/<article>(<h2><a href="\/(?:offres|offers)-([a-z-]+)\.html">)/g,(a,b,x)=>'<article>'+img(offerScene[x]??fail('no landscape for '+x),' loading="lazy"')+b);
+ // Each industry card opens on its own photograph.
+ if(!slug&&!offer)rest=rest.replace(/<article><h3><a href="\/(?:secteurs|sectors)-([a-z-]+)\.html">/g,(a,x)=>a.replace('<h3>',photo(sectorPhoto[x]??fail('no photograph for '+x),tile)+'<h3>'));
+ if(!slug&&offer)rest=rest.replace(/<article>(<h2><a href="\/(?:offres|offers)-([a-z-]+)\.html">)/g,(a,b,x)=>'<article>'+photo(offerPhoto[x]??fail('no photograph for '+x),tile)+b);
  // Industry pages end on the same contact band as the others, in place of their single email button.
  if(slug&&!offer)rest=rest.replace(/<p><a class="btn" href="mailto:[^"]*">[^<]*<\/a><\/p>/,'');
  const subject=text(intro[2]).replaceAll('&amp;','&');
  return '<main id="main" tabindex="-1">'+pageHero(t,{crumbs:crumbs?.[1],title:intro[2],lead:intro[3],scene})+'<div class="in body'+(slug?' detail':' directory')+'">'+rest+'</div></main>'+(/<a class="btn"[^>]*href="mailto/.test(rest)?'':contactBand(t,subject));
 }
+const shell=(t,m,title,alternate,main)=>'<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+' | DSIG</title><meta name="robots" content="noindex,nofollow"><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/premium"></head><body id="page"><a class="skip-link" href="#main">Aller au contenu</a>'+header(t,'fr',m,alternate)+main+footer(t,'fr',m,false)+'<script defer src="/public-menu.js"></script></body></html>';
 function page404(t,m){
- const en=texts.en,[title,about,back,sectors,mail]=t.lost;
- return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+' | DSIG</title><meta name="robots" content="noindex,nofollow"><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/premium"></head><body id="page"><a class="skip-link" href="#main">Aller au contenu</a>'+header(t,'fr',m,'/en.html')+
-  '<main id="main" tabindex="-1"><section class="lead lost">'+img('route',' fetchpriority="high"')+'<div class="in"><div class="lead-text"><h1>'+title+'</h1><p>'+about+'</p><div class="go"><a class="btn" href="/">'+back+'</a><a class="ghost" href="'+m.allSectors+'">'+sectors+'</a></div><p lang="en">'+en.lost[1]+' <a href="/en.html">'+en.lost[2]+'</a></p></div></div></section></main>'+footer(t,'fr',m,false)+'<script defer src="/public-menu.js"></script></body></html>';
+ const en=texts.en,[title,about,back,sectors]=t.lost;
+ return shell(t,m,title,'/en.html','<main id="main" tabindex="-1"><section class="lead lost">'+photo('route','(max-width:760px) 100vw,62vw',' fetchpriority="high"')+'<div class="in"><div class="lead-text"><h1>'+title+'</h1><p>'+about+'</p><div class="go"><a class="btn" href="/">'+back+'</a><a class="ghost" href="'+m.allSectors+'">'+sectors+'</a></div><p lang="en">'+en.lost[1]+' <a href="/en.html">'+en.lost[2]+'</a></p></div></div></section></main>');
+}
+// Attribution required by several licences, and a plain statement of what these photographs are not. Not indexed.
+function creditsPage(t,m){
+ const link=(href,label)=>href?'<a href="'+esc(href)+'">'+esc(label)+'</a>':esc(label);
+ return shell(t,m,'Photos d’illustration et crédits','/en.html','<main id="main" tabindex="-1" class="in credits"><h1>Photos d’illustration et crédits</h1><p>Les photographies de ce site illustrent des sujets. Elles ne montrent ni des clients, ni des réalisations, ni l’équipe de DSIG. Les personnes, entreprises et institutions visibles ne sont pas associées à DSIG. Les images ont été recadrées et leurs couleurs ajustées ; les marques visibles sur le camion de l’accueil ont été effacées.</p>'+
+  '<p lang="en">The photographs on this website illustrate subjects. They do not show clients, projects or the team of DSIG. The people, companies and institutions shown are not associated with DSIG. The images were cropped and toned; the marks visible on the truck of the home page were removed.</p><ul>'+
+  Object.entries(photos).map(([name,[,author,licence,source,page,title]])=>'<li>'+photo(name,'112px')+'<p><strong>'+esc(author)+'</strong>'+(title?'<span>'+esc(title)+'</span>':'')+link(page,source)+', '+link(licences[licence][1],licences[licence][0])+'</p></li>').join('')+'</ul></main>');
 }
 export function applyPremium(out){
  const read=name=>fs.readFileSync(path.join(out,name),'utf8'),write=(name,body)=>fs.writeFileSync(path.join(out,name),body),models={};
@@ -172,8 +175,8 @@ export function applyPremium(out){
   const body=header(t,lang,m,alternate)+main+(/^expertise-/.test(name)?contactBand(t,text(one(main,/<h1[^>]*>([\s\S]*?)<\/h1>/,'title')[1]).replaceAll('&amp;','&')):'')+footer(t,lang,m,isHome);
   write(name,head+'<body id="page"'+(isHome?' class="home"':'')+'>'+skip+body+'<script defer src="/public-menu.js"></script>'+(isHome?'<script defer src="/public-premium.js"></script>':'')+(form?'<script defer src="/public-signature.js"></script>':'')+'</body></html>\n');
  }
- write(sheet,css);write('public-premium.js','if(matchMedia("(max-width:760px)").matches)for(const d of document.querySelectorAll(".fold"))d.open=false;\n');write('404.html',page404(texts.fr,models.fr).replace('href="/premium"','href="/'+sheet+'"'));
- for(const [name,draw] of Object.entries(scenes))if(name!=='accueil')write('paysage-'+name+'.svg',draw());
+ write(sheet,css);write('public-premium.js','if(matchMedia("(max-width:760px)").matches)for(const d of document.querySelectorAll(".fold"))d.open=false;\n');for(const [name,page] of [['404.html',page404],['credits-photos.html',creditsPage]])write(name,page(texts.fr,models.fr).replace('href="/premium"','href="/'+sheet+'"'));
+ for(const name of Object.keys(photos))for(const width of [1600,800])fs.copyFileSync(new URL('../deploy/public/assets/photos/'+name+'-'+width+'.webp',import.meta.url),path.join(out,'photo-'+name+'-'+width+'.webp'));
  for(const name of ['archivo.woff2','archivo-licence.txt','partage.png'])fs.copyFileSync(new URL('../deploy/public/assets/'+name,import.meta.url),path.join(out,name));
  // Files that no page requests any more.
  for(const name of fs.readdirSync(out).filter(f=>/^public-[a-f0-9]{16}\.css$/.test(f)&&f!==sheet))fs.unlinkSync(path.join(out,name));

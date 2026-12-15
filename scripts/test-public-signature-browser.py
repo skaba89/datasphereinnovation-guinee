@@ -219,8 +219,8 @@ class SignatureTests(unittest.TestCase):
                     page = self.open(path, width)
                     page.set_viewport_size({'width': width, 'height': height})
                     hits = page.evaluate('''() => {const ranges=[...document.querySelectorAll('.hero h1 span,.hero .in>p,.hero .go a')].flatMap(e=>{const r=document.createRange();r.selectNodeContents(e);return [...r.getClientRects()]});
-                        const labels=[...document.querySelectorAll('.hero-scene g[class^=tags] rect,.hero-scene g[class^=tags] path')].filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect());
-                        if(labels.length!==6)throw Error('labels: '+labels.length);
+                        const labels=[...document.querySelectorAll('.tags li,.tags strong,.tags figcaption')].filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect());
+                        if(labels.length!==5)throw Error('labels: '+labels.length);
                         const cut=labels.filter(l=>l.left<0||l.right>innerWidth).length;
                         return cut+ranges.filter(a=>labels.some(b=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom)).length}''')
                     self.assertEqual(hits, 0)
