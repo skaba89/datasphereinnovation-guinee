@@ -25,8 +25,11 @@ try{
  // The option needs the premium design, and only known variants.
  assert.throws(()=>build(path.join(root,'r1'),approvedContact,{publishBlog:false,signature:true,collection:true}),/requires the website design/);
  assert.throws(()=>build(path.join(root,'r2'),approvedContact,{...options,collection:true,collectionVariant:'z'}),/requires the website design/);
- // Production build unchanged until the owner enables the option.
- assert(!read('.', 'Dockerfile.public').includes('--collection'),'collection design must stay opt-in');
+ // Enabled by the owner (V365): the published build uses the collection, never with a preview, and the image holds its stylesheet.
+ {const docker=read('.', 'Dockerfile.public'),builds=docker.split('\n').filter(l=>l.includes('build-public-site.mjs /public'));
+  assert.equal(builds.filter(l=>l.includes('--collection')).length,1,'the published build enables the collection once');
+  assert(builds.every(l=>!l.includes('--collection')||(l.includes('--design')&&!l.includes('--form')&&!l.includes('--catalogue-preview'))),'collection only with the design, without form or preview');
+  assert(/^COPY [^\n]*scripts\/public-collection\.css/m.test(docker),'the image must copy the collection stylesheet');}
 
  // 1. Addresses: every page kept, eight new indexable pages, nothing else.
  const added=Object.values(collectionPages).flatMap(p=>[p.expertise,p.about,p.contact,p.catalogue]);
