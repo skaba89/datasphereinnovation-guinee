@@ -36,12 +36,12 @@ Les trois variantes et la finale sont le **même HTML exécuté**, avec une feui
 | Comparaison des quatre hero | `comparaison-variantes.webp` |
 
 **Proposition finale** : structure blanche et aérée de A, header, boutons et appel à l'action violets de B,
-photographie authentique de Conakry et liseré tissé discret de C.
+photographie moderne sous licence et liseré tissé discret de C.
 
 ## 3. Ce qui change (option `--collection`)
 
 ### Accueil en cinq sections
-1. **Hero** deux colonnes : sur-titre, « Accélérez votre transformation numérique. », description, « Parlons de votre projet » → page Contact, « Découvrir nos solutions » → catalogue ; photo du Palais du Peuple de Conakry, traitement violet discret, légende de lieu.
+1. **Hero** deux colonnes : sur-titre, « Accélérez votre transformation numérique. », description, « Parlons de votre projet » → page Contact, « Découvrir nos solutions » → catalogue ; photo moderne de travail sur données (`analyse`, Matthew Henry, licence Burst, déjà au registre `public-photos.mjs`), traitement violet discret, sans légende de lieu car la photo n'a pas été prise en Guinée et ne montre ni DSIG ni un client. Choix demandé après revue : la photo du Palais du Peuple était jugée datée.
 2. **Expertises** : quatre cartes (Data & IA, Conseil & transformation, Développement & logiciels métiers, Appels d'offres & marchés) liées à leurs pages existantes + « Voir toutes nos expertises ».
 3. **Logiciels métiers** : sans produit approuvé, trois familles de solutions (mines, éducation, finance) sans annonce de disponibilité ; dès qu'un produit est approuvé, jusqu'à trois produits approuvés. Bouton « Explorer toutes nos solutions ».
 4. **Notre différence et secteurs** : trois arguments, six secteurs en pastilles (institutions publiques, mines et industries, entreprises, éducation, santé, agriculture). Pas de « Ils nous font confiance ».
@@ -149,7 +149,7 @@ DSIG_CHROMIUM=/chemin/chrome node scripts/build-catalogue-pdf.mjs /tmp/catalogue
 
 Décisions attendues du responsable, **dans cet ordre** :
 1. Choisir la variante (finale proposée) et valider les textes du brief tels qu'intégrés.
-2. Valider l'usage de la photo du Palais du Peuple en visuel principal (licence CC BY 2.5, crédit sur `credits-photos.html` ; photo ancienne et de résolution modeste : une photographie professionnelle récente de Conakry, avec cession de droits, serait préférable).
+2. Valider la photo du hero (`analyse`, licence Burst, crédit sur `credits-photos.html`). Elle n'a pas été prise en Guinée : une photographie professionnelle récente réalisée à Conakry, avec cession de droits, renforcerait l'ancrage local. Il suffira alors de l'ajouter au registre et de changer `heroPhoto` dans `scripts/public-collection.mjs`. La couverture du PDF garde la photo du Palais du Peuple.
 3. Fournir l'URL LinkedIn officielle (non affichée tant qu'elle n'est pas fournie).
 4. Pour chaque produit à publier : enregistrement complet dans `product-approvals.mjs` (approbateur, date, statut), logo officiel et captures réelles anonymisées si souhaitées. Rien n'a été approuvé ici.
 5. Revue sur appareils réels (Android d'entrée de gamme, connexion 3G) et lecteur d'écran.
