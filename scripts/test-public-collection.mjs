@@ -1,12 +1,12 @@
 // V365 DSIG Software Collection: same addresses plus eight pages, five homepage sections, the product gate untouched,
-// no third party, no form, every internal link resolves, design tokens meet WCAG AA contrast.
+// no third party, no form unless the legal gate passed (then on the contact pages only), every internal link resolves, design tokens meet WCAG AA contrast.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {gzipSync} from 'node:zlib';
 import {build} from './build-public-site.mjs';
-import {approvedContact} from './legal-content.mjs';
+import {approvedContact,legalFields,legalReadiness} from './legal-content.mjs';
 import {products} from './product-content.mjs';
 import {productApprovals} from './product-approvals.mjs';
 import {contrastRatio} from './public-palettes.mjs';
@@ -27,8 +27,9 @@ try{
  assert.throws(()=>build(path.join(root,'r2'),approvedContact,{...options,collection:true,collectionVariant:'z'}),/requires the website design/);
  // Enabled by the owner (V365): the published build uses the collection, never with a preview, and the image holds its stylesheet.
  {const docker=read('.', 'Dockerfile.public'),builds=docker.split('\n').filter(l=>l.includes('build-public-site.mjs /public'));
-  assert.equal(builds.filter(l=>l.includes('--collection')).length,1,'the published build enables the collection once');
-  assert(builds.every(l=>!l.includes('--collection')||(l.includes('--design')&&!l.includes('--form')&&!l.includes('--catalogue-preview'))),'collection only with the design, without form or preview');
+  assert.equal(builds.filter(l=>l.includes('--collection')&&!l.includes('--form')).length,1,'the default published build enables the collection once');
+  assert.equal(builds.filter(l=>l.includes('--collection')&&l.includes('--form')).length,1,'the form build (legal gate) uses the collection too');
+  assert(builds.every(l=>l.includes('--collection')&&l.includes('--design')&&!l.includes('--catalogue-preview')),'every published build: collection and design, never a preview');
   assert(/^COPY [^\n]*scripts\/public-collection\.css/m.test(docker),'the image must copy the collection stylesheet');}
 
  // 1. Addresses: every page kept, eight new indexable pages, nothing else.
@@ -148,5 +149,39 @@ try{
  }
  const approvedPdf=catalogueHtml(after,'fr',{mode:'public',records:approved});
  assert(approvedPdf.includes('>Kora Finance<')&&!approvedPdf.includes('>MineFleet360<'));
+ // 9. Contact form (V175) with the collection: refused while the real legal data is incomplete;
+ //    with test-only validated data, rendered on the two contact pages only, the home pages keep the email contact.
+ if(!legalReadiness().complete)assert.throws(()=>build(path.join(root,'form-refused'),approvedContact,{...options,collection:true,form:true}),/legal information is incomplete/);
+ assert.throws(()=>build(path.join(root,'form-no-collection'),approvedContact,{...options,form:true,fields:legalFields.map(f=>({...f,value:'Valeur de recette '+f.id,confirmed:true,source:'Pièce de recette',validatedBy:'Validateur de recette'}))}),/no public contact form/);
+ {
+  const validated=legalFields.map(f=>({...f,value:'Valeur de recette '+f.id,confirmed:true,source:'Pièce de recette',validatedBy:'Validateur de recette'}));
+  const withForm=path.join(root,'form');
+  build(withForm,approvedContact,{...options,collection:true,form:true,fields:validated});
+  assert.deepEqual(pages(withForm),pages(after),'same pages with the form');
+  const formPages=pages(withForm).filter(name=>/<form\b|<textarea\b|public-contact\.js/.test(read(withForm,name)));
+  assert.deepEqual(formPages,[collectionPages.en.contact.slice(1),collectionPages.fr.contact.slice(1)].sort(),'form on the contact pages only');
+  for(const lang of ['fr','en']){
+   const html=read(withForm,collectionPages[lang].contact.slice(1)),form=(html.match(/<form id="request"[\s\S]*?<\/form>/)??assert.fail(lang+': form'))[0];
+   assert.equal((html.match(/<form\b/g)??[]).length,1);
+   assert(html.includes('<section class="sig-contact cx-with-form" id="contact" aria-labelledby="contact-title">'));
+   assert(form.includes('action="/api/contact"')&&form.includes('method="post"'));
+   for(const name of ['nom','org','email','besoin','solution','message','consent','website'])assert(form.includes('name="'+name+'"'),lang+': '+name);
+   assert(!/type="(?:file|tel)"|WhatsApp/i.test(form),lang+': no file or phone field');
+   assert(form.includes('class="request-honeypot" aria-hidden="true"')&&/<button class="btn" type="submit" disabled>/.test(form));
+   assert(form.includes('href="'+(lang==='en'?'/privacy-en.html':'/confidentialite.html')+'"'),lang+': privacy notice link');
+   assert(html.includes('href="mailto:'+approvedContact+'"'),lang+': email fallback');
+   assert(html.includes('<script defer src="/public-contact.js"></script>'));
+   assert(!/ on[a-z]+=|style="|<script>/.test(html),lang+': CSP-safe page');
+   assert(html.includes('<h2 id="contact-title">'+collectionText[lang].nav.contact+'</h2><p>'+collectionText[lang].cta.lead+'</p>'),lang+': intro no longer says email only');
+   const home=read(withForm,lang==='fr'?'index.html':'en.html');
+   assert(!/<form\b|public-contact\.js/.test(home)&&home.includes('<section class="sig-contact sig-by-mail" id="contact"'),lang+': home keeps the email contact');
+  }
+  const script=read(withForm,'public-contact.js');
+  assert(script.includes("fetch('/api/contact'")&&script.includes("credentials:'omit'")&&!/https?:\/\//.test(script));
+  assert(read(withForm,'confidentialite.html').includes('Formulaire de contact')&&read(withForm,'privacy-en.html').includes('Contact form'));
+  assert(!read(after,'confidentialite.html').includes('Formulaire de contact')&&!fs.existsSync(path.join(after,'public-contact.js')),'default build: no form, no script');
+  // Offer pages keep their email links (no prefilled form on the home page any more).
+  assert(!/#request"/.test(pages(withForm).map(n=>read(withForm,n)).join('')),'no link to a missing form anchor');
+ }
  console.log('Public collection design: '+pages(after).length+' pages, '+added.length+' new, product gate and links verified.');
 }finally{fs.rmSync(root,{recursive:true,force:true});}

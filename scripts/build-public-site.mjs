@@ -351,7 +351,9 @@ export function build(out,contact,options={}){
  if(typeof design!=='boolean'||(design&&!signature))throw Error('The website design requires the institutional home page.');
  const collection=options.collection??false,collectionVariant=options.collectionVariant??'final';
  if(typeof collection!=='boolean'||(collection&&!design)||!collectionVariants.includes(collectionVariant))throw Error('The collection design requires the website design.');
- if(signature&&form)throw Error('The institutional home page has no public contact form.');
+ // V365: with the collection design, the form lives on the contact pages only; the home pages keep the email contact.
+ if(signature&&form&&!collection)throw Error('The institutional home page has no public contact form.');
+ const homeForm=form&&!signature;
  if(typeof publishBlog!=='boolean')throw Error('Invalid blog publication mode');
  if(options.customPalette!==undefined&&options.palette!==undefined)throw Error('Select one public palette source');
  const palette=options.customPalette!==undefined?requireCustomPalette(options.customPalette):(options.palette??defaultPalette);
@@ -536,8 +538,8 @@ export function build(out,contact,options={}){
    .replace('In the test environment, use fictitious data without CVs or personal documents.','Do not send CVs or personal documents during initial contact.')
    .replace('<small>Coordonnées commerciales définitives à confirmer.</small>','')
    .replace('<small>Final commercial contact details to be confirmed.</small>','')
-   .replace(/<form id="request">[\s\S]*?<\/form>/,form?publicForm(lang,contact):'<div class="contact-public"><p>'+(english?'Contact our team by email. Do not send sensitive information.':'Contactez notre équipe par e-mail. Ne transmettez pas de données sensibles.')+'</p><a class="btn" href="mailto:'+esc(contact)+'">'+esc(contact)+'</a></div>')
-   .replace('<script src="expertise.js"></script>','').replace('<script src="app.js"></script>','<script src="public-menu.js"></script>'+(form?'<script defer src="public-contact.js"></script>':''))
+   .replace(/<form id="request">[\s\S]*?<\/form>/,homeForm?publicForm(lang,contact):'<div class="contact-public"><p>'+(english?'Contact our team by email. Do not send sensitive information.':'Contactez notre équipe par e-mail. Ne transmettez pas de données sensibles.')+'</p><a class="btn" href="mailto:'+esc(contact)+'">'+esc(contact)+'</a></div>')
+   .replace('<script src="expertise.js"></script>','').replace('<script src="app.js"></script>','<script src="public-menu.js"></script>'+(homeForm?'<script defer src="public-contact.js"></script>':''))
    .replace('<a href="#offres">'+(english?'Our services':'Nos offres')+'</a>','<a href="'+offerPath(lang)+'">'+(english?'Our services':'Nos offres')+'</a>')
    .replace('</nav>','<a href="'+offerPath(lang,'saas')+'">'+(english?'Solutions':'Solutions')+'</a>'+sectorDropdown+'<a href="'+blogPath(lang)+'">Blog</a><a href="'+home(english?'fr':'en')+'" hreflang="'+(english?'fr':'en')+'">'+(english?'Français':'English')+'</a></nav>')
    .replaceAll('href="index.html','href="/');
@@ -563,7 +565,7 @@ export function build(out,contact,options={}){
  }
  if(publishBlog)buildBlog(out,contact,blogEditorial);
  buildSectors(out,contact,sectorEditorial);
- buildOffers(out,contact,offerEditorial,solutionEditorial,catalogue,form);
+ buildOffers(out,contact,offerEditorial,solutionEditorial,catalogue,homeForm);
  buildProducts(out,contact,catalogue);
  if(seoEditorial!==null)for(const [route,copy] of Object.entries(seoEditorial)){
   if(!publishBlog&&/^\/blog(?:-[a-z0-9-]+)?\.html$/.test(route))continue;
@@ -585,7 +587,7 @@ export function build(out,contact,options={}){
  if(signature)applySignature(out);
  if(design)applyPremium(out);
  // V365: DSIG Software Collection redesign, opt-in until the owner approves it (see docs/design/REFONTE_V365.md).
- if(collection)pages.push(...applyCollection(out,catalogue,{variant:collectionVariant}));
+ if(collection)pages.push(...applyCollection(out,catalogue,{variant:collectionVariant,contactForm:form?lang=>publicForm(lang,contact):null}));
  put(out,'robots.txt','User-agent: *\n'+(preview?'Disallow':'Allow')+': /\nSitemap: '+origin+'/sitemap.xml\n');
  put(out,'sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+pages.sort().map(u=>'<url><loc>'+origin+u+'</loc></url>').join('\n')+'\n</urlset>\n');
  return pages.length;

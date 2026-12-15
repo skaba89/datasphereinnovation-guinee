@@ -2,6 +2,14 @@
 
 Le formulaire public est **prêt mais verrouillé**. Il n'apparaît sur la vitrine que si l'image publique est construite avec `DSIG_PUBLIC_FORM=enabled`, **et** cette construction échoue tant qu'une des 17 informations juridiques (V161) n'est pas validée.
 
+> **V365 (refonte DSIG Software Collection).** En mode `enabled`, l'image est construite avec le nouveau design
+> (`--form --without-blog --signature --design --collection`). Le formulaire est placé **uniquement sur les pages
+> Contact** (`/contact.html`, `/contact-us.html`). Les accueils FR/EN gardent le contact par e-mail (marqueur
+> `sig-by-mail` vérifié par la CI) et renvoient vers la page Contact. Les pages d'offres gardent leurs liens e-mail.
+> Le verrou juridique est inchangé : la construction échoue tant qu'un des 17 champs n'est pas validé
+> (2 manquants au 15/12/2026 : cadre juridique applicable, autorité de contrôle). Le service de contact reçoit
+> le formulaire complet V175 par sa route par défaut (`DSIG_CONTACT_SHORT_FORM` n'est pas nécessaire).
+
 ## Construction
 
 ```bash

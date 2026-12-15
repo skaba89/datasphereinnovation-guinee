@@ -198,7 +198,9 @@ for(const b of document.querySelectorAll('[data-reset]'))b.addEventListener('cli
 `;
 
 // catalogue: {preview, records, products} as computed by build-public-site.mjs (approved products only, unless preview).
-export function applyCollection(out,catalogue,{variant='final'}={}){
+export function applyCollection(out,catalogue,{variant='final',contactForm=null}={}){
+ // contactForm: lang=>markup of the V175 public form, given only when the build passed the legal gate (--form).
+ if(contactForm!==null&&typeof contactForm!=='function')fail('contact form');
  const read=name=>fs.readFileSync(path.join(out,name),'utf8'),write=(name,body)=>fs.writeFileSync(path.join(out,name),body);
  if(fs.existsSync(path.join(out,'logiciels.html')))fail('already applied');
  if(!fs.existsSync(path.join(out,'credits-photos.html')))fail('requires the premium design');
@@ -213,10 +215,14 @@ export function applyCollection(out,catalogue,{variant='final'}={}){
  for(const lang of ['fr','en']){
   const file=lang==='fr'?'index.html':'en.html',html=read(file),c=collectionText[lang],pg=c.pages,alt=key=>collectionText[other(lang)].pages[key].path;
   const head=html.slice(0,html.indexOf('<body')),skip=one(html,/<a class="skip-link"[\s\S]*?<\/a>/,'skip link')[0];
-  const make=(key,main,current)=>{const page=pg[key];write(page.path.slice(1),newHead(head,lang,page,alt(key),key==='catalogue'&&catalogue.preview)+'<body id="page">'+skip+'<!--cx-header:'+current+'-->'+main+'<footer class="end"></footer><script defer src="/public-menu.js"></script></body></html>\n');added.push(page.path);};
+  const make=(key,main,current,scripts='')=>{const page=pg[key];write(page.path.slice(1),newHead(head,lang,page,alt(key),key==='catalogue'&&catalogue.preview)+'<body id="page">'+skip+'<!--cx-header:'+current+'-->'+main+'<footer class="end"></footer><script defer src="/public-menu.js"></script>'+scripts+'</body></html>\n');added.push(page.path);};
   make('expertise','<main id="main" tabindex="-1">'+pageHero(lang,'expertise')+'<div class="cx-moved">'+section(html,'services')+section(html,'offres')+'</div>'+ctaBand(lang,'expertise-contact')+'</main>','expertise');
   make('about','<main id="main" tabindex="-1">'+pageHero(lang,'about')+'<div class="cx-moved">'+['apropos','approche','exemple','institutions','references','carriere'].map(id=>section(html,id)).join('')+'</div>'+ctaBand(lang,'about-contact')+'</main>','about');
-  make('contact','<main id="main" tabindex="-1">'+pageHero(lang,'contact')+'<div class="cx-moved cx-contact">'+section(html,'contact').replace(/<h2 id="contact-title">[\s\S]*?<\/h2>/,'<h2 id="contact-title">'+c.nav.contact+'</h2>')+'</div></main>','contact');
+  let contactSection=section(html,'contact').replace(/<h2 id="contact-title">[\s\S]*?<\/h2>/,'<h2 id="contact-title">'+c.nav.contact+'</h2>');
+  // With the form, the email block of the contact page gives way to the form, which keeps the mailbox as a fallback.
+  if(contactForm)contactSection=one(contactSection,/^<section class="sig-contact sig-by-mail" id="contact"([\s\S]*?)<div class="sig-contact-mail">[\s\S]*<\/div><\/section>$/,'contact email block')
+   .slice(1,2).map(rest=>'<section class="sig-contact cx-with-form" id="contact"'+rest.replace(/(<h2 id="contact-title">[\s\S]*?<\/h2>)<p>[\s\S]*?<\/p>/,(all,title)=>title+'<p>'+c.cta.lead+'</p>')+'<div class="cx-form">'+contactForm(lang)+'</div></section>')[0];
+  make('contact','<main id="main" tabindex="-1">'+pageHero(lang,'contact')+'<div class="cx-moved cx-contact">'+contactSection+'</div></main>','contact',contactForm?'<script defer src="/public-contact.js"></script>':'');
   make('catalogue',cataloguePage(lang,catalogue),'software');
   // Homepage in five sections.
   write(file,head+'<body id="page" class="home cx-home">'+skip+'<!--cx-header:home-->'+homeMain(lang,catalogue)+'<footer class="end"></footer><script defer src="/public-menu.js"></script></body></html>\n');
