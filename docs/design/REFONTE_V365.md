@@ -1,8 +1,10 @@
 # V365 — Refonte premium de la vitrine et DSIG Software Collection
 
 État au 15 décembre 2026. Branche `claude/dsig-refonte-premium-v365`, partie de `main` `6d447fe` (#917).
-**Rien n'est fusionné ni déployé.** L'image de production (`Dockerfile.public`) n'utilise pas la nouvelle
-option : la refonte reste une proposition soumise à la décision du responsable.
+**Activation accordée par le responsable le 15/12/2026.** `Dockerfile.public` construit désormais le site
+avec `--collection` et copie `scripts/public-collection.css`. La mise en production reste le parcours
+habituel sur le VPS (image du commit exact, enregistrement du gate, `deploy-public.sh`), effectué par une personne habilitée.
+Aucun produit n'est approuvé : le catalogue public ne montre que les familles de solutions.
 
 Documents associés : [design system](REFONTE_V365_DESIGN_SYSTEM.md) · captures dans [`refonte-v365/captures/`](refonte-v365/captures/).
 
@@ -120,7 +122,7 @@ dans le sitemap. À confirmer après publication : Search Console et mesures ter
 | `scripts/test-public-collection-browser.py` (nouveau, ajouté au job navigateur) | 7/7 |
 | `scripts/test-public-buttons-browser.py` (existant) | 3/3 au premier passage ; puis échec intermittent de `test_published_home_leads_to_email_without_form` (`en.html`, `to_be_in_viewport`) **reproduit à l'identique sur `main` sans aucune modification** : instabilité préexistante, non corrigée ici |
 | axe-core, Lighthouse | voir § 4 et 5 (hors CI, exécutés localement) |
-| Docker public (`ci-public.yml`) et CMS | Non exécutés ici (pas de Docker dans la session) ; non concernés tant que `Dockerfile.public` n'a pas l'option |
+| Docker public (`ci-public.yml`) et CMS | Pas de Docker dans la session : l'étape de build de l'image a été reproduite avec Node 22 sur les seuls fichiers copiés par `Dockerfile.public` (5 tests préalables + build + Caddyfile : OK, 118 pages indexables). `ci-public.yml` (déclenchement manuel) reste à lancer |
 
 Les assertions existantes n'ont pas été modifiées.
 
@@ -153,7 +155,7 @@ Décisions attendues du responsable, **dans cet ordre** :
 3. Fournir l'URL LinkedIn officielle (non affichée tant qu'elle n'est pas fournie).
 4. Pour chaque produit à publier : enregistrement complet dans `product-approvals.mjs` (approbateur, date, statut), logo officiel et captures réelles anonymisées si souhaitées. Rien n'a été approuvé ici.
 5. Revue sur appareils réels (Android d'entrée de gamme, connexion 3G) et lecteur d'écran.
-6. Activation : ajouter `--collection` à la ligne 17 de `Dockerfile.public`, puis le parcours de publication habituel (CI du commit exact, enregistrement du gate, `deploy-public.sh`). Le gate juridique, le refus du formulaire et la dérogation V359 restent inchangés.
+6. Activation : fait dans `Dockerfile.public` (option `--collection` et copie de `public-collection.css`) ; reste le parcours de publication habituel (CI du commit exact, enregistrement du gate, `deploy-public.sh`). Le gate juridique, le refus du formulaire et la dérogation V359 restent inchangés.
 7. Après publication : `public-postdeploy-smoke.mjs` (à étendre aux 8 nouvelles pages), Search Console, mesures terrain.
 
 Retour arrière : retirer l'option `--collection` ; aucune donnée ni configuration VPS n'est concernée.
