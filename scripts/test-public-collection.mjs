@@ -58,6 +58,8 @@ try{
   const html=read(after,lang==='fr'?'index.html':'en.html'),main=html.match(/<main id="main"[^>]*>([\s\S]*)<\/main>/)[1],t=collectionText[lang];
   assert.deepEqual([...main.matchAll(/<section\b[^>]*\bid="([^"]+)"/g)].map(m=>m[1]),['accueil','services','logiciels','secteurs','contact']);
   assert.equal((main.match(/<section\b/g)??[]).length,5);
+  // The container test (ci.yml) checks the published home page keeps the mail-only contact marker.
+  assert(main.includes('<section class="sig-contact sig-by-mail" id="contact"'),'home contact keeps the mail-only marker');
   assert(html.includes('<h1 id="hero-title">'+t.hero.title+'</h1>'));
   for(const text of [t.hero.eyebrow,t.hero.primary,t.hero.secondary,t.expertise.title,t.software.title,t.software.action,t.cta.title,t.cta.action])assert(html.includes(text),lang+': '+text);
   assert.equal((main.match(/class="cx-card cx-expertise"/g)??[]).length,4);

@@ -128,6 +128,10 @@ body.cx :is(a,button,input,select,textarea,summary):focus-visible{outline:3px so
 .cx-cta a:not(.cx-btn){color:var(--cx-white)}
 .cx-cta-act p{font-size:15px}
 .cx-cta .cx-note{font-size:14px;color:#C9BEE0}
+/* Homepage contact: the band sits inside the mail-only section, whose inherited signature/premium styles are neutralised. */
+body.cx #contact.sig-contact{display:block;padding:0;gap:0;background:none;border:0;color:inherit}
+body.cx #contact.sig-contact .cx-btn{text-decoration:none}
+body.cx #contact.sig-contact .cx-cta a.cx-btn-light{color:var(--cx-night)}
 @media(max-width:900px){.cx-cta .cx-in{grid-template-columns:minmax(0,1fr)}}
 /* Contact band of the premium pages (sectors, offers, expertise), aligned with the new call to action. */
 body.cx .ask{background:var(--cx-night);color:#E9E3F7}
@@ -203,6 +207,7 @@ body.cx{--cx-radius:6px;--cx-radius-sm:4px;--cx-shadow:none;--cx-shadow-hover:0 
 .cx-hero-media::after{background:none}
 .cx-cta{background:var(--cx-surface);color:var(--cx-text)}.cx-cta h2{color:var(--cx-night)}.cx-cta p,.cx-cta .cx-note{color:var(--cx-muted)}.cx-cta a:not(.cx-btn){color:var(--cx-primary)}
 .cx-cta a.cx-btn-light{background:var(--cx-primary);border-color:var(--cx-primary);color:var(--cx-white)}
+body.cx #contact.sig-contact .cx-cta a.cx-btn-light{color:var(--cx-white)}
 /*@end*/
 /*@variant b*/
 /* B — Purple Premium: immersive violet hero, lavender accents. */

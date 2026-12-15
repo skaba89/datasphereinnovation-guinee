@@ -112,9 +112,10 @@ function homeMain(lang,catalogue){
   ctaBand(lang,'contact')+
  '</main>';
 }
+// The homepage band is the published contact: it keeps the mail-only marker that the container test checks (no form).
 function ctaBand(lang,id){
- const c=collectionText[lang].cta;
- return '<section class="cx-cta" id="'+id+'" aria-labelledby="'+id+'-title"><div class="cx-in"><div><h2 id="'+id+'-title">'+c.title+'</h2><p>'+c.lead+'</p></div><div class="cx-cta-act"><a class="cx-btn cx-btn-light" href="'+collectionPages[lang].contact+'">'+c.action+'</a><p><a href="mailto:'+approvedContact+'">'+approvedContact+'</a></p><p class="cx-note">'+c.note+' <a href="'+legalPaths[lang].privacy+'">'+collectionText[lang].footer.privacy+'</a></p></div></div></section>';
+ const c=collectionText[lang].cta,home=id==='contact';
+ return (home?'<section class="sig-contact sig-by-mail" id="contact" aria-labelledby="contact-title"><div class="cx-cta">':'<section class="cx-cta" id="'+id+'" aria-labelledby="'+id+'-title">')+'<div class="cx-in"><div><h2 id="'+id+'-title">'+c.title+'</h2><p>'+c.lead+'</p></div><div class="cx-cta-act"><a class="cx-btn cx-btn-light" href="'+collectionPages[lang].contact+'">'+c.action+'</a><p><a href="mailto:'+approvedContact+'">'+approvedContact+'</a></p><p class="cx-note">'+c.note+' <a href="'+legalPaths[lang].privacy+'">'+collectionText[lang].footer.privacy+'</a></p></div></div>'+(home?'</div>':'')+'</section>';
 }
 function pageHero(lang,key,crumb){
  const pg=collectionText[lang].pages[key];
