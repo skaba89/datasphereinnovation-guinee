@@ -9,7 +9,7 @@ export const collectionText=Object.freeze({
    company:'L’entreprise',method:'Notre méthode',founder:'Parcours du fondateur',careers:'Carrières',institutions:'Institutions publiques',cta:'Parlons de votre projet',switchTo:'English'},
   hero:{eyebrow:'CONSEIL · DATA · IA · LOGICIELS',title:'Accélérez votre transformation numérique.',
    lead:'DSIG Consulting accompagne les entreprises et institutions en Guinée et en Afrique avec des expertises et des solutions métiers adaptées à leurs ambitions.',
-   primary:'Parlons de votre projet',secondary:'Découvrir nos solutions',caption:'Conakry, Palais du Peuple'},
+   primary:'Parlons de votre projet',secondary:'Découvrir nos solutions'},
   expertise:{title:'Des expertises au service de vos ambitions',lead:'Quatre domaines, une même exigence : des résultats utiles à votre organisation.',more:'En savoir plus',all:'Voir toutes nos expertises',
    cards:[
     ['data','Data Engineering & Intelligence Artificielle','Fiabiliser vos données, puis les exploiter pour suivre, analyser et anticiper.','/expertise-data-engineering.html'],
@@ -51,7 +51,7 @@ export const collectionText=Object.freeze({
    company:'The company',method:'Our method',founder:'Founder’s experience',careers:'Careers',institutions:'Public institutions',cta:'Discuss your project',switchTo:'Français'},
   hero:{eyebrow:'CONSULTING · DATA · AI · SOFTWARE',title:'Accelerate your digital transformation.',
    lead:'DSIG Consulting supports companies and institutions in Guinea and across Africa with expertise and business solutions tailored to their ambitions.',
-   primary:'Discuss your project',secondary:'Explore our solutions',caption:'Conakry, Palais du Peuple'},
+   primary:'Discuss your project',secondary:'Explore our solutions'},
   expertise:{title:'Expertise that serves your ambitions',lead:'Four fields, one standard: results that are useful to your organisation.',more:'Learn more',all:'See all our expertise',
    cards:[
     ['data','Data Engineering & Artificial Intelligence','Make your data reliable, then use it to monitor, analyse and anticipate.','/expertise-en-data-engineering.html'],

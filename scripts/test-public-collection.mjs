@@ -25,8 +25,11 @@ try{
  // The option needs the premium design, and only known variants.
  assert.throws(()=>build(path.join(root,'r1'),approvedContact,{publishBlog:false,signature:true,collection:true}),/requires the website design/);
  assert.throws(()=>build(path.join(root,'r2'),approvedContact,{...options,collection:true,collectionVariant:'z'}),/requires the website design/);
- // Production build unchanged until the owner enables the option.
- assert(!read('.', 'Dockerfile.public').includes('--collection'),'collection design must stay opt-in');
+ // Enabled by the owner (V365): the published build uses the collection, never with a preview, and the image holds its stylesheet.
+ {const docker=read('.', 'Dockerfile.public'),builds=docker.split('\n').filter(l=>l.includes('build-public-site.mjs /public'));
+  assert.equal(builds.filter(l=>l.includes('--collection')).length,1,'the published build enables the collection once');
+  assert(builds.every(l=>!l.includes('--collection')||(l.includes('--design')&&!l.includes('--form')&&!l.includes('--catalogue-preview'))),'collection only with the design, without form or preview');
+  assert(/^COPY [^\n]*scripts\/public-collection\.css/m.test(docker),'the image must copy the collection stylesheet');}
 
  // 1. Addresses: every page kept, eight new indexable pages, nothing else.
  const added=Object.values(collectionPages).flatMap(p=>[p.expertise,p.about,p.contact,p.catalogue]);
@@ -55,12 +58,14 @@ try{
   const html=read(after,lang==='fr'?'index.html':'en.html'),main=html.match(/<main id="main"[^>]*>([\s\S]*)<\/main>/)[1],t=collectionText[lang];
   assert.deepEqual([...main.matchAll(/<section\b[^>]*\bid="([^"]+)"/g)].map(m=>m[1]),['accueil','services','logiciels','secteurs','contact']);
   assert.equal((main.match(/<section\b/g)??[]).length,5);
+  // The container test (ci.yml) checks the published home page keeps the mail-only contact marker.
+  assert(main.includes('<section class="sig-contact sig-by-mail" id="contact"'),'home contact keeps the mail-only marker');
   assert(html.includes('<h1 id="hero-title">'+t.hero.title+'</h1>'));
   for(const text of [t.hero.eyebrow,t.hero.primary,t.hero.secondary,t.expertise.title,t.software.title,t.software.action,t.cta.title,t.cta.action])assert(html.includes(text),lang+': '+text);
   assert.equal((main.match(/class="cx-card cx-expertise"/g)??[]).length,4);
   assert((main.match(/class="cx-card cx-(?:solution|product)"/g)??[]).length<=3);
   assert(!/Ils nous font confiance|They trust us/i.test(html));
-  assert(html.includes('photo-palais-1600.webp'),'hero shows the Conakry photograph');
+  assert(html.includes('photo-analyse-1600.webp'),'hero shows the modern work photograph');assert(!/<figcaption/.test(html),'hero photograph carries no place caption');
   // Old anchors moved to dedicated pages keep a destination.
   for(const [id,page] of Object.entries(movedAnchors[lang]))assert(new RegExp('\\bid="'+id+'"').test(read(after,page.slice(1))),id+' moved to '+page);
  }
