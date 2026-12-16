@@ -38,7 +38,7 @@ export const portfolioGovernance=[
   "statut": "non vérifié",
   "criteres": {
    "disponibilite": "rempli",
-   "fonctionnelle": "manquant",
+   "fonctionnelle": "partiel",
    "technique": "partiel",
    "securite": "manquant",
    "captures": "partiel",
@@ -46,16 +46,16 @@ export const portfolioGovernance=[
   },
   "constats": {
    "disponibilite": "Instance joignable le 2026-12-15 : academy-guineenne.org répond 200, certificat TLS valide (37 j restants).",
-   "fonctionnelle": "Aucun parcours métier déroulé et consigné (compte de démonstration, scénario, résultat).",
+   "fonctionnelle": "18 scénarios joués le 16/12 sur une copie de démonstration aux données fictives : 13 réussis (dont 4 avec défaut), 3 partiels, 1 non démontrable sans e-mail, 1 échec en cours de correction. Confirmation métier par la direction attendue.",
    "technique": "CI 5/6 sur d5a0d8ea (aucun échec) ; HSTS présent, CSP absente ; test de charge en échec dès 25 utilisateurs (relevé antérieur).",
    "securite": "Aucune validation de sécurité documentée.",
-   "captures": "Écrans publics réels capturés le 15/12 (1440 et 390 px) ; écrans métier internes non capturés.",
+   "captures": "Écrans publics réels capturés le 15/12 ; 90 captures d'écrans métier sur données fictives le 16/12, sélection et validation à faire.",
    "statut_commercial": "Aucune offre, tarif ni conditions de service validés par la direction."
   },
-  "score": 33,
+  "score": 42,
   "decision": "NO-GO publication",
   "approbateur": "",
-  "derniere_verification": "2026-12-15",
+  "derniere_verification": "2026-12-16",
   "note": "Nom affiché « Academy Guinéenne » ≠ « Académie Guinéenne » retenu."
  },
  {
@@ -66,24 +66,24 @@ export const portfolioGovernance=[
   "statut": "non vérifié",
   "criteres": {
    "disponibilite": "rempli",
-   "fonctionnelle": "manquant",
+   "fonctionnelle": "partiel",
    "technique": "partiel",
-   "securite": "manquant",
+   "securite": "partiel",
    "captures": "partiel",
    "statut_commercial": "manquant"
   },
   "constats": {
    "disponibilite": "Instance joignable le 2026-12-15 : kora-finance.com répond 200, certificat TLS valide (87 j restants). Démo distincte : demo.kora-finance.com.",
-   "fonctionnelle": "Aucun parcours métier déroulé et consigné (compte de démonstration, scénario, résultat).",
-   "technique": "CI 7/8 sur aa39ee6a (aucun échec) ; HSTS et CSP présents.",
-   "securite": "Aucune validation de sécurité documentée.",
+   "fonctionnelle": "Suite E2E automatisée sur pile complète verte à chaque CI (16/12) ; recette de mise à niveau du 08/12 réussie. Aucun parcours métier répété devant la direction.",
+   "technique": "CI verte le 16/12, dont un test de restauration des sauvegardes ; HSTS et CSP présents ; supervision et sauvegardes programmées. Pas de test de charge documenté.",
+   "securite": "Contrôles automatisés en CI (audit des dépendances, recherche de secrets). Revue de sécurité indépendante non réalisée.",
    "captures": "Écrans publics réels capturés le 15/12 (1440 et 390 px) ; écrans métier internes non capturés.",
    "statut_commercial": "Aucune offre, tarif ni conditions de service validés par la direction."
   },
-  "score": 33,
+  "score": 50,
   "decision": "NO-GO publication",
   "approbateur": "",
-  "derniere_verification": "2026-12-15",
+  "derniere_verification": "2026-12-16",
   "note": "La page d'accueil montre une illustration marquée « données fictives »."
  },
  {
