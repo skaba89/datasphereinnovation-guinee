@@ -13,7 +13,7 @@ export const portfolioGovernance=[
    "fonctionnelle": "partiel",
    "technique": "partiel",
    "securite": "partiel",
-   "captures": "partiel",
+   "captures": "rempli",
    "statut_commercial": "manquant"
   },
   "constats": {
@@ -21,10 +21,10 @@ export const portfolioGovernance=[
    "fonctionnelle": "Répétition consignée le 2026-12-14 sur une instance de démonstration aux données fictives : 12 parcours et 8 scénarios déroulés ; vérification de l'instance 41/41 le 2026-12-16. Confirmation métier par la direction attendue.",
    "technique": "CI 7/8 sur 6c5ba834 (aucun échec) ; HSTS et CSP présents.",
    "securite": "Contrôles automatisés en place (analyse statique en CI, recherche de secrets, tests d'isolation des espaces de travail, audit des dépendances le 2026-12-16). Revue de sécurité indépendante non réalisée.",
-   "captures": "Écrans publics réels capturés le 15/12 (1440 et 390 px) ; 88 captures de secours de l'instance de démonstration (bandeau données fictives), surtout des écrans sans données.",
+   "captures": "38 écrans réels capturés le 16/12 avec un compte en lecture seule de la société de démonstration : pages remplies de données fictives, bandeau « sociétés, personnes et opérations fictives » sur chaque page.",
    "statut_commercial": "Aucune offre, tarif ni conditions de service validés par la direction."
   },
-  "score": 50,
+  "score": 58,
   "decision": "NO-GO publication",
   "approbateur": "",
   "derniere_verification": "2026-12-16",
