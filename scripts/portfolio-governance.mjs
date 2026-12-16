@@ -93,26 +93,26 @@ export const portfolioGovernance=[
   "depot": "makitiplus",
   "statut": "non vérifié",
   "criteres": {
-   "disponibilite": "manquant",
-   "fonctionnelle": "manquant",
+   "disponibilite": "rempli",
+   "fonctionnelle": "partiel",
    "technique": "partiel",
    "securite": "manquant",
-   "captures": "manquant",
+   "captures": "partiel",
    "statut_commercial": "manquant"
   },
   "constats": {
-   "disponibilite": "Aucune instance joignable identifiée.",
-   "fonctionnelle": "Aucun parcours métier déroulé et consigné (compte de démonstration, scénario, résultat).",
-   "technique": "CI de la branche principale : 4/4 contrôles réussis (commit bc2ed849) ; pas d'instance pour vérifier le déploiement.",
+   "disponibilite": "Application joignable le 2026-12-16 : makitiplus.onrender.com répond 200 en HTTPS.",
+   "fonctionnelle": "Tests E2E verts en CI le 16/12. Aucun parcours métier consigné devant la direction.",
+   "technique": "CI 4/4 sur b39ebf04 le 16/12 ; HSTS présent, CSP absente.",
    "securite": "Aucune validation de sécurité documentée.",
-   "captures": "Aucune capture possible sans instance.",
+   "captures": "Page d'accueil publique réelle capturée le 16/12 (1440 et 390 px) ; aucun écran métier capturé.",
    "statut_commercial": "Aucune offre, tarif ni conditions de service validés par la direction."
   },
-  "score": 8,
+  "score": 42,
   "decision": "NO-GO publication",
   "approbateur": "",
-  "derniere_verification": "2026-12-15",
-  "note": "Pilote protégé : pas d'instance publique à ce jour."
+  "derniere_verification": "2026-12-16",
+  "note": "Adresse technique onrender.com, sans domaine commercial."
  },
  {
   "ordre": 5,
