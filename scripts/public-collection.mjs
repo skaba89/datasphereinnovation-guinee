@@ -30,6 +30,21 @@ const productPath=(lang,slug='')=>(lang==='en'?'/products':'/produits')+(slug?'-
 const offersPath=lang=>lang==='fr'?'/offres.html':'/offers.html';
 const solutionsPath=lang=>lang==='fr'?'/offres-saas.html':'/offers-saas.html';
 const mail=subject=>'mailto:'+approvedContact+'?subject='+encodeURIComponent(subject);
+// V373: the call to action follows the verified commercial status, never more than it allows.
+// Publishable statuses only; anything else keeps the private presentation request.
+export const availabilityActions=Object.freeze({
+ fr:{'private-acceptance':[['Demander un accès à la recette privée','Accès recette privée : ']],
+  'authorised-pilot':[['Candidater au pilote','Candidature pilote : '],['Demander une présentation privée','Présentation privée : ']],
+  available:[['Demander un devis','Demande de devis : '],['Prendre rendez-vous','Rendez-vous : ']]},
+ en:{'private-acceptance':[['Request private acceptance access','Private acceptance access: ']],
+  'authorised-pilot':[['Apply for the pilot','Pilot application: '],['Request a private presentation','Private presentation: ']],
+  available:[['Request a quote','Quote request: '],['Book a meeting','Meeting: ']]}
+});
+export function productActions(product,availability,lang){
+ // Internal preview of a sheet that is not publishable: the private presentation request only.
+ const list=availabilityActions[lang][availability]??[[collectionText[lang].sheet.contact,lang==='fr'?'Présentation privée : ':'Private presentation: ']];
+ return list.map(([label,subject])=>[label,mail(subject+product.name)]);
+}
 
 // One stroke icon set, 24px grid, drawn for this site. Colour comes from CSS (currentColor).
 const paths={
@@ -143,16 +158,16 @@ function cataloguePage(lang,catalogue){
   '</div></section>'+ctaBand(lang,'catalogue-contact')+'</main>';
 }
 function productSheet(lang,product,records){
- const s=collectionText[lang].sheet,c=collectionText[lang].catalogue,copy=product[lang],need=needBySector[product.sector],status=availabilityLabels[records[product.slug].availability][lang];
+ const s=collectionText[lang].sheet,c=collectionText[lang].catalogue,copy=product[lang],need=needBySector[product.sector],status=availabilityLabels[records[product.slug].availability][lang],actions=productActions(product,records[product.slug].availability,lang);
  const list=items=>'<ul class="cx-ticks">'+items.map(i=>'<li>'+esc(i)+'</li>').join('')+'</ul>',block=(title,body,extra='')=>'<section class="cx-sheet-block'+extra+'"><h2>'+title+'</h2>'+body+'</section>';
  return '<main id="main" tabindex="-1"><section class="cx-page-hero cx-sheet-hero"><div class="cx-in cx-sheet-top"><div><nav class="cx-crumbs" aria-label="'+(lang==='fr'?'Fil d’Ariane':'Breadcrumb')+'"><a href="'+home(lang)+'">'+collectionText[lang].nav.home+'</a><span aria-hidden="true">/</span><a href="'+collectionPages[lang].catalogue+'">'+collectionText[lang].nav.software+'</a><span aria-hidden="true">/</span><span aria-current="page">'+esc(product.name)+'</span></nav>'+
   '<div class="cx-sheet-id">'+icon(need,' cx-icon-box cx-icon-lg')+'<div><p class="cx-eyebrow">'+esc(copy.sector)+'</p><h1>'+esc(product.name)+'</h1></div></div><p class="cx-lead">'+esc(copy.value)+'</p>'+
-  '<p class="cx-status'+(records[product.slug].approved?'':' is-pending')+'"><span>'+c.status+' :</span> '+esc(status)+'</p><div class="cx-actions"><a class="cx-btn" href="'+mail((lang==='fr'?'Présentation privée : ':'Private presentation: ')+product.name)+'">'+s.contact+'</a><a class="cx-btn cx-btn-ghost" href="'+collectionPages[lang].catalogue+'">'+s.back+'</a></div></div>'+
+  '<p class="cx-status'+(records[product.slug].approved?'':' is-pending')+'"><span>'+c.status+' :</span> '+esc(status)+'</p><div class="cx-actions">'+actions.map(([label,href],i)=>'<a class="cx-btn'+(i?' cx-btn-ghost':'')+'" href="'+href+'">'+esc(label)+'</a>').join('')+'<a class="cx-btn cx-btn-ghost" href="'+collectionPages[lang].catalogue+'">'+s.back+'</a></div></div>'+
   '<div class="cx-shot" role="note"><div class="cx-shot-bar" aria-hidden="true"><i></i><i></i><i></i></div><p>'+icon('grid')+s.galleryNote+'</p></div></div></section>'+
   '<div class="cx-section"><div class="cx-in cx-sheet-grid">'+
   block(s.problems,list(copy.problems.slice(0,3)))+block(s.scope,'<p class="cx-meta">'+s.scopeNote+'</p>'+list(copy.scope.slice(0,6)))+block(s.benefits,'<p class="cx-meta">'+s.benefitsNote+'</p>'+list(copy.benefits))+block(s.users,list(copy.users))+
   block(s.gallery,'<p>'+s.galleryNote+'</p>')+block(s.availability,'<p><strong>'+esc(status)+'</strong></p><h3>'+s.hosting+'</h3><p>'+esc(copy.hosting)+'</p>')+
-  '</div></div>'+'<section class="cx-cta" id="presentation" aria-labelledby="presentation-title"><div class="cx-in"><div><h2 id="presentation-title">'+s.contact+'</h2><p>'+s.contactNote+'</p></div><div class="cx-cta-act"><a class="cx-btn cx-btn-light" href="'+mail((lang==='fr'?'Présentation privée : ':'Private presentation: ')+product.name)+'">'+s.contact+'</a><p class="cx-note">'+collectionText[lang].cta.note+'</p></div></div></section></main>';
+  '</div></div>'+'<section class="cx-cta" id="presentation" aria-labelledby="presentation-title"><div class="cx-in"><div><h2 id="presentation-title">'+s.contact+'</h2><p>'+s.contactNote+'</p></div><div class="cx-cta-act"><a class="cx-btn cx-btn-light" href="'+actions[0][1]+'">'+esc(actions[0][0])+'</a><p class="cx-note">'+collectionText[lang].cta.note+'</p></div></div></section></main>';
 }
 
 // Head of a new page, derived from the homepage head (same assets, organisation data), with its own address.
