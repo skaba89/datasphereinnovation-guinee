@@ -67,3 +67,6 @@ footer{position:absolute;left:18mm;right:18mm;bottom:10mm;display:flex;justify-c
 .print .cover .logo{filter:none;background:var(--night);padding:3mm 4mm;border-radius:2mm}
 .print .card,.print .steps li{background:#fff;border-color:#CFC6E0}
 .print .page::before{height:1.5mm}
+.defs{list-style:none;margin:3mm 0 0;padding:0}.defs li{padding:2.2mm 0;border-top:.3mm solid var(--rule)}.defs li:first-child{border-top:0}
+.defs strong{display:block;font-size:10pt}.defs strong a{color:var(--text);text-decoration:none}.defs span{display:block;color:var(--muted);font-size:8.8pt;line-height:1.45}
+.qrs{display:flex;gap:8mm;margin:7mm 0 6mm}.qr{margin:0;text-align:center}.qr svg{width:28mm;height:28mm;display:block;margin:0 auto 2mm}.qr figcaption{font-size:8.2pt;color:var(--muted)}.qr strong{color:var(--text)}
