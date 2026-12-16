@@ -11,7 +11,7 @@ import {products} from './product-content.mjs';
 import {productApprovals} from './product-approvals.mjs';
 import {approvedFixture,fixtureApprover} from './product-approval-fixture.mjs';
 import {contrastRatio} from './public-palettes.mjs';
-import {collectionCss,collectionPages,variants} from './public-collection.mjs';
+import {collectionCss,collectionPages,variants,productActions} from './public-collection.mjs';
 import {collectionText,movedAnchors,needBySector} from './public-collection-content.mjs';
 import {publicSolutionFamilies} from './public-solution-families.mjs';
 import {catalogueHtml,draftNotice,qrManifest} from './build-catalogue-pdf.mjs';
@@ -129,6 +129,14 @@ try{
  assert(locs(read(withProduct,'sitemap.xml')).includes('/produits-kora-finance.html'));
  const sheetHtml=read(withProduct,'produits-kora-finance.html');
  assert(sheetHtml.includes('Périmètre à présenter')&&sheetHtml.includes('Aucune capture d’écran')&&!sheetHtml.includes('class="ask"'));
+ // V373: the call to action follows the status (private acceptance here); never a quote before availability.
+ assert(sheetHtml.includes('Demander un accès à la recette privée')&&!sheetHtml.includes('Demander un devis')&&!sheetHtml.includes('Candidater au pilote'));
+ for(const [availability,label] of [['authorised-pilot','Candidater au pilote'],['available','Demander un devis']]){
+  const acts=productActions({name:'X'},availability,'fr');assert.equal(acts[0][0],label);
+  assert(acts.every(([,href])=>href.startsWith('mailto:contact@dsig-consulting.com?subject=')));
+ }
+ assert.equal(productActions({name:'X'},'available','en')[1][0],'Book a meeting');
+ assert.equal(productActions({name:'X'},'development','fr')[0][0],'Demander une présentation privée');
  for(const p of unapproved.filter(p=>p.slug!=='kora-finance'))assert(!fs.existsSync(path.join(withProduct,'produits-'+p.slug+'.html')));
 
  // V375: About page opens on a photograph taken in Guinea; the imagined example is no longer published anywhere.
