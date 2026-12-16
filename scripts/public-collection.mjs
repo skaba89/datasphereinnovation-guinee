@@ -117,11 +117,14 @@ function ctaBand(lang,id){
  const c=collectionText[lang].cta,home=id==='contact';
  return (home?'<section class="sig-contact sig-by-mail" id="contact" aria-labelledby="contact-title"><div class="cx-cta">':'<section class="cx-cta" id="'+id+'" aria-labelledby="'+id+'-title">')+'<div class="cx-in"><div><h2 id="'+id+'-title">'+c.title+'</h2><p>'+c.lead+'</p></div><div class="cx-cta-act"><a class="cx-btn cx-btn-light" href="'+collectionPages[lang].contact+'">'+c.action+'</a><p><a href="mailto:'+approvedContact+'">'+approvedContact+'</a></p><p class="cx-note">'+c.note+' <a href="'+legalPaths[lang].privacy+'">'+collectionText[lang].footer.privacy+'</a></p></div></div>'+(home?'</div>':'')+'</section>';
 }
+// V375: photographs of the dedicated pages, taken in Guinea (About: road of Coyah, Sayd224, CC BY 4.0).
+export const pagePhoto=Object.freeze({about:'route'});
 function pageHero(lang,key,crumb){
- const pg=collectionText[lang].pages[key];
- return '<section class="cx-page-hero"><div class="cx-in"><nav class="cx-crumbs" aria-label="'+(lang==='fr'?'Fil d’Ariane':'Breadcrumb')+'"><a href="'+home(lang)+'">'+collectionText[lang].nav.home+'</a><span aria-hidden="true">/</span><span aria-current="page">'+(crumb??pg.kicker)+'</span></nav><p class="cx-eyebrow">'+pg.kicker+'</p><h1>'+pg.h1+'</h1><p class="cx-lead">'+pg.lead+'</p></div></section>';
+ const pg=collectionText[lang].pages[key],scene=pagePhoto[key];
+ return '<section class="cx-page-hero'+(scene?' cx-page-hero-photo':'')+'"><div class="cx-in'+(scene?' cx-page-hero-in':'')+'">'+(scene?'<div>':'')+'<nav class="cx-crumbs" aria-label="'+(lang==='fr'?'Fil d’Ariane':'Breadcrumb')+'"><a href="'+home(lang)+'">'+collectionText[lang].nav.home+'</a><span aria-hidden="true">/</span><span aria-current="page">'+(crumb??pg.kicker)+'</span></nav><p class="cx-eyebrow">'+pg.kicker+'</p><h1>'+pg.h1+'</h1><p class="cx-lead">'+pg.lead+'</p>'+(scene?'</div><figure class="cx-page-media">'+photo(scene,'(max-width:900px) 100vw,44vw',' fetchpriority="high" decoding="async"')+'</figure>':'')+'</div></section>';
 }
 // Sections of the previous homepage, moved unchanged (wording already approved) to the dedicated pages.
+// V375: the imagined example (« exemple fictif ») is no longer published: no fictitious data on the website.
 const section=(html,id)=>one(html,new RegExp('<section\\b[^>]*\\bid="'+id+'"[\\s\\S]*?<\\/section>'),'section '+id)[0];
 const demote=html=>html.replace(/<h1\b/g,'<h2').replace(/<\/h1>/g,'</h2>');
 
@@ -217,7 +220,7 @@ export function applyCollection(out,catalogue,{variant='final',contactForm=null}
   const head=html.slice(0,html.indexOf('<body')),skip=one(html,/<a class="skip-link"[\s\S]*?<\/a>/,'skip link')[0];
   const make=(key,main,current,scripts='')=>{const page=pg[key];write(page.path.slice(1),newHead(head,lang,page,alt(key),key==='catalogue'&&catalogue.preview)+'<body id="page">'+skip+'<!--cx-header:'+current+'-->'+main+'<footer class="end"></footer><script defer src="/public-menu.js"></script>'+scripts+'</body></html>\n');added.push(page.path);};
   make('expertise','<main id="main" tabindex="-1">'+pageHero(lang,'expertise')+'<div class="cx-moved">'+section(html,'services')+section(html,'offres')+'</div>'+ctaBand(lang,'expertise-contact')+'</main>','expertise');
-  make('about','<main id="main" tabindex="-1">'+pageHero(lang,'about')+'<div class="cx-moved">'+['apropos','approche','exemple','institutions','references','carriere'].map(id=>section(html,id)).join('')+'</div>'+ctaBand(lang,'about-contact')+'</main>','about');
+  make('about','<main id="main" tabindex="-1">'+pageHero(lang,'about')+'<div class="cx-moved">'+['apropos','approche','institutions','references','carriere'].map(id=>section(html,id)).join('')+'</div>'+ctaBand(lang,'about-contact')+'</main>','about');
   let contactSection=section(html,'contact').replace(/<h2 id="contact-title">[\s\S]*?<\/h2>/,'<h2 id="contact-title">'+c.nav.contact+'</h2>');
   // With the form, the email block of the contact page gives way to the form, which keeps the mailbox as a fallback.
   if(contactForm)contactSection=one(contactSection,/^<section class="sig-contact sig-by-mail" id="contact"([\s\S]*?)<div class="sig-contact-mail">[\s\S]*<\/div><\/section>$/,'contact email block')

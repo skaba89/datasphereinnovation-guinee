@@ -131,6 +131,9 @@ try{
  assert(sheetHtml.includes('Périmètre à présenter')&&sheetHtml.includes('Aucune capture d’écran')&&!sheetHtml.includes('class="ask"'));
  for(const p of unapproved.filter(p=>p.slug!=='kora-finance'))assert(!fs.existsSync(path.join(withProduct,'produits-'+p.slug+'.html')));
 
+ // V375: About page opens on a photograph taken in Guinea; the imagined example is no longer published anywhere.
+ for(const name of ['a-propos.html','about.html']){const h=read(withProduct,name);assert(h.includes('<figure class="cx-page-media"><img src="/photo-route-1600.webp"'),name+' photo');assert(!h.includes('id="exemple"'),name+' example');}
+ for(const name of fs.readdirSync(withProduct).filter(f=>f.endsWith('.html')))assert(!/V-012|Exemple fictif|Fictitious example/.test(read(withProduct,name)),'fictitious example on '+name);
  // 7. The internal preview keeps every sheet out of the index.
  const preview=path.join(root,'preview');build(preview,approvedContact,{...options,collection:true,cataloguePreview:true});
  for(const name of ['logiciels.html','software.html','produits-minefleet-360.html'])assert(read(preview,name).includes('content="noindex,nofollow"'),name);
