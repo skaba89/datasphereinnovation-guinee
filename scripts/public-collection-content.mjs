@@ -103,6 +103,6 @@ export const sectorLabel=Object.freeze({
 });
 // Old homepage anchors moved to dedicated pages: links are rewritten and old shared links redirected.
 export const movedAnchors=Object.freeze({
- fr:{apropos:'/a-propos.html',approche:'/a-propos.html',references:'/a-propos.html',carriere:'/a-propos.html',institutions:'/a-propos.html',exemple:'/a-propos.html',offres:'/expertises.html',accompagnement:'/expertises.html',technologies:'/expertises.html','expertise-groups':'/expertises.html'},
- en:{apropos:'/about.html',approche:'/about.html',references:'/about.html',carriere:'/about.html',institutions:'/about.html',exemple:'/about.html',offres:'/expertise.html',accompagnement:'/expertise.html',technologies:'/expertise.html','expertise-groups':'/expertise.html'}
+ fr:{apropos:'/a-propos.html',approche:'/a-propos.html',references:'/a-propos.html',carriere:'/a-propos.html',institutions:'/a-propos.html',offres:'/expertises.html',accompagnement:'/expertises.html',technologies:'/expertises.html','expertise-groups':'/expertises.html'},
+ en:{apropos:'/about.html',approche:'/about.html',references:'/about.html',carriere:'/about.html',institutions:'/about.html',offres:'/expertise.html',accompagnement:'/expertise.html',technologies:'/expertise.html','expertise-groups':'/expertise.html'}
 });

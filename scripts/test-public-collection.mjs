@@ -139,6 +139,9 @@ try{
  assert.equal(productActions({name:'X'},'development','fr')[0][0],'Demander une présentation privée');
  for(const p of unapproved.filter(p=>p.slug!=='kora-finance'))assert(!fs.existsSync(path.join(withProduct,'produits-'+p.slug+'.html')));
 
+ // V375: About page opens on a photograph taken in Guinea; the imagined example is no longer published anywhere.
+ for(const name of ['a-propos.html','about.html']){const h=read(withProduct,name);assert(h.includes('<figure class="cx-page-media"><img src="/photo-route-1600.webp"'),name+' photo');assert(!h.includes('id="exemple"'),name+' example');}
+ for(const name of fs.readdirSync(withProduct).filter(f=>f.endsWith('.html')))assert(!/V-012|Exemple fictif|Fictitious example/.test(read(withProduct,name)),'fictitious example on '+name);
  // V374: the home page photograph was taken in Guinea (Palais du Peuple, Conakry), credited on the credits page.
  for(const name of ['index.html','en.html'])assert(/<figure class="cx-hero-media"><img src="\/photo-palais-1600\.webp"/.test(read(withProduct,name)),name+' hero photo');
  // 7. The internal preview keeps every sheet out of the index.
