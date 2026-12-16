@@ -26,13 +26,13 @@ Les 11 produits sont « NO-GO publication ». Leurs scores vont de 8 à 33 sur 1
 Quatre instances sont joignables : MineFleet 360, Académie Guinéenne, Kora Finance et CodeRoute Guinée. Ce sont les quatre produits à 33/100.
 
 ## Mise à jour du 16 décembre 2026
-Quatre produits progressent et restent « NO-GO publication » : MineFleet 360 (50/100), Kora Finance (50/100), Gestion Scolaire Pro (42/100) et MakitiPlus (42/100). Aucun n'a de statut commercial validé.
+Quatre produits progressent et restent « NO-GO publication » : MineFleet 360 (58/100), Kora Finance (50/100), Gestion Scolaire Pro (42/100) et MakitiPlus (42/100). Aucun n'a de statut commercial validé.
 
 ### MineFleet 360
-MineFleet 360 passe de 33 à 50 sur 100 et reste « NO-GO publication ».
+MineFleet 360 passe de 33 à 58 sur 100 et reste « NO-GO publication ».
 - **Fonctionnel (partiel) :** 12 parcours et 8 scénarios répétés le 14/12 sur une instance de démonstration aux données fictives. La confirmation métier de la direction est attendue.
 - **Sécurité (partiel) :** des contrôles automatisés sont en place. La revue indépendante n'est pas faite.
-- **Captures (partiel) :** il manque des écrans métier remplis de données de démonstration.
+- **Captures (rempli) :** 38 écrans réels remplis de données fictives, capturés le 16/12 avec un compte en lecture seule.
 - **Statut commercial (manquant) :** aucune offre validée.
 
 ### Kora Finance
