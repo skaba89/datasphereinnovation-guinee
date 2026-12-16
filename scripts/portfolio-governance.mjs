@@ -10,24 +10,24 @@ export const portfolioGovernance=[
   "statut": "non vérifié",
   "criteres": {
    "disponibilite": "rempli",
-   "fonctionnelle": "manquant",
+   "fonctionnelle": "partiel",
    "technique": "partiel",
-   "securite": "manquant",
+   "securite": "partiel",
    "captures": "partiel",
    "statut_commercial": "manquant"
   },
   "constats": {
    "disponibilite": "Instance joignable le 2026-12-15 : minefleet.51-75-248-4.sslip.io répond 200, certificat TLS valide (39 j restants). Page de connexion par espace de travail.",
-   "fonctionnelle": "Aucun parcours métier déroulé et consigné (compte de démonstration, scénario, résultat).",
+   "fonctionnelle": "Répétition consignée le 2026-12-14 sur une instance de démonstration aux données fictives : 12 parcours et 8 scénarios déroulés ; vérification de l'instance 41/41 le 2026-12-16. Confirmation métier par la direction attendue.",
    "technique": "CI 7/8 sur 6c5ba834 (aucun échec) ; HSTS et CSP présents.",
-   "securite": "Aucune validation de sécurité documentée.",
-   "captures": "Écrans publics réels capturés le 15/12 (1440 et 390 px) ; écrans métier internes non capturés.",
+   "securite": "Contrôles automatisés en place (analyse statique en CI, recherche de secrets, tests d'isolation des espaces de travail, audit des dépendances le 2026-12-16). Revue de sécurité indépendante non réalisée.",
+   "captures": "Écrans publics réels capturés le 15/12 (1440 et 390 px) ; 88 captures de secours de l'instance de démonstration (bandeau données fictives), surtout des écrans sans données.",
    "statut_commercial": "Aucune offre, tarif ni conditions de service validés par la direction."
   },
-  "score": 33,
+  "score": 50,
   "decision": "NO-GO publication",
   "approbateur": "",
-  "derniere_verification": "2026-12-15",
+  "derniere_verification": "2026-12-16",
   "note": "Adresse technique sslip.io, sans domaine commercial."
  },
  {
