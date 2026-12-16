@@ -73,7 +73,7 @@ export const collectionText=Object.freeze({
     kicker:'Expertise',h1:'All our expertise',lead:'Six fields, twenty-nine areas of expertise, and three ways to work together.'},
    about:{path:'/about.html',title:'About | DSIG Consulting',description:'DataSphere Innovation Guinée (DSIG Consulting): our company, our method, the founder’s experience and our commitments.',
     kicker:'About',h1:'DataSphere Innovation Guinée',lead:'A technology company based in Conakry, connected with France.'},
-   contact:{path:'/contact-us.html',title:'Contact | DSIG Consulting',description:'Contact DSIG Consulting in Conakry to present your data, AI or business software project.',
+   contact:{path:'/contact-us.html',title:'Contact us | DSIG Consulting',description:'Contact DSIG Consulting in Conakry to present your data, AI or business software project.',
     kicker:'Contact',h1:'Discuss your project',lead:'A question, a need, a private presentation of a solution: write to us.'},
    catalogue:{path:'/software.html',title:'DSIG Software Collection | Business software',description:'Discover the DSIG ecosystem of business software for African organisations: transport, mining, education, finance, retail, public administration.',
     kicker:'DSIG Software Collection',h1:'Solutions for every business',lead:'Discover our ecosystem of business software designed for African organisations.'}},
