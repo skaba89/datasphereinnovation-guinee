@@ -1,0 +1,38 @@
+{
+ "site-fr": {
+  "url": "https://dsig-consulting.com/",
+  "decoded": "https://dsig-consulting.com/",
+  "ok": true,
+  "sha256": "64595d30eecdba75b954e6c37cf2688c47e95b636997c5f90309ae0808bb0de5"
+ },
+ "contact-fr": {
+  "url": "https://dsig-consulting.com/contact.html",
+  "decoded": "https://dsig-consulting.com/contact.html",
+  "ok": true,
+  "sha256": "a27145e1a1fa0ba19019246ccdab926da61f84d0b7bc252ed597fbd7de6641e5"
+ },
+ "catalogue-fr": {
+  "url": "https://dsig-consulting.com/logiciels.html",
+  "decoded": "https://dsig-consulting.com/logiciels.html",
+  "ok": true,
+  "sha256": "38841d71f237a0c901f43c6a5d32a26c5b254c6e645acc4f30528bdc9bd5d1a5"
+ },
+ "site-en": {
+  "url": "https://dsig-consulting.com/en.html",
+  "decoded": "https://dsig-consulting.com/en.html",
+  "ok": true,
+  "sha256": "cfc0c39649896512a7ea312b1c85ff3396ca58a0d727fc017dbfc7cd310fdcb2"
+ },
+ "contact-en": {
+  "url": "https://dsig-consulting.com/contact-us.html",
+  "decoded": "https://dsig-consulting.com/contact-us.html",
+  "ok": true,
+  "sha256": "414905081ef6d95d318484ae8d07dfc32cb915eeab1f81097a8c25a0882aa985"
+ },
+ "catalogue-en": {
+  "url": "https://dsig-consulting.com/software.html",
+  "decoded": "https://dsig-consulting.com/software.html",
+  "ok": true,
+  "sha256": "16459b6e40d65604bb3043c35a49f6eaffb7eeaeff992c45e4bcbf887064e36d"
+ }
+}

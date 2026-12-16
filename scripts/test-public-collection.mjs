@@ -14,7 +14,7 @@ import {contrastRatio} from './public-palettes.mjs';
 import {collectionCss,collectionPages,variants,productActions} from './public-collection.mjs';
 import {collectionText,movedAnchors,needBySector} from './public-collection-content.mjs';
 import {publicSolutionFamilies} from './public-solution-families.mjs';
-import {catalogueHtml,draftNotice} from './build-catalogue-pdf.mjs';
+import {catalogueHtml,draftNotice,qrManifest} from './build-catalogue-pdf.mjs';
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'dsig-collection-test-'));
 const read=(dir,name)=>fs.readFileSync(path.join(dir,name),'utf8'),pages=dir=>fs.readdirSync(dir).filter(f=>f.endsWith('.html')).sort();
@@ -150,7 +150,15 @@ try{
   for(const p of unapproved)assert(!pub.includes('>'+p.name+'<'),'public PDF shows '+p.name);
   assert(!pub.includes(draftNotice[lang]));
   const pagesCount=(internal.match(/<section class="page /g)??[]).length;
-  assert.equal(pagesCount,7+products.length,'internal PDF: '+pagesCount+' pages');
+  assert.equal(pagesCount,9+products.length,'internal PDF: '+pagesCount+' pages');
+  // V370: strategy and architecture pages, texts read from the published expertise pages; three verified QR codes.
+  for(const cls of ['strategy','architecture'])assert(pub.includes('<section class="page '+cls+'"'),cls);
+  assert.equal((pub.match(/<figure class="qr">/g)??[]).length,3);
+  const sitemap=locs(read(after,'sitemap.xml'));
+  for(const key of lang==='en'?['site-en','contact-en','catalogue-en']:['site-fr','contact-fr','catalogue-fr']){
+   const m=qrManifest[key];assert(m.ok&&m.decoded===m.url&&pub.includes(m.url.replace('https://','')),key);
+   assert(sitemap.includes(m.url.replace('https://dsig-consulting.com','')),key+' is a published page');
+  }
   assert.equal((internal.match(new RegExp(draftNotice[lang],'g'))??[]).length,pagesCount+1,'draft mark on every page');
   assert(!/&amp;amp;|\bundefined\b|NaN/.test(pub+internal));
   assert(!/(?:src|href)="(?!https:\/\/dsig-consulting\.com|mailto:contact@dsig-consulting\.com|[a-z0-9-]+\.(?:webp|svg))/.test(pub+internal),'PDF links');
