@@ -60,9 +60,9 @@ class PublicContactTests(unittest.TestCase):
 
     def test_quote_and_demo_are_prefilled_stored_and_acknowledged(self):
         for path, button, need, subject, received, width in (
-                ('offres-saas.html', 'Demander un devis', 'Demande de devis', 'Solutions SaaS et applications métiers', 'a bien été reçue', 375),
-                ('offres-saas.html', 'Demander une démonstration', 'Demande de démonstration', 'Solutions SaaS et applications métiers', 'a bien été reçue', 1280),
-                ('offers-saas.html', 'Request a demonstration', 'Demande de démonstration', None, 'has been received', 375)):
+                ('offres-saas.html', 'Demander un devis', 'Demande de devis', 'Solutions SaaS et applications métiers', 'est enregistrée', 375),
+                ('offres-saas.html', 'Demander une démonstration', 'Demande de démonstration', 'Solutions SaaS et applications métiers', 'est enregistrée', 1280),
+                ('offers-saas.html', 'Request a demonstration', 'Demande de démonstration', None, 'has been recorded', 375)):
             with self.subTest(path=path, button=button, width=width):
                 self.setUp()
                 page = self.open(path, width)

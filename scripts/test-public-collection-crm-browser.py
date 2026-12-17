@@ -25,8 +25,8 @@ import contact_service  # noqa: E402
 import server  # noqa: E402
 
 PEOPLE = {
-    'fr': ('contact.html', 'Awa Fictive', 'Organisation fictive', 'awa@example.invalid', 'Partenariat', 'a bien été reçue'),
-    'en': ('contact-us.html', 'Sam Fictive', 'Fictitious company', 'sam@example.invalid', 'Formation', 'has been received'),
+    'fr': ('contact.html', 'Awa Fictive', 'Organisation fictive', 'awa@example.invalid', 'Partenariat', 'est enregistrée'),
+    'en': ('contact-us.html', 'Sam Fictive', 'Fictitious company', 'sam@example.invalid', 'Formation', 'has been recorded'),
 }
 
 
@@ -66,7 +66,7 @@ class CollectionContactToCrmTests(unittest.TestCase):
         finally:
             db.close()
 
-    def submit(self, lang, width):
+    def submit(self, lang, width, double_click=False):
         path, nom, org, email, need, received = PEOPLE[lang]
         context = self.browser.new_context(viewport={'width': width, 'height': 900})
         self.addCleanup(context.close)
@@ -74,6 +74,8 @@ class CollectionContactToCrmTests(unittest.TestCase):
         errors = []
         # Loopback only: anything else would be a leak.
         page.route('**/*', lambda route: route.continue_() if route.request.url.startswith(self.site.url) else route.abort())
+        posts = []
+        page.on('request', lambda request: posts.append(request.url) if request.method == 'POST' else None)
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.on('console', lambda message: errors.append(message.text) if 'Content Security Policy' in message.text else None)
         page.goto(self.site.url + path)
@@ -85,14 +87,41 @@ class CollectionContactToCrmTests(unittest.TestCase):
         page.locator('[name=solution]').fill('Logiciel métier')
         page.locator('[name=message]').fill('Besoin fictif de recette, ' + lang)
         page.locator('[name=consent]').check()
-        page.locator('#request [type=submit]').click()
+        submit = page.locator('#request [type=submit]')
+        submit.dblclick() if double_click else submit.click()
         expect(page.locator('#request-status')).to_contain_text(received)
         reference = page.locator('#request-status').inner_text()
+        # Stored is not notified: the visitor is told the request is recorded, never that someone received it.
+        self.assertNotIn('reçue', reference)
+        self.assertNotIn('received', reference)
+        self.assertEqual(len(posts), 1, 'a double click sends one request')
         self.assertEqual(errors, [])
         return reference
 
+    def stored(self):
+        with contact_service.connect() as db:
+            return db.execute('SELECT count(*) FROM contact_requests').fetchone()[0]
+
+    def test_closed_service_points_to_email_and_stores_nothing(self):
+        before = self.stored()
+        with patch.dict(os.environ, {'DSIG_CONTACT_ENABLED': '0'}):
+            context = self.browser.new_context(viewport={'width': 360, 'height': 800})
+            self.addCleanup(context.close)
+            page = context.new_page()
+            page.goto(self.site.url + 'contact.html')
+            for name, value in (('nom', 'Bob Fictif'), ('org', 'Org fictive'), ('email', 'bob@example.invalid'),
+                                ('message', 'Envoi pendant une indisponibilité')):
+                page.locator(f'[name={name}]').fill(value)
+            page.locator('[name=consent]').check()
+            page.locator('#request [type=submit]').click()
+            expect(page.locator('#request-status')).to_contain_text('contact@dsig-consulting.com')
+            expect(page.locator('#request [type=submit]')).to_be_enabled()
+            self.assertEqual(page.locator('[name=message]').input_value(), 'Envoi pendant une indisponibilité',
+                             'what the visitor typed is kept')
+        self.assertEqual(self.stored(), before)
+
     def test_form_requests_reach_the_crm_once(self):
-        refs = {'fr': self.submit('fr', 390), 'en': self.submit('en', 1440)}
+        refs = {'fr': self.submit('fr', 390, double_click=True), 'en': self.submit('en', 1440)}
 
         # 1. Stored by the real contact service, encrypted, and announced to the (test) mailbox.
         with contact_service.connect() as db:
