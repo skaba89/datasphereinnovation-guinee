@@ -166,7 +166,9 @@ function cataloguePage(lang,catalogue){
   '<p class="cx-count" aria-live="polite" data-count data-one="'+c.count[0]+'" data-many="'+c.count[1]+'"></p>'+
   (items.length?'<h2 class="cx-group">'+c.products+'</h2>'+(catalogue.preview?'<p class="cx-internal-banner" role="note">'+c.internal+'</p>':'')+'<div class="cx-grid cx-grid-3" data-list>'+items.map(x=>productCard(lang,x,catalogue.records,catalogue.preview)).join('')+'</div>':'<p class="cx-pending">'+c.pending+'</p>')+
   '<h2 class="cx-group">'+c.families+'</h2><div class="cx-grid cx-grid-3" data-list>'+publicSolutionFamilies.map(f=>familyCard(lang,f)).join('')+'</div>'+
-  '<div class="cx-empty" hidden data-empty><p>'+c.empty+'</p><button class="cx-btn cx-btn-ghost" type="button" data-reset>'+c.emptyAction+'</button></div>'+
+  // A name that is not published (an internal product, for instance) finds nothing: the visitor is offered a conversation,
+  // never a hint that the product exists or is available.
+  '<div class="cx-empty" hidden data-empty><p>'+c.empty+'</p><p>'+c.emptyHelp+'</p><div class="cx-empty-act"><a class="cx-btn" href="'+collectionPages[lang].contact+'">'+c.emptyContact+'</a><button class="cx-btn cx-btn-ghost" type="button" data-reset>'+c.emptyAction+'</button></div></div>'+
   '</div></section>'+ctaBand(lang,'catalogue-contact')+'</main>';
 }
 function productSheet(lang,product,records){
@@ -222,7 +224,11 @@ for(const l of lists){const any=[...l.children].some(c=>!c.hidden);l.hidden=!any
 count.textContent=shown+' '+(shown>1?count.dataset.many:count.dataset.one);empty.hidden=shown>0}
 function reset(){q.value='';sector.value='';need.value='';apply();q.focus()}
 for(const el of [q,sector,need])el.addEventListener('input',apply);
-for(const b of document.querySelectorAll('[data-reset]'))b.addEventListener('click',reset);apply()})();
+for(const b of document.querySelectorAll('[data-reset]'))b.addEventListener('click',reset);
+// A shared link (LinkedIn post) may open the catalogue on one sector: ?secteur= or ?sector=, known values only.
+const wanted=new URLSearchParams(location.search),preset=wanted.get('secteur')??wanted.get('sector');
+if(preset&&[...sector.options].some(o=>o.value&&o.value===preset))sector.value=preset;
+apply()})();
 `;
 
 // catalogue: {preview, records, products} as computed by build-public-site.mjs (approved products only, unless preview).
