@@ -156,18 +156,21 @@ class PublicContactFormBrowserTests(unittest.TestCase):
                         form.locator(f'[name={name}]').fill(value)
                     form.locator('[name=besoin]').select_option('Formation')
                     form.locator('[name=consent]').check()
-                    replies.append((201, {'id':'ref-1', 'message':'Votre demande a bien été reçue. Référence : ref-1'}))
+                    replies.append((201, {'id':'ref-1', 'message':'Votre demande est enregistrée. Référence : ref-1'}))
                     # Double click in the same tick: only one request leaves the browser.
                     page.evaluate("() => { const b = document.querySelector('#request [type=submit]'); b.click(); b.click(); }")
-                    expect(status).to_have_text('Votre demande a bien été reçue. Référence : ref-1')
+                    expect(status).to_have_text('Votre demande est enregistrée. Référence : ref-1')
                     self.assertEqual(len(calls), 1)
                     self.assertEqual({k: calls[0][k] for k in ('besoin','consent','language','website')},
                                      {'besoin':'Formation','consent':True,'language':'fr','website':''})
                     self.assertNotIn('telephone', calls[0])  # no phone number is collected
                     expect(form.locator('[name=nom]')).to_have_value('')  # reset after success
+                    # No request type is preselected: after the reset the visitor chooses again.
+                    expect(form.locator('[name=besoin]')).to_have_value('')
                     # Server-side refusal and outage: explicit messages, email fallback.
                     for name, value in {'nom':'Visiteur','org':'Org','email':'v@example.invalid','message':'Encore'}.items():
                         form.locator(f'[name={name}]').fill(value)
+                    form.locator('[name=besoin]').select_option('Autre demande')
                     form.locator('[name=consent]').check()
                     replies.append((400, {'error':'Adresse e-mail invalide.'}))
                     form.locator('[type=submit]').click()

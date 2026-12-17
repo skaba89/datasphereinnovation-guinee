@@ -104,7 +104,7 @@ class PublicCollectionBrowserTests(unittest.TestCase):
         page.goto(self.base)
         page.locator(".cx-lang").click()
         expect(page).to_have_url(self.base + "en.html")
-        expect(page.locator("h1")).to_have_text("Accelerate your digital transformation.")
+        expect(page.locator("h1")).to_have_text("Make your data reliable and modernise your information systems in Guinea.")
 
     def test_catalogue_filters(self):
         page = self.page(1440)
@@ -122,6 +122,7 @@ class PublicCollectionBrowserTests(unittest.TestCase):
         page.get_by_label("Besoin").select_option("commerce")
         expect(count).to_have_text("0 solution affichée")
         expect(page.locator("[data-empty]")).to_be_visible()
+        expect(page.locator("[data-empty] a.cx-btn")).to_have_attribute("href", "/contact.html")
         page.locator("[data-empty] button").click()
         expect(count).to_have_text(f"{total} solutions affichées")
         expect(page.get_by_label("Rechercher une solution")).to_be_focused()
@@ -253,6 +254,66 @@ class PublicCollectionFormBrowserTests(unittest.TestCase):
         expect(page.locator("#request-status")).to_contain_text("contact@dsig-consulting.com")
         self.assertEqual(sent[0]["language"], "en")
         expect(page.locator("#request button[type=submit]")).to_be_enabled()
+
+    def test_unpublished_product_name_finds_nothing_and_offers_contact(self):
+        # FretSignal stays internal (owner decision of 15 Dec 2026): the public catalogue must not reveal it.
+        page, _ = self.page(390)
+        page.goto(self.base + "logiciels.html")
+        self.assertNotIn("fretsignal", page.content().lower())
+        page.get_by_label("Rechercher une solution").fill("FretSignal")
+        expect(page.locator("[data-count]")).to_have_text("0 solution affichée")
+        expect(page.locator("[data-empty]")).to_be_visible()
+        contact = page.locator("[data-empty] a.cx-btn")
+        expect(contact).to_have_text("Parlons de votre projet")
+        contact.click()
+        expect(page).to_have_url(self.base + "contact.html")
+
+    def test_offer_buttons_open_the_form_with_their_request_type(self):
+        # « Demander un devis » / « une démonstration » on an offer page: the form, with that type chosen, not a mail app.
+        page, _ = self.page(390)
+        for offer, button, need, subject in (
+                ("offres-regie.html", "Demander un devis", "Demande de devis", "Expertise en régie"),
+                ("offres-saas.html", "Demander une démonstration", "Demande de démonstration", "Solutions SaaS et applications métiers"),
+                ("offers-formation.html", "Request a quote", "Demande de devis", "Training and knowledge transfer")):
+            page.goto(self.base + offer)
+            page.get_by_role("link", name=button, exact=True).click()
+            expect(page.locator("#request [name=besoin]")).to_have_value(need)
+            expect(page.locator("#request [name=solution]")).to_have_value(subject)
+            expect(page.locator("#request [name=nom]")).to_have_value("")
+        # Arriving without an intent: nothing is chosen for the visitor.
+        page.goto(self.base + "contact.html")
+        expect(page.locator("#request [name=besoin]")).to_have_value("")
+
+    def test_shared_link_opens_one_sector(self):
+        # LinkedIn posts link to the catalogue filtered on their sector; unknown values change nothing.
+        page, _ = self.page(1440)
+        for lang_page, query in (("logiciels.html", "?secteur=transport-logistique"), ("software.html", "?sector=transport-logistique")):
+            page.goto(self.base + lang_page + query)
+            expect(page.get_by_label("Secteur" if lang_page == "logiciels.html" else "Industry")).to_have_value("transport-logistique")
+            cards = page.locator("[data-item]:visible")
+            self.assertGreaterEqual(cards.count(), 1)
+            self.assertTrue(all(el.get_attribute("data-sector") == "transport-logistique" for el in cards.all()))
+        page.goto(self.base + "logiciels.html?secteur=%3Cscript%3E")
+        self.assertEqual(page.locator("[data-item]:visible").count(), page.locator("[data-item]").count())
+
+    def test_contact_form_by_keyboard_on_a_small_phone(self):
+        # 360 px: no horizontal scroll, the first field follows the title, every control shows its focus.
+        page, sent = self.page(360)
+        page.goto(self.base + "contact.html")
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth-innerWidth"), 0)
+        self.assertLess(page.locator("input[name=nom]").bounding_box()["y"], 844, "first field on the first screen")
+        page.locator("input[name=nom]").focus()
+        seen = []
+        for _ in range(12):
+            name = page.evaluate("document.activeElement.name || document.activeElement.textContent.trim()")
+            outline = page.evaluate("getComputedStyle(document.activeElement).outlineStyle")
+            seen.append(name)
+            self.assertNotEqual(outline, "none", name + " shows its focus")
+            if name == "Envoyer ma demande":
+                break
+            page.keyboard.press("Tab")
+        self.assertEqual(seen, ["nom", "org", "email", "besoin", "solution", "message", "notice de confidentialité", "consent", "Envoyer ma demande"][:len(seen)])
+        self.assertEqual(seen[-1], "Envoyer ma demande")
 
     def test_home_pages_keep_email_contact(self):
         page, _ = self.page(1440)

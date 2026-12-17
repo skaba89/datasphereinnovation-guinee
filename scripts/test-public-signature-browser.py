@@ -115,11 +115,11 @@ class SignatureTests(unittest.TestCase):
         self.assertIn('confidentialite', page.evaluate('document.activeElement.href'))
         page.keyboard.press('Tab')
         page.keyboard.press('Enter')
-        expect(page.locator('#demande-status')).to_contain_text('Votre demande a bien été reçue. Référence')
+        expect(page.locator('#demande-status')).to_contain_text('Votre demande est enregistrée. Référence')
         expect(page.locator('#demande-status')).to_be_focused()
 
     def test_valid_request_is_confirmed(self):
-        for path, word in (('', 'Votre demande a bien été reçue'), ('en.html', 'Your request has been received')):
+        for path, word in (('', 'Votre demande est enregistrée'), ('en.html', 'Your request has been recorded')):
             page = self.open(path)
             self.fill(page)
             page.click('#demande button')
@@ -180,7 +180,7 @@ class SignatureTests(unittest.TestCase):
         page.route('**/api/contact', self.slow)
         page.dblclick('#demande button')
         page.evaluate("document.getElementById('demande').requestSubmit()")
-        expect(page.locator('#demande-status')).to_contain_text('Votre demande a bien été reçue. Référence')
+        expect(page.locator('#demande-status')).to_contain_text('Votre demande est enregistrée. Référence')
         self.assertEqual((len(self.sent), self.stored()), (1, 1))
 
     def test_subject_is_prefilled(self):

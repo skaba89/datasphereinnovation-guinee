@@ -47,7 +47,8 @@ GLOBAL_LIMIT, GLOBAL_WINDOW = 60, 3600      # 60 requests per hour for the whole
 DUPLICATE_WINDOW = 600                      # same email + message within 10 minutes -> same reference
 ERASED = '[supprimé]'
 RESEND_URL = 'https://api.resend.com/emails'
-ACK = {'fr': 'Votre demande a bien été reçue. Référence : ', 'en': 'Your request has been received. Reference: '}
+# Sent when the request is stored, before any notification: say "recorded", not "received".
+ACK = {'fr': 'Votre demande est enregistrée. Référence : ', 'en': 'Your request has been recorded. Reference: '}
 
 
 def db_path():

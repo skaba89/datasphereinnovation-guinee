@@ -55,11 +55,16 @@ try{
   assert(!cat.includes('cx-product'));
  }
 
- // 3. Homepage: five sections in the expected order, one h1, the brief's wording, no more than three solution cards.
+ // 3. Homepage: six sections in the expected order (the illustrative case follows the first screen), one h1, the brief's wording, no more than three solution cards.
  for(const lang of ['fr','en']){
   const html=read(after,lang==='fr'?'index.html':'en.html'),main=html.match(/<main id="main"[^>]*>([\s\S]*)<\/main>/)[1],t=collectionText[lang];
-  assert.deepEqual([...main.matchAll(/<section\b[^>]*\bid="([^"]+)"/g)].map(m=>m[1]),['accueil','services','logiciels','secteurs','contact']);
-  assert.equal((main.match(/<section\b/g)??[]).length,5);
+  assert.deepEqual([...main.matchAll(/<section\b[^>]*\bid="([^"]+)"/g)].map(m=>m[1]),['accueil','cas','services','logiciels','secteurs','contact']);
+  assert.equal((main.match(/<section\b/g)??[]).length,6);
+  // The case is labelled illustrative and carries no figure: no client, no measured result.
+  const example=main.match(/<section class="cx-section cx-example" id="cas"[\s\S]*?<\/section>/)[0];
+  assert(example.includes('<p class="cx-eyebrow">'+t.example.label+'</p>')&&/Exemple illustratif|Illustrative example/.test(example),lang+': case labelled illustrative');
+  assert.equal((example.match(/<li class="cx-card">/g)??[]).length,3);
+  assert(!/\d/.test(example.replace(/<[^>]+>/g,'')),lang+': no figure in the illustrative case');
   // The container test (ci.yml) checks the published home page keeps the mail-only contact marker.
   assert(main.includes('<section class="sig-contact sig-by-mail" id="contact"'),'home contact keeps the mail-only marker');
   assert(html.includes('<h1 id="hero-title">'+t.hero.title+'</h1>'));
@@ -67,7 +72,7 @@ try{
   assert.equal((main.match(/class="cx-card cx-expertise"/g)??[]).length,4);
   assert((main.match(/class="cx-card cx-(?:solution|product)"/g)??[]).length<=3);
   assert(!/Ils nous font confiance|They trust us/i.test(html));
-  assert(html.includes('photo-entretien-1600.webp'),'hero shows the consulting conversation');assert(!/<figcaption/.test(html),'hero photograph carries no place caption');
+  assert(html.includes('photo-palais-1600.webp'),'hero shows the Palais du Peuple, taken in Conakry');assert(!/<figcaption/.test(html),'hero photograph carries no place caption');
   // Old anchors moved to dedicated pages keep a destination.
   for(const [id,page] of Object.entries(movedAnchors[lang]))assert(new RegExp('\\bid="'+id+'"').test(read(after,page.slice(1))),id+' moved to '+page);
  }
@@ -142,8 +147,8 @@ try{
  // V375: About page opens on a photograph taken in Guinea; the imagined example is no longer published anywhere.
  for(const name of ['a-propos.html','about.html']){const h=read(withProduct,name);assert(h.includes('<figure class="cx-page-media"><img src="/photo-route-1600.webp"'),name+' photo');assert(!h.includes('id="exemple"'),name+' example');}
  for(const name of fs.readdirSync(withProduct).filter(f=>f.endsWith('.html')))assert(!/V-012|Exemple fictif|Fictitious example/.test(read(withProduct,name)),'fictitious example on '+name);
- // V380: the home page photograph is a consulting conversation (Nappy, CC0), credited on the credits page.
- for(const name of ['index.html','en.html'])assert(/<figure class="cx-hero-media"><img src="\/photo-entretien-1600\.webp"/.test(read(withProduct,name)),name+' hero photo');
+ // The home page photograph is the Palais du Peuple, Conakry (V374, kept by the LinkedIn showcase brief), credited on the credits page.
+ for(const name of ['index.html','en.html'])assert(/<figure class="cx-hero-media"><img src="\/photo-palais-1600\.webp"/.test(read(withProduct,name)),name+' hero photo');
  // 7. The internal preview keeps every sheet out of the index.
  const preview=path.join(root,'preview');build(preview,approvedContact,{...options,collection:true,cataloguePreview:true});
  for(const name of ['logiciels.html','software.html','produits-minefleet-360.html'])assert(read(preview,name).includes('content="noindex,nofollow"'),name);
@@ -194,7 +199,12 @@ try{
    assert(html.includes('href="mailto:'+approvedContact+'"'),lang+': email fallback');
    assert(html.includes('<script defer src="/public-contact.js"></script>'));
    assert(!/ on[a-z]+=|style="|<script>/.test(html),lang+': CSP-safe page');
-   assert(html.includes('<h2 id="contact-title">'+collectionText[lang].nav.contact+'</h2><p>'+collectionText[lang].cta.lead+'</p>'),lang+': intro no longer says email only');
+   // On a phone the form follows the page title: no second heading or introduction in between.
+   assert(html.includes('<h1 id="contact-title">'+collectionText[lang].pages.contact.h1+'</h1>'),lang+': the page title names the form section');
+   assert(/<\/section><div class="cx-moved cx-contact"><section class="sig-contact cx-with-form" id="contact" aria-labelledby="contact-title"><div class="cx-form"><form id="request"/.test(html),lang+': form right under the title');
+   assert(!/<h2 id="contact-title">|sig-contact-text/.test(html),lang+': no repeated contact introduction');
+   assert(/<select name="besoin" required><option value="">[^<]+<\/option>/.test(form),lang+': no request type preselected');
+   assert(html.includes('<p>'+collectionText[lang].footer.where+'</p></div></section>'),lang+': location kept');
    const home=read(withForm,lang==='fr'?'index.html':'en.html');
    assert(!/<form\b|public-contact\.js/.test(home)&&home.includes('<section class="sig-contact sig-by-mail" id="contact"'),lang+': home keeps the email contact');
   }
@@ -202,8 +212,13 @@ try{
   assert(script.includes("fetch('/api/contact'")&&script.includes("credentials:'omit'")&&!/https?:\/\//.test(script));
   assert(read(withForm,'confidentialite.html').includes('Formulaire de contact')&&read(withForm,'privacy-en.html').includes('Contact form'));
   assert(!read(after,'confidentialite.html').includes('Formulaire de contact')&&!fs.existsSync(path.join(after,'public-contact.js')),'default build: no form, no script');
-  // Offer pages keep their email links (no prefilled form on the home page any more).
-  assert(!/#request"/.test(pages(withForm).map(n=>read(withForm,n)).join('')),'no link to a missing form anchor');
+  // Offer pages open the form on the contact page with their request type (no form on the home page any more),
+  // and keep the prefilled email as a fallback. Every link to the form anchor targets a page that has the form.
+  const formLinks=pages(withForm).flatMap(n=>[...read(withForm,n).matchAll(/href="([^"#?]*)(?:\?[^"#]*)?#request"/g)].map(m=>m[1]));
+  assert(formLinks.length>=12,'offer buttons lead to the form');
+  for(const target of new Set(formLinks))assert(['/contact.html','/contact-us.html'].includes(target)&&read(withForm,target.slice(1)).includes('<form id="request"'),'no link to a missing form anchor: '+target);
+  const regie=read(withForm,'offres-regie.html');
+  assert(regie.includes('href="/contact.html?offre=regie&amp;demande=devis#request"')&&regie.includes('mailto:contact@dsig-consulting.com?subject=Demande%20de%20devis'),'offer: form with its request type, email kept');
  }
  console.log('Public collection design: '+pages(after).length+' pages, '+added.length+' new, product gate and links verified.');
 }finally{fs.rmSync(root,{recursive:true,force:true});}

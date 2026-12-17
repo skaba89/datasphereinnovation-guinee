@@ -17,9 +17,9 @@ import {collectionText,needBySector,sectorLabel,movedAnchors} from './public-col
 const origin='https://dsig-consulting.com';
 // Hero: modern work scene from the licensed registry (Burst). Not taken in Guinea and not DSIG: no place caption.
 // V374: Palais du Peuple, Conakry (16/12/2026).
-// V380: the owner asked on 17/12/2026 for a modern, professional photograph that speaks of the business;
-// a consulting conversation (Nappy, CC0) replaces it. Not DSIG staff nor a client: no caption, credited on the credits page.
-export const heroPhoto='entretien';
+// V380: a consulting conversation (Nappy, CC0) replaced it on 17/12/2026.
+// LinkedIn showcase brief (17/12/2026): the owner asks to keep the Palais du Peuple, taken in Conakry (Soman, CC BY 2.5).
+export const heroPhoto='palais';
 export const variants=Object.freeze(['final','a','b','c']);
 export const collectionPages=Object.freeze(Object.fromEntries(['fr','en'].map(lang=>[lang,Object.fromEntries(Object.entries(collectionText[lang].pages).map(([k,v])=>[k,v.path]))])));
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -118,6 +118,7 @@ function homeMain(lang,catalogue){
   '<section class="cx-hero" id="accueil" aria-labelledby="hero-title"><div class="cx-hero-in"><div class="cx-hero-text"><p class="cx-eyebrow">'+h.eyebrow+'</p><h1 id="hero-title">'+h.title+'</h1><p class="cx-lead">'+h.lead+'</p>'+
    '<div class="cx-actions"><a class="cx-btn" href="'+p.contact+'">'+h.primary+'</a><a class="cx-btn cx-btn-ghost" href="'+p.catalogue+'">'+h.secondary+'</a></div></div>'+
    '<figure class="cx-hero-media">'+photo(heroPhoto,'(max-width:900px) 100vw,46vw',' fetchpriority="high" decoding="async"')+'</figure></div></section>'+
+  exampleBand(lang)+
   '<section class="cx-section" id="services" aria-labelledby="expertise-title"><div class="cx-in"><div class="cx-head"><h2 id="expertise-title">'+t.expertise.title+'</h2><p>'+t.expertise.lead+'</p></div><div class="cx-grid cx-grid-4">'+
    t.expertise.cards.map(([ic,name,about,href])=>'<article class="cx-card cx-expertise">'+icon(ic,' cx-icon-box')+'<h3>'+esc(name)+'</h3><p>'+esc(about)+'</p><a class="cx-link" href="'+href+'">'+t.expertise.more+'<span class="cx-sr"> : '+esc(name)+'</span>'+icon('arrow')+'</a></article>').join('')+
    '</div><p class="cx-more"><a class="cx-link" href="'+p.expertise+'">'+t.expertise.all+icon('arrow')+'</a></p></div></section>'+
@@ -129,6 +130,12 @@ function homeMain(lang,catalogue){
    '<div class="cx-in cx-sectors"><h3>'+t.difference.sectorsTitle+'</h3><ul>'+t.sectors.map(([slug,label])=>'<li><a href="'+sectorPath(lang,slug)+'">'+label+'</a></li>').join('')+'<li><a class="cx-sectors-all" href="'+sectorPath(lang)+'">'+t.difference.all+'</a></li></ul></div></section>'+
   ctaBand(lang,'contact')+
  '</main>';
+}
+// Short case under the first screen: problem, intervention, observable result. Labelled illustrative, as the content says.
+function exampleBand(lang){
+ const e=collectionText[lang].example;
+ return '<section class="cx-section cx-example" id="cas" aria-labelledby="example-title"><div class="cx-in"><div class="cx-head"><p class="cx-eyebrow">'+e.label+'</p><h2 id="example-title">'+e.title+'</h2></div>'+
+  '<ol class="cx-grid cx-grid-3 cx-steps">'+e.steps.map(([name,about])=>'<li class="cx-card"><h3>'+name+'</h3><p>'+about+'</p></li>').join('')+'</ol><p class="cx-meta cx-example-note">'+e.note+'</p></div></section>';
 }
 // The homepage band is the published contact: it keeps the mail-only marker that the container test checks (no form).
 function ctaBand(lang,id){
@@ -159,7 +166,9 @@ function cataloguePage(lang,catalogue){
   '<p class="cx-count" aria-live="polite" data-count data-one="'+c.count[0]+'" data-many="'+c.count[1]+'"></p>'+
   (items.length?'<h2 class="cx-group">'+c.products+'</h2>'+(catalogue.preview?'<p class="cx-internal-banner" role="note">'+c.internal+'</p>':'')+'<div class="cx-grid cx-grid-3" data-list>'+items.map(x=>productCard(lang,x,catalogue.records,catalogue.preview)).join('')+'</div>':'<p class="cx-pending">'+c.pending+'</p>')+
   '<h2 class="cx-group">'+c.families+'</h2><div class="cx-grid cx-grid-3" data-list>'+publicSolutionFamilies.map(f=>familyCard(lang,f)).join('')+'</div>'+
-  '<div class="cx-empty" hidden data-empty><p>'+c.empty+'</p><button class="cx-btn cx-btn-ghost" type="button" data-reset>'+c.emptyAction+'</button></div>'+
+  // A name that is not published (an internal product, for instance) finds nothing: the visitor is offered a conversation,
+  // never a hint that the product exists or is available.
+  '<div class="cx-empty" hidden data-empty><p>'+c.empty+'</p><p>'+c.emptyHelp+'</p><div class="cx-empty-act"><a class="cx-btn" href="'+collectionPages[lang].contact+'">'+c.emptyContact+'</a><button class="cx-btn cx-btn-ghost" type="button" data-reset>'+c.emptyAction+'</button></div></div>'+
   '</div></section>'+ctaBand(lang,'catalogue-contact')+'</main>';
 }
 function productSheet(lang,product,records){
@@ -215,7 +224,11 @@ for(const l of lists){const any=[...l.children].some(c=>!c.hidden);l.hidden=!any
 count.textContent=shown+' '+(shown>1?count.dataset.many:count.dataset.one);empty.hidden=shown>0}
 function reset(){q.value='';sector.value='';need.value='';apply();q.focus()}
 for(const el of [q,sector,need])el.addEventListener('input',apply);
-for(const b of document.querySelectorAll('[data-reset]'))b.addEventListener('click',reset);apply()})();
+for(const b of document.querySelectorAll('[data-reset]'))b.addEventListener('click',reset);
+// A shared link (LinkedIn post) may open the catalogue on one sector: ?secteur= or ?sector=, known values only.
+const wanted=new URLSearchParams(location.search),preset=wanted.get('secteur')??wanted.get('sector');
+if(preset&&[...sector.options].some(o=>o.value&&o.value===preset))sector.value=preset;
+apply()})();
 `;
 
 // catalogue: {preview, records, products} as computed by build-public-site.mjs (approved products only, unless preview).
@@ -241,9 +254,15 @@ export function applyCollection(out,catalogue,{variant='final',contactForm=null}
   make('about','<main id="main" tabindex="-1">'+pageHero(lang,'about')+'<div class="cx-moved">'+['apropos','approche','institutions','references','carriere'].map(id=>section(html,id)).join('')+'</div>'+ctaBand(lang,'about-contact')+'</main>','about');
   let contactSection=section(html,'contact').replace(/<h2 id="contact-title">[\s\S]*?<\/h2>/,'<h2 id="contact-title">'+c.nav.contact+'</h2>');
   // With the form, the email block of the contact page gives way to the form, which keeps the mailbox as a fallback.
-  if(contactForm)contactSection=one(contactSection,/^<section class="sig-contact sig-by-mail" id="contact"([\s\S]*?)<div class="sig-contact-mail">[\s\S]*<\/div><\/section>$/,'contact email block')
-   .slice(1,2).map(rest=>'<section class="sig-contact cx-with-form" id="contact"'+rest.replace(/(<h2 id="contact-title">[\s\S]*?<\/h2>)<p>[\s\S]*?<\/p>/,(all,title)=>title+'<p>'+c.cta.lead+'</p>')+'<div class="cx-form">'+contactForm(lang)+'</div></section>')[0];
-  make('contact','<main id="main" tabindex="-1">'+pageHero(lang,'contact')+'<div class="cx-moved cx-contact">'+contactSection+'</div></main>','contact',contactForm?'<script defer src="/public-contact.js"></script>':'');
+  // On a phone the form comes right under the page title: no second heading or introduction repeating it.
+  let contactHero=pageHero(lang,'contact');
+  if(contactForm){
+   const [,place]=one(contactSection,/<div class="sig-contact-text">[\s\S]*<p>([^<]*)<\/p><\/div>/,'contact location');
+   contactSection='<section class="sig-contact cx-with-form" id="contact" aria-labelledby="contact-title"><div class="cx-form">'+contactForm(lang)+'<p>'+place+'</p></div></section>';
+   if(!contactHero.startsWith('<section class="cx-page-hero"'))fail('contact hero');
+   contactHero=contactHero.replace('<section class="cx-page-hero"','<section class="cx-page-hero cx-page-hero-form"').replace('<h1>','<h1 id="contact-title">');
+  }
+  make('contact','<main id="main" tabindex="-1">'+contactHero+'<div class="cx-moved cx-contact">'+contactSection+'</div></main>','contact',contactForm?'<script defer src="/public-contact.js"></script>':'');
   make('catalogue',cataloguePage(lang,catalogue),'software');
   // Homepage in five sections.
   write(file,head+'<body id="page" class="home cx-home">'+skip+'<!--cx-header:home-->'+homeMain(lang,catalogue)+'<footer class="end"></footer><script defer src="/public-menu.js"></script></body></html>\n');
