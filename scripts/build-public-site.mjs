@@ -33,7 +33,7 @@ import {renderTenderMatrix,tenderMatrixCss} from './tender-matrix.mjs';
 import {loadReferenceLogos,renderReferenceLogos} from './reference-logos.mjs';
 import {applySignature} from './public-signature.mjs';
 import {applyPremium} from './public-premium.mjs';
-import {applyCollection,variants as collectionVariants} from './public-collection.mjs';
+import {applyCollection,collectionPages,variants as collectionVariants} from './public-collection.mjs';
 import {renderLegalMain,renderPrivacyMain,legalPaths,legalFields,legalReadiness,contactFormAllowed,approvedContact} from './legal-content.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -162,12 +162,13 @@ const sectorPath=(lang,slug='')=>(lang==='en'?'/sectors':'/secteurs')+(slug?'-'+
 const offerPath=(lang,slug='')=>(lang==='en'?'/offers':'/offres')+(slug?'-'+slug:'')+'.html';
 const productPath=(lang,slug='')=>(lang==='en'?'/products':'/produits')+(slug?'-'+slug:'')+'.html';
 const productName=(product,lang)=>lang==='en'&&product.nameEn?product.nameEn:product.name;
-function buildOffers(out,contact,offerEditorial,solutionEditorial,catalogue,form){
+// formPage(lang): page that holds the public form (home page, or contact page with the collection design), or null.
+function buildOffers(out,contact,offerEditorial,solutionEditorial,catalogue,formPage){
  for(const lang of ['fr','en']){
   const en=lang==='en',index=offerPath(lang),title=en?'Digital consulting and SaaS offers | DSIG':'Offres de conseil et SaaS en Guinée | DSIG',description=en?'Explore consulting, project delivery, training and business application options.':'Découvrez nos prestations de conseil, régie, forfait, formation et solutions métiers.';
   const request=(label,subject)=>'<a class="btn" href="mailto:'+esc(contact)+'?subject='+encodeURIComponent(subject)+'">'+esc(label)+'</a>';
-  // With the form: prefilled request on the home page, and the same prefilled email kept as a fallback.
-  const ask=(slug,kind,label,subject)=>form?'<a class="btn" href="'+home(lang)+'?offre='+slug+'&amp;demande='+kind+'#request">'+esc(label)+'</a></p><p>'+(en?'Or by email: ':'Ou par e-mail : ')+'<a href="mailto:'+esc(contact)+'?subject='+encodeURIComponent(subject)+'">'+esc(contact)+'</a>':request(label,subject);
+  // With the form: prefilled request (offer and request type) on the page holding the form, and the same prefilled email kept as a fallback.
+  const ask=(slug,kind,label,subject)=>formPage?'<a class="btn" href="'+formPage(lang)+'?offre='+slug+'&amp;demande='+kind+'#request">'+esc(label)+'</a></p><p>'+(en?'Or by email: ':'Ou par e-mail : ')+'<a href="mailto:'+esc(contact)+'?subject='+encodeURIComponent(subject)+'">'+esc(contact)+'</a>':request(label,subject);
   const note=en?'Scope, availability, price and timing are confirmed after review. Please do not send personal or sensitive data.':'Périmètre, disponibilité, prix et délais à confirmer après étude. Ne transmettez aucune donnée personnelle ou sensible.';
   const save=(slug,t,d,body)=>{const url=offerPath(lang,slug),fr=offerPath('fr',slug),english=offerPath('en',slug);put(out,url.slice(1),structuredData(metadata(blogTemplate(lang,body,en?fr:english),t,d,fr,english,lang),lang,url,t,d,contact));pages.push(url);};
   for(const offer of offers){const {name,description:desc,deliverables,examples}=resolveOfferEditorial(offer,lang,offerEditorial);
@@ -569,7 +570,8 @@ export function build(out,contact,options={}){
  }
  if(publishBlog)buildBlog(out,contact,blogEditorial);
  buildSectors(out,contact,sectorEditorial);
- buildOffers(out,contact,offerEditorial,solutionEditorial,catalogue,homeForm);
+ // V365: with the collection design the form is on the contact pages, so an offer's « Demander un devis » opens it there.
+ buildOffers(out,contact,offerEditorial,solutionEditorial,catalogue,homeForm?home:form&&collection?lang=>collectionPages[lang].contact:null);
  buildProducts(out,contact,catalogue);
  if(seoEditorial!==null)for(const [route,copy] of Object.entries(seoEditorial)){
   if(!publishBlog&&/^\/blog(?:-[a-z0-9-]+)?\.html$/.test(route))continue;

@@ -268,6 +268,22 @@ class PublicCollectionFormBrowserTests(unittest.TestCase):
         contact.click()
         expect(page).to_have_url(self.base + "contact.html")
 
+    def test_offer_buttons_open_the_form_with_their_request_type(self):
+        # « Demander un devis » / « une démonstration » on an offer page: the form, with that type chosen, not a mail app.
+        page, _ = self.page(390)
+        for offer, button, need, subject in (
+                ("offres-regie.html", "Demander un devis", "Demande de devis", "Expertise en régie"),
+                ("offres-saas.html", "Demander une démonstration", "Demande de démonstration", "Solutions SaaS et applications métiers"),
+                ("offers-formation.html", "Request a quote", "Demande de devis", "Training and knowledge transfer")):
+            page.goto(self.base + offer)
+            page.get_by_role("link", name=button, exact=True).click()
+            expect(page.locator("#request [name=besoin]")).to_have_value(need)
+            expect(page.locator("#request [name=solution]")).to_have_value(subject)
+            expect(page.locator("#request [name=nom]")).to_have_value("")
+        # Arriving without an intent: nothing is chosen for the visitor.
+        page.goto(self.base + "contact.html")
+        expect(page.locator("#request [name=besoin]")).to_have_value("")
+
     def test_shared_link_opens_one_sector(self):
         # LinkedIn posts link to the catalogue filtered on their sector; unknown values change nothing.
         page, _ = self.page(1440)

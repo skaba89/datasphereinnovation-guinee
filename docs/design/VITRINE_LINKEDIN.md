@@ -29,6 +29,7 @@ Le service ne peut pas être vérifié d'ici en production. Restent à tester su
 - Le formulaire suit directement le titre « Parlons de votre projet ». Le second titre « Contact » et l'introduction qui le répétait sont supprimés.
 - Sous le formulaire restent l'e-mail de secours et « Conakry, Guinée · France ».
 - Le type de demande n'est plus présélectionné : « Choisissez… » s'affiche par défaut. Il est prérempli seulement si le lien d'origine l'indique (`?demande=devis|demonstration`, boutons `data-need`).
+- Les boutons « Demander un devis » et « Demander une démonstration » des pages d'offres ouvraient l'application mail depuis V365, car le formulaire avait quitté l'accueil. Quand le formulaire est publié, ils ouvrent maintenant `/contact.html?offre=…&demande=…#request` (EN : `/contact-us.html`). Le type et le sujet y sont préremplis, et le lien e-mail prérempli reste affiché en dessous. Sans formulaire publié, les boutons gardent le lien e-mail.
 - Le formulaire n'a ni téléphone ni pièce jointe. La notice de confidentialité et la case de consentement sont conservées.
 
 ## 3. Accueil (P1)

@@ -212,8 +212,13 @@ try{
   assert(script.includes("fetch('/api/contact'")&&script.includes("credentials:'omit'")&&!/https?:\/\//.test(script));
   assert(read(withForm,'confidentialite.html').includes('Formulaire de contact')&&read(withForm,'privacy-en.html').includes('Contact form'));
   assert(!read(after,'confidentialite.html').includes('Formulaire de contact')&&!fs.existsSync(path.join(after,'public-contact.js')),'default build: no form, no script');
-  // Offer pages keep their email links (no prefilled form on the home page any more).
-  assert(!/#request"/.test(pages(withForm).map(n=>read(withForm,n)).join('')),'no link to a missing form anchor');
+  // Offer pages open the form on the contact page with their request type (no form on the home page any more),
+  // and keep the prefilled email as a fallback. Every link to the form anchor targets a page that has the form.
+  const formLinks=pages(withForm).flatMap(n=>[...read(withForm,n).matchAll(/href="([^"#?]*)(?:\?[^"#]*)?#request"/g)].map(m=>m[1]));
+  assert(formLinks.length>=12,'offer buttons lead to the form');
+  for(const target of new Set(formLinks))assert(['/contact.html','/contact-us.html'].includes(target)&&read(withForm,target.slice(1)).includes('<form id="request"'),'no link to a missing form anchor: '+target);
+  const regie=read(withForm,'offres-regie.html');
+  assert(regie.includes('href="/contact.html?offre=regie&amp;demande=devis#request"')&&regie.includes('mailto:contact@dsig-consulting.com?subject=Demande%20de%20devis'),'offer: form with its request type, email kept');
  }
  console.log('Public collection design: '+pages(after).length+' pages, '+added.length+' new, product gate and links verified.');
 }finally{fs.rmSync(root,{recursive:true,force:true});}
