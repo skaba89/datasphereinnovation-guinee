@@ -132,7 +132,8 @@ class PublicContactTests(unittest.TestCase):
     def test_invalid_input_and_unknown_parameters(self):
         page = self.open('?offre=__proto__&demande=%3Cscript%3E#request')
         self.assertEqual(page.locator('[name=solution]').input_value(), '')
-        self.assertEqual(page.locator('[name=besoin]').input_value(), 'Demande de devis')
+        # An unknown request type preselects nothing: there is no default type, the visitor chooses.
+        self.assertEqual(page.locator('[name=besoin]').input_value(), '')
         page.locator('#request [type=submit]').click()
         expect(page.locator('#request-status')).to_contain_text('Vérifiez les champs signalés')
         self.assertEqual((self.posts, self.errors), ([], []))

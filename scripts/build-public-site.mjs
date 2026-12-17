@@ -291,6 +291,7 @@ function buildBlog(out,contact,blogEditorial){
 }
 
 // Public contact form (issue #156, V175): request types offered to visitors (values = server types).
+// No type is preselected: the visitor picks theirs, unless the page they come from says it (?demande=, data-need).
 const publicNeeds=[['Demande de devis','Demande de devis','Quote request'],['Demande de démonstration','Démonstration SaaS','SaaS demonstration'],
  ['Partenariat','Partenariat','Partnership'],['Conseil & expertise','Conseil et expertise','Consulting and expertise'],
  ['Formation','Formation','Training'],['Autre demande','Autre demande','Other request']];
@@ -303,7 +304,7 @@ function publicForm(lang,contact){
   field(t('Nom et prénom','Full name'),'<input name="nom" required maxlength="120" autocomplete="name">')+
   field(t('Entreprise / organisation','Company / organisation'),'<input name="org" required maxlength="180" autocomplete="organization">')+
   field(t('E-mail','Email'),'<input name="email" type="email" required maxlength="254" autocomplete="email">')+
-  field(t('Type de demande','Type of request'),'<select name="besoin" required>'+publicNeeds.map(([value,fr,english])=>'<option value="'+esc(value)+'">'+esc(en?english:fr)+'</option>').join('')+'</select>')+
+  field(t('Type de demande','Type of request'),'<select name="besoin" required><option value="">'+t('Choisissez…','Choose…')+'</option>'+publicNeeds.map(([value,fr,english])=>'<option value="'+esc(value)+'">'+esc(en?english:fr)+'</option>').join('')+'</select>')+
   field(t('Sujet <small>(facultatif)</small>','Subject <small>(optional)</small>'),'<input name="solution" maxlength="160">')+
   field('Message','<textarea name="message" rows="5" required maxlength="4000"></textarea>')+
   '<p class="footnote">'+t('Ne transmettez ni données sensibles, ni CV, ni document personnel. Vos données servent uniquement à répondre à votre demande : ','Do not send sensitive data, CVs or personal documents. Your data is only used to answer your request: ')+'<a href="'+legalPaths[lang].privacy+'">'+t('notice de confidentialité','privacy notice')+'</a>.</p>'+

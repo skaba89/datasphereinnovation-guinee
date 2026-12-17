@@ -112,6 +112,7 @@ class CollectionContactToCrmTests(unittest.TestCase):
             for name, value in (('nom', 'Bob Fictif'), ('org', 'Org fictive'), ('email', 'bob@example.invalid'),
                                 ('message', 'Envoi pendant une indisponibilité')):
                 page.locator(f'[name={name}]').fill(value)
+            page.locator('[name=besoin]').select_option('Autre demande')
             page.locator('[name=consent]').check()
             page.locator('#request [type=submit]').click()
             expect(page.locator('#request-status')).to_contain_text('contact@dsig-consulting.com')

@@ -194,7 +194,12 @@ try{
    assert(html.includes('href="mailto:'+approvedContact+'"'),lang+': email fallback');
    assert(html.includes('<script defer src="/public-contact.js"></script>'));
    assert(!/ on[a-z]+=|style="|<script>/.test(html),lang+': CSP-safe page');
-   assert(html.includes('<h2 id="contact-title">'+collectionText[lang].nav.contact+'</h2><p>'+collectionText[lang].cta.lead+'</p>'),lang+': intro no longer says email only');
+   // On a phone the form follows the page title: no second heading or introduction in between.
+   assert(html.includes('<h1 id="contact-title">'+collectionText[lang].pages.contact.h1+'</h1>'),lang+': the page title names the form section');
+   assert(/<\/section><div class="cx-moved cx-contact"><section class="sig-contact cx-with-form" id="contact" aria-labelledby="contact-title"><div class="cx-form"><form id="request"/.test(html),lang+': form right under the title');
+   assert(!/<h2 id="contact-title">|sig-contact-text/.test(html),lang+': no repeated contact introduction');
+   assert(/<select name="besoin" required><option value="">[^<]+<\/option>/.test(form),lang+': no request type preselected');
+   assert(html.includes('<p>'+collectionText[lang].footer.where+'</p></div></section>'),lang+': location kept');
    const home=read(withForm,lang==='fr'?'index.html':'en.html');
    assert(!/<form\b|public-contact\.js/.test(home)&&home.includes('<section class="sig-contact sig-by-mail" id="contact"'),lang+': home keeps the email contact');
   }

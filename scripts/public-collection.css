@@ -165,6 +165,9 @@ body.cx details.fold>summary{display:flex;align-items:center;min-height:44px;cur
 @media(max-width:900px){.cx-contact .sig-contact{grid-template-columns:minmax(0,1fr)}}
 /* V175 public form on the contact page (only in builds that passed the legal gate). */
 .cx-form{min-width:0}
+/* Contact page with the form: the form follows the page title closely, one readable column. */
+.cx-page-hero-form .cx-in{padding-block:clamp(28px,4vw,64px) clamp(20px,3vw,40px)}
+.cx-contact .cx-with-form{grid-template-columns:minmax(0,880px);padding-top:clamp(20px,3vw,40px)}
 .cx-form form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px;margin:0;padding:clamp(20px,3vw,32px);background:var(--cx-surface);border:1px solid var(--cx-rule);border-radius:var(--cx-radius,16px)}
 .cx-form form>*{grid-column:1/-1;margin:0}
 .cx-form form>label:nth-of-type(2){grid-column:1}.cx-form form>label:nth-of-type(3){grid-column:2}

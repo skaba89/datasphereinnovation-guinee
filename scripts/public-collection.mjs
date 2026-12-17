@@ -241,9 +241,15 @@ export function applyCollection(out,catalogue,{variant='final',contactForm=null}
   make('about','<main id="main" tabindex="-1">'+pageHero(lang,'about')+'<div class="cx-moved">'+['apropos','approche','institutions','references','carriere'].map(id=>section(html,id)).join('')+'</div>'+ctaBand(lang,'about-contact')+'</main>','about');
   let contactSection=section(html,'contact').replace(/<h2 id="contact-title">[\s\S]*?<\/h2>/,'<h2 id="contact-title">'+c.nav.contact+'</h2>');
   // With the form, the email block of the contact page gives way to the form, which keeps the mailbox as a fallback.
-  if(contactForm)contactSection=one(contactSection,/^<section class="sig-contact sig-by-mail" id="contact"([\s\S]*?)<div class="sig-contact-mail">[\s\S]*<\/div><\/section>$/,'contact email block')
-   .slice(1,2).map(rest=>'<section class="sig-contact cx-with-form" id="contact"'+rest.replace(/(<h2 id="contact-title">[\s\S]*?<\/h2>)<p>[\s\S]*?<\/p>/,(all,title)=>title+'<p>'+c.cta.lead+'</p>')+'<div class="cx-form">'+contactForm(lang)+'</div></section>')[0];
-  make('contact','<main id="main" tabindex="-1">'+pageHero(lang,'contact')+'<div class="cx-moved cx-contact">'+contactSection+'</div></main>','contact',contactForm?'<script defer src="/public-contact.js"></script>':'');
+  // On a phone the form comes right under the page title: no second heading or introduction repeating it.
+  let contactHero=pageHero(lang,'contact');
+  if(contactForm){
+   const [,place]=one(contactSection,/<div class="sig-contact-text">[\s\S]*<p>([^<]*)<\/p><\/div>/,'contact location');
+   contactSection='<section class="sig-contact cx-with-form" id="contact" aria-labelledby="contact-title"><div class="cx-form">'+contactForm(lang)+'<p>'+place+'</p></div></section>';
+   if(!contactHero.startsWith('<section class="cx-page-hero"'))fail('contact hero');
+   contactHero=contactHero.replace('<section class="cx-page-hero"','<section class="cx-page-hero cx-page-hero-form"').replace('<h1>','<h1 id="contact-title">');
+  }
+  make('contact','<main id="main" tabindex="-1">'+contactHero+'<div class="cx-moved cx-contact">'+contactSection+'</div></main>','contact',contactForm?'<script defer src="/public-contact.js"></script>':'');
   make('catalogue',cataloguePage(lang,catalogue),'software');
   // Homepage in five sections.
   write(file,head+'<body id="page" class="home cx-home">'+skip+'<!--cx-header:home-->'+homeMain(lang,catalogue)+'<footer class="end"></footer><script defer src="/public-menu.js"></script></body></html>\n');
