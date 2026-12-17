@@ -17,9 +17,9 @@ import {collectionText,needBySector,sectorLabel,movedAnchors} from './public-col
 const origin='https://dsig-consulting.com';
 // Hero: modern work scene from the licensed registry (Burst). Not taken in Guinea and not DSIG: no place caption.
 // V374: Palais du Peuple, Conakry (16/12/2026).
-// V380: the owner asked on 17/12/2026 for a modern, professional photograph that speaks of the business;
-// a consulting conversation (Nappy, CC0) replaces it. Not DSIG staff nor a client: no caption, credited on the credits page.
-export const heroPhoto='entretien';
+// V380: a consulting conversation (Nappy, CC0) replaced it on 17/12/2026.
+// LinkedIn showcase brief (17/12/2026): the owner asks to keep the Palais du Peuple, taken in Conakry (Soman, CC BY 2.5).
+export const heroPhoto='palais';
 export const variants=Object.freeze(['final','a','b','c']);
 export const collectionPages=Object.freeze(Object.fromEntries(['fr','en'].map(lang=>[lang,Object.fromEntries(Object.entries(collectionText[lang].pages).map(([k,v])=>[k,v.path]))])));
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -118,6 +118,7 @@ function homeMain(lang,catalogue){
   '<section class="cx-hero" id="accueil" aria-labelledby="hero-title"><div class="cx-hero-in"><div class="cx-hero-text"><p class="cx-eyebrow">'+h.eyebrow+'</p><h1 id="hero-title">'+h.title+'</h1><p class="cx-lead">'+h.lead+'</p>'+
    '<div class="cx-actions"><a class="cx-btn" href="'+p.contact+'">'+h.primary+'</a><a class="cx-btn cx-btn-ghost" href="'+p.catalogue+'">'+h.secondary+'</a></div></div>'+
    '<figure class="cx-hero-media">'+photo(heroPhoto,'(max-width:900px) 100vw,46vw',' fetchpriority="high" decoding="async"')+'</figure></div></section>'+
+  exampleBand(lang)+
   '<section class="cx-section" id="services" aria-labelledby="expertise-title"><div class="cx-in"><div class="cx-head"><h2 id="expertise-title">'+t.expertise.title+'</h2><p>'+t.expertise.lead+'</p></div><div class="cx-grid cx-grid-4">'+
    t.expertise.cards.map(([ic,name,about,href])=>'<article class="cx-card cx-expertise">'+icon(ic,' cx-icon-box')+'<h3>'+esc(name)+'</h3><p>'+esc(about)+'</p><a class="cx-link" href="'+href+'">'+t.expertise.more+'<span class="cx-sr"> : '+esc(name)+'</span>'+icon('arrow')+'</a></article>').join('')+
    '</div><p class="cx-more"><a class="cx-link" href="'+p.expertise+'">'+t.expertise.all+icon('arrow')+'</a></p></div></section>'+
@@ -129,6 +130,12 @@ function homeMain(lang,catalogue){
    '<div class="cx-in cx-sectors"><h3>'+t.difference.sectorsTitle+'</h3><ul>'+t.sectors.map(([slug,label])=>'<li><a href="'+sectorPath(lang,slug)+'">'+label+'</a></li>').join('')+'<li><a class="cx-sectors-all" href="'+sectorPath(lang)+'">'+t.difference.all+'</a></li></ul></div></section>'+
   ctaBand(lang,'contact')+
  '</main>';
+}
+// Short case under the first screen: problem, intervention, observable result. Labelled illustrative, as the content says.
+function exampleBand(lang){
+ const e=collectionText[lang].example;
+ return '<section class="cx-section cx-example" id="cas" aria-labelledby="example-title"><div class="cx-in"><div class="cx-head"><p class="cx-eyebrow">'+e.label+'</p><h2 id="example-title">'+e.title+'</h2></div>'+
+  '<ol class="cx-grid cx-grid-3 cx-steps">'+e.steps.map(([name,about])=>'<li class="cx-card"><h3>'+name+'</h3><p>'+about+'</p></li>').join('')+'</ol><p class="cx-meta cx-example-note">'+e.note+'</p></div></section>';
 }
 // The homepage band is the published contact: it keeps the mail-only marker that the container test checks (no form).
 function ctaBand(lang,id){

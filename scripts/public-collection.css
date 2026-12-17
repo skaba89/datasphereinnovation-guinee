@@ -82,6 +82,12 @@ body.cx :is(a,button,input,select,textarea,summary):focus-visible{outline:3px so
 .cx-card .cx-link::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .cx-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .cx-chip{display:inline-block;padding:4px 12px;border-radius:999px;background:var(--cx-surface);color:var(--cx-night);font-size:13px;font-weight:600}
+.cx-steps{margin:0;padding:0;list-style:none;counter-reset:cx-step}
+.cx-steps>li{counter-increment:cx-step}
+.cx-steps>li::before{content:counter(cx-step);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--cx-lavender-soft);color:var(--cx-primary);font-weight:700}
+.cx-steps>li:hover{transform:none}
+.cx-example-note{margin:20px 0 0;color:var(--cx-muted)}
+@media(max-width:1020px) and (min-width:641px){.cx-steps{grid-template-columns:minmax(0,1fr)}}
 .cx-overline{color:var(--cx-primary)!important;font-size:13px!important;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 .cx-meta{font-size:15px!important}
 .cx-ticks{display:grid;gap:8px;margin:4px 0 0}
@@ -95,7 +101,7 @@ body.cx :is(a,button,input,select,textarea,summary):focus-visible{outline:3px so
 /* Hero */
 .cx-hero{position:relative;overflow:hidden;background:var(--cx-white)}
 .cx-hero-in{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:clamp(32px,5vw,80px);padding:clamp(48px,7vw,112px) var(--cx-side)}
-.cx-hero h1{margin:0 0 24px;color:var(--cx-night);font-size:clamp(38px,5vw,68px);line-height:1.05;letter-spacing:-.035em;max-width:13em}
+.cx-hero h1{margin:0 0 24px;color:var(--cx-night);font-size:clamp(30px,3.7vw,54px);line-height:1.08;letter-spacing:-.03em;max-width:16em}
 .cx-hero .cx-lead{margin-bottom:36px}
 .cx-actions{display:flex;flex-wrap:wrap;gap:14px}
 .cx-hero-media{position:relative;margin:0;border-radius:24px;overflow:hidden;aspect-ratio:4/4.4;background:var(--cx-night);box-shadow:0 30px 70px rgba(24,11,53,.22)}
@@ -104,6 +110,8 @@ body.cx :is(a,button,input,select,textarea,summary):focus-visible{outline:3px so
 .cx-hero-media figcaption{position:absolute;left:16px;bottom:16px;z-index:1;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:rgba(24,11,53,.78);color:var(--cx-white);font-size:13px;font-weight:600}
 .cx-hero-media figcaption .cx-icon{width:16px;height:16px;color:var(--cx-lavender)}
 @media(max-width:900px){.cx-hero-in{grid-template-columns:minmax(0,1fr)}.cx-hero-media{aspect-ratio:16/10;order:-1;border-radius:18px}}
+/* Phones: a lower photograph and a tighter top keep the title and « Parlons de votre projet » on the first screen. */
+@media(max-width:600px){.cx-hero-in{padding-top:20px;gap:24px}.cx-hero-media{aspect-ratio:2/1}.cx-hero h1{margin-bottom:16px}.cx-hero .cx-lead{margin-bottom:24px}}
 @media(max-width:480px){.cx-hero .cx-actions .cx-btn{width:100%}}
 /* Difference and sectors */
 .cx-split{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(32px,5vw,80px);align-items:start}

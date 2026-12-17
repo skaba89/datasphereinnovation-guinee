@@ -104,7 +104,7 @@ class PublicCollectionBrowserTests(unittest.TestCase):
         page.goto(self.base)
         page.locator(".cx-lang").click()
         expect(page).to_have_url(self.base + "en.html")
-        expect(page.locator("h1")).to_have_text("Accelerate your digital transformation.")
+        expect(page.locator("h1")).to_have_text("Make your data reliable and modernise your information systems in Guinea.")
 
     def test_catalogue_filters(self):
         page = self.page(1440)
