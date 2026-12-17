@@ -16,8 +16,10 @@ import {collectionText,needBySector,sectorLabel,movedAnchors} from './public-col
 
 const origin='https://dsig-consulting.com';
 // Hero: modern work scene from the licensed registry (Burst). Not taken in Guinea and not DSIG: no place caption.
-// V374: home page photograph chosen by the owner on 16/12/2026 (option C): Palais du Peuple, Conakry, taken in Guinea.
-export const heroPhoto='palais';
+// V374: Palais du Peuple, Conakry (16/12/2026).
+// V380: the owner asked on 17/12/2026 for a modern, professional photograph that speaks of the business;
+// a consulting conversation (Nappy, CC0) replaces it. Not DSIG staff nor a client: no caption, credited on the credits page.
+export const heroPhoto='entretien';
 export const variants=Object.freeze(['final','a','b','c']);
 export const collectionPages=Object.freeze(Object.fromEntries(['fr','en'].map(lang=>[lang,Object.fromEntries(Object.entries(collectionText[lang].pages).map(([k,v])=>[k,v.path]))])));
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
