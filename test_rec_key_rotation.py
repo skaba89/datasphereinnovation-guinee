@@ -74,6 +74,7 @@ class Engine:
     def __init__(self, host):
         self.host, self.number, self.containers = host, 0, []
         self.rows, self.neighbour, self.outcome, self.healthy = 5, 'started', 'COMPLETED', True
+        self.volume = 'a' * 64
         self.up()
 
     def up(self):
@@ -121,7 +122,7 @@ class Engine:
         return dict(schema_version=1, rec_id=cid, protected={'f' * 64: self.neighbour})
 
     def resources(self, cid, *, invoke):
-        return dict(schema_version=1, rec_id=cid, volumes={'dsig-rec_dsig-data': 'a' * 64}, networks={'n': 'b' * 64})
+        return dict(schema_version=1, rec_id=cid, volumes={'dsig-rec_dsig-data': self.volume}, networks={'n': 'b' * 64})
 
     def capture(self, manifest, *, invoke):
         container, = self.containers
@@ -239,6 +240,20 @@ class NominalTests(Host):
         self.assertEqual(self.ok(self.r.archive())['key_in_service'], 'SOURCE')
         self.ok(self.r.commit(self.keys.business(self.activated())))
         self.assert_key(self.new)
+
+    def test_commit_after_another_application_was_redeployed(self):
+        # Shared host: a neighbour redeployed between activate and commit is not caused by this transaction.
+        done = self.activated()
+        self.engine.neighbour = 'redeployed'
+        self.ok(self.r.commit(self.keys.business(done)))
+        self.assert_key(self.new)
+
+    def test_commit_still_guards_the_rec_volume(self):
+        done = self.activated()
+        self.engine.volume = 'c' * 64
+        self.blocked(self.r.commit(self.keys.business(done)), 'protected_inventory_changed')
+        self.engine.volume = 'a' * 64
+        self.ok(self.r.commit(self.keys.business(done)))
 
     def test_abort(self):
         self.begin()
