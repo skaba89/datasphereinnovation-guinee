@@ -277,8 +277,15 @@ class Rotation:
         need(users(self.invoke) == [before[0]], 'volume_shared')
         return before
 
-    def settled(self, s, record, side, *, previous):
-        """Registry, file, container, data and neighbours all agree on one side."""
+    def settled(self, s, record, side, *, previous, neighbours=True):
+        """Registry, file, container, data and neighbours all agree on one side.
+
+        ``neighbours=False`` is for ``commit`` only: it changes no container, so containers of other
+        applications on the shared host may have been redeployed since the activation without any
+        link to this transaction. The REC itself (identity, data volume, network membership, data,
+        readiness) is still checked; the full neighbour comparison stays mandatory wherever a
+        container is replaced (activate, rollback).
+        """
         attempt = s.attempt()
         source, target, _ = s.sides(record)
         manifest, config = source if side == 'SOURCE' else target
@@ -287,6 +294,18 @@ class Rotation:
         observed = healthy_runtime(manifest, self.invoke)
         need(observed[0] == cid, 'runtime_changed')
         need(preflight(manifest, config, s.installed(), invoke=self.invoke)['status'] == 'PASS', 'runtime_failed')
+        if not neighbours:
+            need(previous != cid, 'runtime_changed')
+            # Both snapshots refuse a REC that is absent, duplicated or off its two approved networks.
+            need(services(cid, invoke=self.invoke)['rec_id'] == cid, 'protected_inventory_changed')
+            after = resources(cid, invoke=self.invoke)
+            before = attempt['resources']['volumes']
+            need(after['rec_id'] == cid and REC_VOLUME in before
+                 and after['volumes'].get(REC_VOLUME) == before[REC_VOLUME], 'protected_inventory_changed')
+            need(data_kept(attempt['data'], live(cid, invoke=self.invoke)), 'data_integrity')
+            need(http_readiness(manifest, expected_generation_sha256=digest(list(observed)), invoke=self.invoke,
+                                request=self.request)['status'] == 'PASS', 'readiness_failed')
+            return observed
         for kept, taken, name in ((services_kept, services, 'services'), (resources_kept, resources, 'resources')):
             before = attempt[name]
             after = taken(cid, invoke=self.invoke)
@@ -409,7 +428,7 @@ class Rotation:
         """Closed only once the running container has produced an archive the old key cannot open."""
         def body(s, result):
             record = self.in_state(s, 'VERIFYING')
-            observed = self.settled(s, record, 'TARGET', previous=s.attempt()['container_id'])
+            observed = self.settled(s, record, 'TARGET', previous=s.attempt()['container_id'], neighbours=False)
             self.business(envelope, record, observed)
             source, target, _ = s.sides(record)
             archive, proof = capture(target[0], invoke=self.invoke)
@@ -420,7 +439,7 @@ class Rotation:
             with directory(self.p.backups / record['transaction_id'], self.owner) as fd:
                 name = 'new-key-%s.dsigbak' % secrets.token_hex(8)
                 persist(fd, name, archive)
-            need(self.settled(s, record, 'TARGET', previous=s.attempt()['container_id']) == observed,
+            need(self.settled(s, record, 'TARGET', previous=s.attempt()['container_id'], neighbours=False) == observed,
                  'runtime_changed')
             evidence = self.business(envelope, record, observed)
             record = s.advance(record, 'COMMITTED', digest([evidence, proof]))

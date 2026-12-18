@@ -163,6 +163,11 @@ journal, qui est signée : une signature ne sert qu'une fois.
 `commit` n'aboutit que si le conteneur en service produit une sauvegarde lisible avec la nouvelle clé et **refusée par
 l'ancienne**. Tant que `archive` n'est pas passé, aucune transaction d'image ni nouvelle génération ne peut commencer.
 
+`commit` ne remplace aucun conteneur : il revérifie la REC elle-même (identité, volume de données, réseaux, données,
+disponibilité), mais pas les conteneurs des autres applications du serveur partagé, qui peuvent avoir été redéployées
+entre l'activation et la clôture sans lien avec la transaction. La comparaison complète des voisins reste exigée par
+`activate` et `rollback`, qui remplacent le conteneur.
+
 | État (`rot status`) | Suite |
 |---|---|
 | `PREPARED` | `activate`, ou `abort` puis `archive` |
