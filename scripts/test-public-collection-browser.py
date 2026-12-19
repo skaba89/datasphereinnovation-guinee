@@ -239,7 +239,9 @@ class PublicCollectionFormBrowserTests(unittest.TestCase):
         self.assertEqual(sent, [])
         self.fill(page)
         page.click("#request button[type=submit]")
-        expect(page.locator("#request-status")).to_have_text("Demande DSIG-0001 reçue.")
+        # Fixed confirmation: the internal identifier is never shown to the visitor.
+        expect(page.locator("#request-status")).to_have_text("Votre demande est enregistrée. Nous vous répondrons à l’adresse e-mail indiquée.")
+        expect(page.locator("#request-status")).not_to_contain_text("DSIG-0001")
         self.assertEqual(len(sent), 1)
         data = sent[0]
         self.assertEqual((data["nom"], data["besoin"], data["consent"], data["language"], data["website"]),

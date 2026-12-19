@@ -64,6 +64,8 @@ try{
  const script=read('public-contact.js');
  assert(script.includes("fetch('/api/contact'")&&script.includes("credentials:'omit'"));
  assert(script.includes('body.message.includes(body.id)'));
+ // The visitor never sees the internal request identifier (UUID): fixed confirmation text only.
+ assert(!script.includes('textContent=body.message')&&script.includes('Votre demande est enregistrée. Nous vous répondrons'),'no UUID shown');
  assert(!/https?:\/\//.test(script),'same-origin only');
  assert(read('confidentialite.html').includes('Formulaire de contact')&&read('confidentialite.html').includes('Valeur validée email_retention'));
  assert(read('privacy-en.html').includes('Contact form')&&read('privacy-en.html').includes('Valeur validée data_controller'));
