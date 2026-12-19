@@ -95,7 +95,7 @@ class PublicContactTests(unittest.TestCase):
         self.assertEqual(page.locator('#request-unavailable').count(), 0)
         self.fill(page)
         page.locator('#request [type=submit]').dblclick()
-        expect(page.locator('#request-status')).to_contain_text('Référence')
+        expect(page.locator('#request-status')).to_contain_text('Votre demande est enregistrée. Nous vous répondrons')
         self.assertEqual((len(self.posts), len(self.stored())), (1, 1))
 
     def test_keyboard_only(self):
@@ -110,7 +110,7 @@ class PublicContactTests(unittest.TestCase):
         page.keyboard.press('Space')
         page.keyboard.press('Tab')
         page.keyboard.press('Enter')
-        expect(page.locator('#request-status')).to_contain_text('Référence')
+        expect(page.locator('#request-status')).to_contain_text('Votre demande est enregistrée. Nous vous répondrons')
         self.assertEqual(page.evaluate('document.activeElement.id'), 'request-status')
         self.assertEqual(self.stored()[0]['solution'], 'Solutions SaaS et applications métiers')
 

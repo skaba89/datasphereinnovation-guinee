@@ -115,7 +115,7 @@ class SignatureTests(unittest.TestCase):
         self.assertIn('confidentialite', page.evaluate('document.activeElement.href'))
         page.keyboard.press('Tab')
         page.keyboard.press('Enter')
-        expect(page.locator('#demande-status')).to_contain_text('Votre demande est enregistrée. Référence')
+        expect(page.locator('#demande-status')).to_contain_text('Votre demande est enregistrée. Nous vous répondrons')
         expect(page.locator('#demande-status')).to_be_focused()
 
     def test_valid_request_is_confirmed(self):
@@ -125,6 +125,8 @@ class SignatureTests(unittest.TestCase):
             page.click('#demande button')
             expect(page.locator('#demande-status')).to_contain_text(word)
             expect(page.locator('#f-message')).to_have_value('')
+            # The internal request identifier (UUID) is never shown to the visitor.
+            self.assertIsNone(re.search(r'[0-9a-f]{8}-[0-9a-f]{4}-', page.locator('#demande-status').inner_text()))
             self.assertEqual(len(self.sent), 1)
             self.assertEqual(set(self.sent[0]), {'org', 'email', 'sujet', 'message', 'website', 'language'})
             self.assertEqual(self.errors, [])
@@ -180,7 +182,7 @@ class SignatureTests(unittest.TestCase):
         page.route('**/api/contact', self.slow)
         page.dblclick('#demande button')
         page.evaluate("document.getElementById('demande').requestSubmit()")
-        expect(page.locator('#demande-status')).to_contain_text('Votre demande est enregistrée. Référence')
+        expect(page.locator('#demande-status')).to_contain_text('Votre demande est enregistrée. Nous vous répondrons')
         self.assertEqual((len(self.sent), self.stored()), (1, 1))
 
     def test_subject_is_prefilled(self):

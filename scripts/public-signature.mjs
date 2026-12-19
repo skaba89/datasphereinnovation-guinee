@@ -19,7 +19,7 @@ export const copy=Object.freeze({
   errors:['Indiquez votre organisation.','Indiquez une adresse e-mail valide, par exemple nom@organisation.com.','Indiquez le sujet de votre demande.','Écrivez votre message.'],
   note:['Les quatre champs sont nécessaires. N’envoyez ni données sensibles, ni CV, ni document personnel.','Notice de confidentialité'],
   send:'Envoyer ma demande',off:'L’envoi demande JavaScript. Vous pouvez nous écrire par e-mail.',
-  states:{sending:'Envoi en cours…',invalid:'Vérifiez les champs signalés.',failed:'L’envoi n’a pas abouti. Votre message est conservé ci-dessus. Réessayez, ou écrivez-nous à '+approvedContact+'.',busy:'Trop de demandes en peu de temps. Réessayez dans quelques minutes.'},
+  states:{sending:'Envoi en cours…',invalid:'Vérifiez les champs signalés.',failed:'L’envoi n’a pas abouti. Votre message est conservé ci-dessus. Réessayez, ou écrivez-nous à '+approvedContact+'.',busy:'Trop de demandes en peu de temps. Réessayez dans quelques minutes.',done:'Votre demande est enregistrée. Nous vous répondrons à l’adresse e-mail indiquée.'},
   offer:{title:'Ce que nous faisons',result:'Vous obtenez :',entries:[
    ['Data & IA','Réunir les données dispersées, les rendre fiables, puis les utiliser pour suivre et prévoir.','des données contrôlées, des tableaux de bord compris par vos équipes, des cas d’usage IA évalués avant d’investir.',[['Architecture Data','expertise-architecture-data'],['Business Intelligence','expertise-business-intelligence-analytics'],['Intelligence artificielle','expertise-intelligence-artificielle-data-science']]],
    ['Architecture SI','Mettre de l’ordre entre vos applications, vos échanges et votre hébergement.','une carte claire de l’existant, une cible réaliste et une feuille de route par étapes.',[['Architecture SI','expertise-architecture-si-solutions'],['Cloud et exploitation','expertise-cloud-devops-sre'],['Conseil et audit','offres-conseil-audit']]],
@@ -41,7 +41,7 @@ export const copy=Object.freeze({
   errors:['Enter your organisation.','Enter a valid email address, for example name@organisation.com.','Enter the subject of your request.','Write your message.'],
   note:['All four fields are needed. Do not send sensitive data, CVs or personal documents.','Privacy notice'],
   send:'Send my request',off:'Sending requires JavaScript. You can email us instead.',
-  states:{sending:'Sending…',invalid:'Please check the highlighted fields.',failed:'Your request could not be sent. Your message is kept above. Try again, or email us at '+approvedContact+'.',busy:'Too many requests in a short time. Please try again in a few minutes.'},
+  states:{sending:'Sending…',invalid:'Please check the highlighted fields.',failed:'Your request could not be sent. Your message is kept above. Try again, or email us at '+approvedContact+'.',busy:'Too many requests in a short time. Please try again in a few minutes.',done:'Your request has been recorded. We will reply to the email address you provided.'},
   offer:{title:'What we do',result:'You get:',entries:[
    ['Data & AI','Bring scattered data together, make it reliable, then use it to monitor and forecast.','checked data, dashboards your teams understand, and AI use cases assessed before you invest.',[['Data Architecture','expertise-en-architecture-data'],['Business Intelligence','expertise-en-business-intelligence-analytics'],['Artificial intelligence','expertise-en-intelligence-artificielle-data-science']]],
    ['Systems architecture','Bring order to your applications, data exchanges and hosting.','a clear map of what exists, a realistic target and a step-by-step roadmap.',[['Systems architecture','expertise-en-architecture-si-solutions'],['Cloud and operations','expertise-en-cloud-devops-sre'],['Consulting and audit','offers-conseil-audit']]],
@@ -138,7 +138,7 @@ form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;
  try{const response=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),credentials:'omit',signal:AbortSignal.timeout(20000)});
   const body=await response.json().catch(()=>({}));
   // 200: the same request was already accepted a moment ago, the server returns its reference again.
-  if((response.status===201||response.status===200)&&typeof body?.id==='string'&&body.id&&typeof body.message==='string'&&body.message.includes(body.id)){form.reset();filled='';say(body.message,'done')}
+  if((response.status===201||response.status===200)&&typeof body?.id==='string'&&body.id&&typeof body.message==='string'&&body.message.includes(body.id)){form.reset();filled='';say(states.done,'done')}
   else if(response.status===429)say(states.busy,'error');
   else if(response.status===400&&typeof body?.error==='string')say(body.error,'error');
   else say(states.failed,'error');
