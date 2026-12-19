@@ -129,7 +129,7 @@ class CollectionContactToCrmTests(unittest.TestCase):
             ids = [row[0] for row in db.execute('SELECT id FROM contact_requests ORDER BY created_at')]
         self.assertEqual(len(ids), 2)
         for lang, rid in zip(('fr', 'en'), ids):
-            self.assertIn(rid, refs[lang], 'the visitor sees the reference kept by the service')
+            self.assertNotIn(rid, refs[lang], 'the internal reference is kept by the service, never shown to the visitor')
         self.site.notify()
         self.assertEqual(len(self.site.mailbox), 2)
 
