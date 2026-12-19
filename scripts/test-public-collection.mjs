@@ -72,7 +72,7 @@ try{
   assert.equal((main.match(/class="cx-card cx-expertise"/g)??[]).length,4);
   assert((main.match(/class="cx-card cx-(?:solution|product)"/g)??[]).length<=3);
   assert(!/Ils nous font confiance|They trust us/i.test(html));
-  assert(html.includes('photo-palais-1600.webp'),'hero shows the Palais du Peuple, taken in Conakry');assert(!/<figcaption/.test(html),'hero photograph carries no place caption');
+  assert(html.includes('photo-tableau-1600.webp'),'hero shows a consultant designing a solution (V384)');assert(!/<figcaption/.test(html),'hero photograph carries no place caption');
   // Old anchors moved to dedicated pages keep a destination.
   for(const [id,page] of Object.entries(movedAnchors[lang]))assert(new RegExp('\\bid="'+id+'"').test(read(after,page.slice(1))),id+' moved to '+page);
  }
@@ -148,7 +148,7 @@ try{
  for(const name of ['a-propos.html','about.html']){const h=read(withProduct,name);assert(h.includes('<figure class="cx-page-media"><img src="/photo-route-1600.webp"'),name+' photo');assert(!h.includes('id="exemple"'),name+' example');}
  for(const name of fs.readdirSync(withProduct).filter(f=>f.endsWith('.html')))assert(!/V-012|Exemple fictif|Fictitious example/.test(read(withProduct,name)),'fictitious example on '+name);
  // The home page photograph is the Palais du Peuple, Conakry (V374, kept by the LinkedIn showcase brief), credited on the credits page.
- for(const name of ['index.html','en.html'])assert(/<figure class="cx-hero-media"><img src="\/photo-palais-1600\.webp"/.test(read(withProduct,name)),name+' hero photo');
+ for(const name of ['index.html','en.html'])assert(/<figure class="cx-hero-media"><img src="\/photo-tableau-1600\.webp"/.test(read(withProduct,name)),name+' hero photo');
  // 7. The internal preview keeps every sheet out of the index.
  const preview=path.join(root,'preview');build(preview,approvedContact,{...options,collection:true,cataloguePreview:true});
  for(const name of ['logiciels.html','software.html','produits-minefleet-360.html'])assert(read(preview,name).includes('content="noindex,nofollow"'),name);

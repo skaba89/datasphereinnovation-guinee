@@ -18,8 +18,11 @@ const origin='https://dsig-consulting.com';
 // Hero: modern work scene from the licensed registry (Burst). Not taken in Guinea and not DSIG: no place caption.
 // V374: Palais du Peuple, Conakry (16/12/2026).
 // V380: a consulting conversation (Nappy, CC0) replaced it on 17/12/2026.
-// LinkedIn showcase brief (17/12/2026): the owner asks to keep the Palais du Peuple, taken in Conakry (Soman, CC BY 2.5).
-export const heroPhoto='palais';
+// LinkedIn showcase brief (17/12/2026): the Palais du Peuple, taken in Conakry (Soman, CC BY 2.5).
+// V384 (19/12/2026): the owner rejects both the Palais and the conversation and delegates the choice. A consultant designing
+// a solution on a whiteboard (WOCInTech/Nappy, CC0) says data, architecture and advice. Not DSIG staff nor a client: no caption.
+// The Palais du Peuple stays on À propos, Secteurs, Administrations and the PDF cover.
+export const heroPhoto='tableau';
 export const variants=Object.freeze(['final','a','b','c']);
 export const collectionPages=Object.freeze(Object.fromEntries(['fr','en'].map(lang=>[lang,Object.fromEntries(Object.entries(collectionText[lang].pages).map(([k,v])=>[k,v.path]))])));
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');

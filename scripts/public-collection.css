@@ -106,6 +106,8 @@ body.cx :is(a,button,input,select,textarea,summary):focus-visible{outline:3px so
 .cx-actions{display:flex;flex-wrap:wrap;gap:14px}
 .cx-hero-media{position:relative;margin:0;border-radius:24px;overflow:hidden;aspect-ratio:4/4.4;background:var(--cx-night);box-shadow:0 30px 70px rgba(24,11,53,.22)}
 .cx-hero-media img{display:block;width:100%;height:100%;object-fit:cover;object-position:60% 50%;filter:saturate(.85) contrast(1.05)}
+/* V384: keep the consultant and the board in frame (subject on the left third of the photograph). */
+.cx-hero-media img[src*="photo-tableau-"]{object-position:24% 40%}
 .cx-hero-media::after{content:"";position:absolute;inset:0;background:linear-gradient(200deg,rgba(112,37,181,.05) 35%,rgba(24,11,53,.55));mix-blend-mode:multiply;pointer-events:none}
 .cx-hero-media figcaption{position:absolute;left:16px;bottom:16px;z-index:1;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:rgba(24,11,53,.78);color:var(--cx-white);font-size:13px;font-weight:600}
 .cx-hero-media figcaption .cx-icon{width:16px;height:16px;color:var(--cx-lavender)}
