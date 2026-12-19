@@ -78,7 +78,7 @@ class PublicContactTests(unittest.TestCase):
                 page.locator('#request [type=submit]').click()
                 expect(page.locator('#request-status')).to_contain_text(received)
                 request, = self.stored()
-                self.assertIn(request['id'], page.locator('#request-status').inner_text())
+                self.assertNotIn(request['id'], page.locator('#request-status').inner_text())  # never shown to the visitor
                 self.assertEqual((request['besoin'], request['solution'], request['org']), (need, prefilled, 'Organisation fictive'))
                 self.assertEqual(request['telephone'], '')
                 # Test mailbox: one internal notification, without personal data. No CRM transfer.
