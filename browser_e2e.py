@@ -159,7 +159,9 @@ class PublicContactFormBrowserTests(unittest.TestCase):
                     replies.append((201, {'id':'ref-1', 'message':'Votre demande est enregistrée. Référence : ref-1'}))
                     # Double click in the same tick: only one request leaves the browser.
                     page.evaluate("() => { const b = document.querySelector('#request [type=submit]'); b.click(); b.click(); }")
-                    expect(status).to_have_text('Votre demande est enregistrée. Référence : ref-1')
+                    # Fixed confirmation: the internal identifier is never shown to the visitor.
+                    expect(status).to_have_text('Votre demande est enregistrée. Nous vous répondrons à l’adresse e-mail indiquée.')
+                    expect(status).not_to_contain_text('ref-1')
                     self.assertEqual(len(calls), 1)
                     self.assertEqual({k: calls[0][k] for k in ('besoin','consent','language','website')},
                                      {'besoin':'Formation','consent':True,'language':'fr','website':''})
