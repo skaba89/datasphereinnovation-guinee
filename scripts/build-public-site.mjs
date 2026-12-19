@@ -334,7 +334,7 @@ form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;
  const data=Object.fromEntries(new FormData(form).entries());data.consent=data.consent==='on';data.language=en?'en':'fr';
  try{const response=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),credentials:'omit',signal:AbortSignal.timeout?.(20000)});
   const body=await response.json().catch(()=>({}));
-  if((response.status===200||response.status===201)&&typeof body?.id==='string'&&body.id.length>0&&typeof body.message==='string'&&body.message.includes(body.id)){form.reset();status.textContent=body.message}
+  if((response.status===200||response.status===201)&&typeof body?.id==='string'&&body.id.length>0&&typeof body.message==='string'&&body.message.includes(body.id)){form.reset();status.textContent=en?'Your request has been recorded. We will reply to the email address you provided.':'Votre demande est enregistrée. Nous vous répondrons à l’adresse e-mail indiquée.'}
   else if(response.status>=500||typeof body?.error!=='string')status.textContent=fallback;
   else status.textContent=!en?body.error:response.status===429?'Too many requests. Please try again in a few minutes.':'Please check your details and try again.';
  }catch{status.textContent=fallback}
