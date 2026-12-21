@@ -166,7 +166,8 @@ class ContactServiceTests(unittest.TestCase):
                 contact_service.notify(config | bad)
 
     SIG = {'name': 'Équipe DSIG Consulting', 'title': 'Service commercial', 'email': 'contact@dsig-consulting.com',
-           'phone': '+224 600 00 00 00', 'linkedin': 'https://www.linkedin.com/company/exemple-fictif/'}
+           'phone': '+224 600 00 00 00', 'phones': ['+33 6 00 00 00 00'], 'whatsapp': True,
+           'linkedin': 'https://www.linkedin.com/company/exemple-fictif/'}
 
     def test_acknowledgement_adapted_signed_and_without_visitor_text(self):
         rid = self.post(FORM)[1]['id']
@@ -183,6 +184,8 @@ class ContactServiceTests(unittest.TestCase):
         self.assertEqual((to, reply_to), ('awa@example.invalid', 'contact@dsig-consulting.com'))
         self.assertIn('Demande de devis', subject)
         self.assertIn('proposition chiffrée', text)
+        self.assertIn('sous 24 à 48 heures', text)
+        self.assertIn('Téléphone / WhatsApp : +33 6 00 00 00 00', text)
         for expected in ('https://dsig-consulting.com', 'contact@dsig-consulting.com', '+224 600 00 00 00',
                          'https://www.linkedin.com/company/exemple-fictif/', 'Équipe DSIG Consulting'):
             self.assertIn(expected, text)

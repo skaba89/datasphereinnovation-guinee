@@ -40,7 +40,8 @@ MESSAGES = {
         'Nous étudions le périmètre, les livrables et les contraintes pour préparer un échange de cadrage.',
         'We are reviewing the scope, deliverables and constraints to prepare a scoping discussion.'),
 }
-DELAY = ('Nous revenons vers vous dans les meilleurs délais.', 'We will get back to you as soon as possible.')  # no promised delay without the owner
+# Owner's commitment (21/12/2026): answer within 24 to 48 hours, 48 hours at most.
+DELAY = ('Nous revenons vers vous sous 24 à 48 heures.', 'We will get back to you within 24 to 48 hours.')
 
 _TEXT = re.compile(r'[^\x00-\x1f<>]{1,80}')
 _PHONE = re.compile(r'\+?[0-9][0-9 ().-]{5,28}')
@@ -64,6 +65,9 @@ def signature(config):
     if not isinstance(phones, list) or len(phones) > 3 or not all(isinstance(p, str) and _PHONE.fullmatch(p) for p in phones):
         raise ValueError('signature.phones invalide')
     out['phones'] = ([out['phone']] if out['phone'] else []) + phones
+    if sig.get('whatsapp', False) not in (True, False):
+        raise ValueError('signature.whatsapp invalide')
+    out['whatsapp'] = sig.get('whatsapp', False)
     return out
 
 
@@ -81,7 +85,7 @@ def render(category, language, sig):
              else 'Vous pouvez répondre directement à cet e-mail pour compléter votre demande.')
     regards = 'Kind regards,' if en else 'Bien cordialement,'
     site_label = 'Website' if en else 'Site'
-    phone_label = 'Phone' if en else 'Téléphone'
+    phone_label = ('Phone' if en else 'Téléphone') + (' / WhatsApp' if sig.get('whatsapp') else '')
     auto = ('This is an automatic acknowledgement. Your data is used only to answer your request (see the privacy notice on our website).' if en
             else 'Accusé de réception automatique. Vos données servent uniquement à répondre à votre demande (voir la politique de confidentialité sur notre site).')
     who = sig['name'] + (f' — {sig["title"]}' if sig['title'] else '')
