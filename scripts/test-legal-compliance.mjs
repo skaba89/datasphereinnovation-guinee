@@ -83,7 +83,9 @@ for(const lang of ['fr','en']){
  assert.equal([...legal.matchAll(/data-legal-pending="/g)].length,legalFields.filter(f=>['publisher','host'].includes(f.section)&&f.value===null).length);
  for(const f of legalFields.filter(f=>f.section!=='privacy'))assert.equal(legal.includes('data-legal-pending="'+f.id+'"'),f.value===null,f.id);
  assert(legal.includes('href="'+legalPaths[lang].privacy+'"'));assert(privacy.includes('href="'+legalPaths[lang].legal+'"'));
- assert(!/SQLite|Resend|recette locale|test mailbox|boîte de test/i.test(privacy),'public privacy must not describe REC processing');
+ assert(!/SQLite|recette locale|test mailbox|boîte de test/i.test(privacy),'public privacy must not describe REC processing');
+ // 21/12/2026: PROD now sends the visitor an acknowledgement through Resend, so the notice must name it.
+ if(/Formulaire de contact|Contact form/.test(privacy))assert(/accusé de réception automatique[^<]*Resend|automatic acknowledgement[^<]*Resend/.test(privacy),'privacy names Resend for the acknowledgement');
  assert(/REC/.test(privacy),'public privacy must state REC separation');
  // The notice states who receives the data, where it goes and which rights exist; legal conclusions stay pending.
  for(const pattern of lang==='en'

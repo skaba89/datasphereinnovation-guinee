@@ -39,6 +39,7 @@ from threading import BoundedSemaphore, Lock, Timer
 from cryptography.fernet import Fernet, InvalidToken
 
 import contact_form
+import contact_reply
 
 STATUSES = ('NOUVELLE', 'EN_COURS', 'REPONDUE', 'CLOSE')
 MAX_BODY = 8192
@@ -72,6 +73,9 @@ def connect():
         request_id TEXT PRIMARY KEY, state TEXT NOT NULL CHECK (state IN ('EXPORTED','TRANSFERRED','REJECTED')),
         exports INTEGER NOT NULL DEFAULT 1, exported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         transferred_at TEXT)''')
+    db.execute('''CREATE TABLE IF NOT EXISTS contact_acknowledgements (
+        request_id TEXT PRIMARY KEY, state TEXT NOT NULL DEFAULT 'PENDING', attempts INTEGER NOT NULL DEFAULT 0,
+        next_attempt REAL NOT NULL DEFAULT 0, address_hash TEXT, sent_at REAL, provider_id TEXT)''')
     if db.in_transaction:
         db.commit()
     return db
@@ -109,6 +113,7 @@ def store(values, language, fernet, now=None):
         db.execute('INSERT INTO contact_requests(id,besoin,language,fingerprint,payload) VALUES (?,?,?,?,?)',
                    (rid, values['besoin'], language, fp, fernet.encrypt(json.dumps(personal).encode())))
         db.execute('INSERT INTO contact_notifications(request_id,next_attempt) VALUES (?,?)', (rid, now))
+        db.execute('INSERT INTO contact_acknowledgements(request_id,next_attempt) VALUES (?,?)', (rid, now))
         audit(db, 'public', 'DEMANDE_RECUE', rid)
     return rid, True
 
@@ -285,7 +290,7 @@ def notify(config, deliver=None, limit=20, now=None):
                           (now, limit)).fetchall()
     for rid, attempts, besoin, created in rows:
         subject = f'[DSIG] Nouvelle demande de contact — {besoin}'
-        text = f'Nouvelle demande reçue le {created} UTC.\nType : {besoin}\nRéférence : {rid}\n\nConsultation sur le serveur (commande --show). Aucune donnée personnelle dans cet e-mail.'
+        text = f'Nouvelle demande reçue le {created} UTC.\nType : {besoin}\n\nConsultation sur le serveur (commande --list, puis --show). Aucune donnée personnelle dans cet e-mail.'
         try:
             provider = deliver(config, rid, subject, text)
         except (OSError, ValueError, KeyError):
@@ -301,11 +306,71 @@ def notify(config, deliver=None, limit=20, now=None):
     return counts
 
 
+ACK_MAX_AGE = 86400            # never acknowledge a request older than one day (e.g. when the feature is switched on)
+ACK_PER_ADDRESS = 86400        # one acknowledgement per address per day: the form cannot flood a mailbox
+ACK_DAILY_CAP = 50             # whole service, per rolling day
+
+
+def acknowledge(config, fernet, deliver=None, limit=20, now=None):
+    """Send the visitor's acknowledgement (contact_reply). Off unless config['acknowledgement'] is true."""
+    if config.get('acknowledgement') is not True:
+        return {'sent': 0, 'retry': 0, 'failed': 0, 'skipped': 0, 'disabled': True}
+    sig = contact_reply.signature(config)
+    deliver = deliver or resend_acknowledgement
+    now = now or time.time()
+    counts = {'sent': 0, 'retry': 0, 'failed': 0, 'skipped': 0}
+    salt = hashlib.sha256(b'dsig-ack/' + os.environ.get('DSIG_CONTACT_KEY', '').encode()).digest()
+    with connect() as db:
+        rows = db.execute('''SELECT a.request_id,a.attempts,r.besoin,r.language,r.payload,
+            CAST(strftime('%s',r.created_at) AS REAL) FROM contact_acknowledgements a JOIN contact_requests r ON r.id=a.request_id
+            WHERE a.state='PENDING' AND a.next_attempt<=? ORDER BY a.next_attempt LIMIT ?''', (now, limit)).fetchall()
+    for rid, attempts, besoin, language, payload, created in rows:
+        def mark(state, **extra):
+            sets = ','.join(['state=?'] + [f'{k}=?' for k in extra])
+            with connect() as db:
+                db.execute(f'UPDATE contact_acknowledgements SET {sets} WHERE request_id=?', (state, *extra.values(), rid))
+        if payload is None or now - created > ACK_MAX_AGE:
+            mark('SKIPPED'); counts['skipped'] += 1; continue
+        try:
+            email = json.loads(fernet.decrypt(payload))['email']
+        except (InvalidToken, KeyError, ValueError):
+            mark('SKIPPED'); counts['skipped'] += 1; continue
+        address = hashlib.sha256(salt + email.casefold().encode()).hexdigest()
+        with connect() as db:
+            recent = db.execute("SELECT 1 FROM contact_acknowledgements WHERE state='SENT' AND address_hash=? AND sent_at>?",
+                                (address, now - ACK_PER_ADDRESS)).fetchone()
+            daily = db.execute("SELECT count(*) FROM contact_acknowledgements WHERE state='SENT' AND sent_at>?", (now - 86400,)).fetchone()[0]
+        if recent:
+            mark('SKIPPED', address_hash=address); counts['skipped'] += 1; continue
+        if daily >= ACK_DAILY_CAP:
+            mark('PENDING', next_attempt=now + 3600); counts['retry'] += 1; continue
+        subject, text, html = contact_reply.render(besoin, language, sig)
+        try:
+            provider = deliver(config, rid, email, subject, text, html, sig['email'])
+        except (OSError, ValueError, KeyError):
+            mark('FAILED' if attempts >= 7 else 'PENDING', attempts=attempts + 1, next_attempt=now + 300 * 2 ** attempts)
+            counts['failed' if attempts >= 7 else 'retry'] += 1
+            continue
+        mark('SENT', attempts=attempts + 1, provider_id=provider, address_hash=address, sent_at=now)
+        counts['sent'] += 1
+    return counts
+
+
+def resend_acknowledgement(config, rid, to, subject, text, html, reply_to):
+    message = {'from': config.get('acknowledgement_sender') or config['sender'], 'to': [to], 'reply_to': reply_to,
+               'subject': subject, 'text': text, 'html': html}
+    return _post_resend(config, message, 'dsig-contact-ack/' + rid)
+
+
 def resend(config, rid, subject, text):
     message = {'from': config['sender'], 'to': config['recipients'], 'subject': subject, 'text': text}
+    return _post_resend(config, message, 'dsig-contact/' + rid)
+
+
+def _post_resend(config, message, idempotency):
     req = urllib.request.Request(RESEND_URL, data=json.dumps(message).encode(), method='POST',
                                  headers={'Authorization': 'Bearer ' + config['api_key'], 'Content-Type': 'application/json',
-                                          'User-Agent': 'DSIG-CONTACT/1.0', 'Idempotency-Key': 'dsig-contact/' + rid})
+                                          'User-Agent': 'DSIG-CONTACT/1.0', 'Idempotency-Key': idempotency})
     with urllib.request.build_opener(NoRedirect).open(req, timeout=15) as response:
         identifier = json.loads(response.read(4096))['id']
     if not isinstance(identifier, str) or not re.fullmatch(r'[A-Za-z0-9-]{1,100}', identifier):
@@ -493,7 +558,11 @@ def main(argv=None):
         elif args.purge:
             print(json.dumps(purge(apply=args.apply)))
         elif args.notify:
-            print(json.dumps(notify(json.loads(sys.stdin.read(4096)))))
+            config = json.loads(sys.stdin.read(8192))
+            result = notify(config)
+            if config.get('acknowledgement') is True:
+                result['acknowledgements'] = acknowledge(config, cipher())
+            print(json.dumps(result))
         elif args.metrics:
             with connect() as db:
                 print(json.dumps(metrics(db), ensure_ascii=False))

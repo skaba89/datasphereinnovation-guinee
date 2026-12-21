@@ -83,7 +83,7 @@ class PublicContactTests(unittest.TestCase):
                 self.assertEqual(request['telephone'], '')
                 # Test mailbox: one internal notification, without personal data. No CRM transfer.
                 self.assertEqual(self.site.notify(), {'sent': 1, 'retry': 0, 'failed': 0})
-                self.assertIn(request['id'], self.site.mailbox[0]['text'])
+                self.assertNotIn(request['id'], self.site.mailbox[0]['text'])  # owner: no UUID in the alert (21/12/2026)
                 self.assertNotIn('awa@example.invalid', json.dumps(self.site.mailbox))
                 with contact_service.connect() as db:
                     self.assertEqual(db.execute('SELECT count(*) FROM contact_transfers').fetchone()[0], 0)
