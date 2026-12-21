@@ -106,6 +106,15 @@ body.cx :is(a,button,input,select,textarea,summary):focus-visible{outline:3px so
 .cx-actions{display:flex;flex-wrap:wrap;gap:14px}
 .cx-hero-media{position:relative;margin:0;border-radius:24px;overflow:hidden;aspect-ratio:4/4.4;background:var(--cx-night);box-shadow:0 30px 70px rgba(24,11,53,.22)}
 .cx-hero-media img{display:block;width:100%;height:100%;object-fit:cover;object-position:60% 50%;filter:saturate(.85) contrast(1.05)}
+/* V385: home hero on a night background with the brand illustration (owner's choice, 21/12/2026). */
+#accueil.cx-hero{background:radial-gradient(ellipse at 85% 10%,#3B1678,transparent 60%),var(--cx-night)}
+#accueil.cx-hero h1{color:var(--cx-white)}#accueil.cx-hero .cx-lead{color:#D9D0EC}#accueil.cx-hero .cx-eyebrow{color:#D4AF37}
+#accueil.cx-hero .cx-btn-ghost{background:transparent;border-color:rgba(255,255,255,.55);color:var(--cx-white)}
+#accueil.cx-hero .cx-btn-ghost:hover{background:rgba(255,255,255,.1);color:var(--cx-white)}
+.cx-hero-media.cx-hero-art-box{aspect-ratio:800/880;background:#170A33;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.cx-hero-art-box::after{display:none}
+.cx-hero-art{display:block;width:100%;height:100%}
+@media(max-width:900px){.cx-hero-media.cx-hero-art-box{aspect-ratio:800/880;order:0;max-width:520px;width:100%;margin:0 auto}}
 /* V384: keep the consultant and the board in frame (subject on the left third of the photograph). */
 .cx-hero-media img[src*="photo-tableau-"]{object-position:24% 40%}
 .cx-hero-media::after{content:"";position:absolute;inset:0;background:linear-gradient(200deg,rgba(112,37,181,.05) 35%,rgba(24,11,53,.55));mix-blend-mode:multiply;pointer-events:none}
