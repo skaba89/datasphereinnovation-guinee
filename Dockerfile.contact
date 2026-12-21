@@ -6,7 +6,7 @@ WORKDIR /app
 RUN groupadd -g 10001 dsig && useradd -u 10001 -g dsig -M dsig && mkdir -p /data && chown dsig:dsig /data
 COPY requirements.txt /app/
 RUN pip install --no-cache-dir -r requirements.txt
-COPY contact_form.py contact_service.py /app/
+COPY contact_form.py contact_reply.py contact_service.py /app/
 USER 10001:10001
 ENV PYTHONDONTWRITEBYTECODE=1 DSIG_CONTAINER=1 DSIG_CONTACT_DB=/data/contact.sqlite3
 EXPOSE 8090

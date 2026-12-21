@@ -100,3 +100,12 @@ Organisation, e-mail, sujet, message. Refusé (400) tant que `DSIG_CONTACT_SHORT
 Avant toute activation publique : valider l'absence de nom et de case de confidentialité avec l'avis juridique, compléter la notice, et adapter `contact_import.py`, qui refuse aujourd'hui une demande sans nom.
 
 Aperçu local, données fictives et base effacée à l'arrêt : `python3 scripts/preview_public_signature.py`
+
+## Accusé de réception au visiteur (21/12/2026)
+
+Demande du propriétaire : un e-mail adapté au type de demande, avec signature, lien du site, coordonnées et LinkedIn.
+
+- Modèles : `contact_reply.py` (français et anglais, un message par type, charte violet et or). Aucun texte saisi par le visiteur n'y est recopié (ni nom, ni message, ni identifiant) : le formulaire ne peut pas servir à envoyer un contenu choisi à un tiers. `Reply-To` vers l'adresse de contact.
+- Désactivé tant que la configuration privée (`resend.json`, lue par `--notify`) ne contient pas `"acknowledgement": true` et un bloc `signature` validé : `name`, `title` (facultatif), `email`, `phone` ou `phones` (facultatifs), `linkedin` (`https://www.linkedin.com/company/…`). Aucune coordonnée n'est écrite dans le code.
+- Garde-fous : un seul accusé par adresse et par 24 h, 50 par jour au total, aucune demande de plus de 24 h (activation sans rattrapage), demande effacée ignorée, reprises espacées en cas de panne.
+- La politique de confidentialité (formulaire actif) nomme Resend pour cet envoi.

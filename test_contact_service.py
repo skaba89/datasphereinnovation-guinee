@@ -165,6 +165,52 @@ class ContactServiceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 contact_service.notify(config | bad)
 
+    SIG = {'name': 'Équipe DSIG Consulting', 'title': 'Service commercial', 'email': 'contact@dsig-consulting.com',
+           'phone': '+224 600 00 00 00', 'linkedin': 'https://www.linkedin.com/company/exemple-fictif/'}
+
+    def test_acknowledgement_adapted_signed_and_without_visitor_text(self):
+        rid = self.post(FORM)[1]['id']
+        en = self.post(FORM | {'email': 'bob@example.invalid', 'besoin': 'Formation', 'language': 'en', 'message': 'Autre besoin'})[1]['id']
+        config = {'api_key': 're_test', 'sender': 'notifications@dsig-consulting.com', 'recipients': ['direction@example.invalid'],
+                  'signature': self.SIG}
+        fernet = Fernet(self.key.encode())
+        self.assertTrue(contact_service.acknowledge(config, fernet)['disabled'], 'off unless explicitly enabled')
+        sent = []
+        counts = contact_service.acknowledge(config | {'acknowledgement': True}, fernet, lambda *a: sent.append(a) or 'p1')
+        self.assertEqual(counts, {'sent': 2, 'retry': 0, 'failed': 0, 'skipped': 0})
+        by_id = {a[1]: a for a in sent}
+        _, _, to, subject, text, html, reply_to = by_id[rid]
+        self.assertEqual((to, reply_to), ('awa@example.invalid', 'contact@dsig-consulting.com'))
+        self.assertIn('Demande de devis', subject)
+        self.assertIn('proposition chiffrée', text)
+        for expected in ('https://dsig-consulting.com', 'contact@dsig-consulting.com', '+224 600 00 00 00',
+                         'https://www.linkedin.com/company/exemple-fictif/', 'Équipe DSIG Consulting'):
+            self.assertIn(expected, text)
+            self.assertIn(expected, html)
+        for leaked in (rid, 'Awa', 'Org fictive', 'Besoin fictif', FORM['telephone']):
+            self.assertNotIn(leaked, subject + text + html, 'no visitor text nor identifier in the acknowledgement')
+        _, _, to, subject, text, html, _ = by_id[en]
+        self.assertEqual(to, 'bob@example.invalid')
+        self.assertIn('Training', subject)
+        self.assertIn('programme', text)
+        self.assertIn('lang="en"', html)
+        # One acknowledgement per address per day, nothing sent twice.
+        self.post(FORM | {'message': 'Deuxième besoin'})
+        self.assertEqual(contact_service.acknowledge(config | {'acknowledgement': True}, fernet, lambda *a: sent.append(a) or 'p2'),
+                         {'sent': 0, 'retry': 0, 'failed': 0, 'skipped': 1})
+        self.assertEqual(len(sent), 2)
+
+    def test_acknowledgement_refuses_bad_signature_and_old_requests(self):
+        rid = self.post(FORM)[1]['id']
+        fernet = Fernet(self.key.encode())
+        base = {'api_key': 're_test', 'sender': 'n@dsig-consulting.com', 'recipients': ['d@example.invalid'], 'acknowledgement': True}
+        for bad in ({}, self.SIG | {'linkedin': 'https://evil.example/x'}, self.SIG | {'name': '<b>x</b>'}, self.SIG | {'email': ''}):
+            with self.assertRaises(ValueError):
+                contact_service.acknowledge(base | {'signature': bad}, fernet, lambda *a: 'p')
+        later = contact_service.time.time() + 2 * 86400
+        self.assertEqual(contact_service.acknowledge(base | {'signature': self.SIG}, fernet, lambda *a: 'p', now=later)['skipped'], 1)
+        contact_service.erase(rid)
+
     def test_status_erasure_and_retention(self):
         rid = self.post(FORM)[1]['id']
         contact_service.set_status(rid, 'REPONDUE')
