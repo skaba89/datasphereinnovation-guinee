@@ -285,7 +285,7 @@ def notify(config, deliver=None, limit=20, now=None):
                           (now, limit)).fetchall()
     for rid, attempts, besoin, created in rows:
         subject = f'[DSIG] Nouvelle demande de contact — {besoin}'
-        text = f'Nouvelle demande reçue le {created} UTC.\nType : {besoin}\nRéférence : {rid}\n\nConsultation sur le serveur (commande --show). Aucune donnée personnelle dans cet e-mail.'
+        text = f'Nouvelle demande reçue le {created} UTC.\nType : {besoin}\n\nConsultation sur le serveur (commande --list, puis --show). Aucune donnée personnelle dans cet e-mail.'
         try:
             provider = deliver(config, rid, subject, text)
         except (OSError, ValueError, KeyError):

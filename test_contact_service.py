@@ -157,7 +157,8 @@ class ContactServiceTests(unittest.TestCase):
         with contact_service.connect() as db:
             created, besoin = db.execute('SELECT created_at, besoin FROM contact_requests WHERE id=?', (rid,)).fetchone()
         self.assertEqual(subject, f'[DSIG] Nouvelle demande de contact — {besoin}')
-        self.assertEqual(text, f'Nouvelle demande reçue le {created} UTC.\nType : {besoin}\nRéférence : {rid}\n\nConsultation sur le serveur (commande --show). Aucune donnée personnelle dans cet e-mail.')
+        self.assertEqual(text, f'Nouvelle demande reçue le {created} UTC.\nType : {besoin}\n\nConsultation sur le serveur (commande --list, puis --show). Aucune donnée personnelle dans cet e-mail.')
+        self.assertNotIn(rid, subject + text, 'the owner does not want the internal identifier in the alert (21/12/2026)')
         for secret in ('awa@example.invalid', 'Awa', 'Org fictive', FORM['telephone'], 'Besoin fictif'):
             self.assertNotIn(secret, subject + text)
         for bad in ({'recipients': []}, {'recipients': 'a@b.c'}, {'recipients': ['x'] }):
