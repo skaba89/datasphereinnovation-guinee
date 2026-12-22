@@ -25,8 +25,8 @@ La langue du visiteur (fr/en) était transmise dans le lot mais pas enregistrée
 en français à un prospect anglophone. Correction : colonne `requests.language` (ajout seul, `fr` par défaut, les anciennes
 images l'ignorent), contrôlée de nouveau à l'import, et mention « Répondre en anglais » dans la liste des demandes.
 
-Le message JSON renvoyé au navigateur ne contient plus la référence (UUID), conformément à la demande du propriétaire ;
-l'identifiant reste dans le champ `id`.
+Le message JSON renvoyé au navigateur garde la référence : la page publique s'en sert pour vérifier que le circuit a accepté
+la demande avant d'afficher sa confirmation, qui ne montre jamais l'UUID (#940).
 
 ## Reste à faire
 
