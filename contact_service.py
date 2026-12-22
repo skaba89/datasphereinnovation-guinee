@@ -49,7 +49,8 @@ DUPLICATE_WINDOW = 600                      # same email + message within 10 min
 ERASED = '[supprimé]'
 RESEND_URL = 'https://api.resend.com/emails'
 # Sent when the request is stored, before any notification: say "recorded", not "received".
-ACK = {'fr': 'Votre demande est enregistrée. Référence : ', 'en': 'Your request has been recorded. Reference: '}
+# No reference in the visitor-facing text: the owner does not want the UUID shown (21/12/2026).
+ACK = {'fr': 'Votre demande est enregistrée.', 'en': 'Your request has been recorded.'}
 
 
 def db_path():
@@ -270,7 +271,7 @@ class Handler(BaseHTTPRequestHandler):
             rid, created = store(values, language, cipher())
         except sqlite3.Error:
             return self.reply(503, {'error': 'Service momentanément indisponible. Écrivez-nous par e-mail.'})
-        return self.reply(201 if created else 200, {'id': rid, 'message': ACK[language] + rid})
+        return self.reply(201 if created else 200, {'id': rid, 'message': ACK[language]})
 
 
 # ----- notifications (no personal data) -----

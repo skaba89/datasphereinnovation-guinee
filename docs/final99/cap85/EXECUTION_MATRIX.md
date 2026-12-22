@@ -11,9 +11,9 @@ un seul agent à la fois, déclaré ici.
 | V385 | Restauration réelle B2 | opérateur + Claude | — | — | — | REC_VERIFIED (18/12, RPO 3 s, RTO 4 s) | preuve privée `evidence-…161651Z.json` | — |
 | V386 | Release gate du candidat `d14a05e` | opérateur | — | — | V385 | BLOCKED | admission `QUALIFIED_INACTIVE` | étapes 8–9 : attestation clés privées + 2 signatures |
 | V387 | Supervision et observation 72 h | Claude + opérateur | `feat/final99-v387-*` | `REC_SUPERVISION.md`, sondes | V386 | TODO | — | démarre après GO |
-| V388 | Qualification réelle Resend | Claude | `test/final99-v388-*` | `contact_mail.py` (lecture), rapport | — | TODO | — | accord pour un envoi réel vers une boîte DSIG |
-| V389 | Formulaire de contact | Claude | `fix/formulaire-sans-uuid` / `dsig-wt/vitrine-contact` | `scripts/build-public-site.mjs` (bloc contact), `scripts/public-signature.mjs` | — | CI en cours | #940 | déploiement |
-| V390 | Parcours contact → CRM | Claude | `test/final99-v390-*` | `contact_import.py` (lecture), tests | V388, V389 | TODO | — | — |
+| V388 | Qualification réelle Resend | Claude | — | `contact_service.py` | — | PROD_VERIFIED (19/12 alerte, 21/12 accusé visiteur, reçus par le propriétaire) | #943 | — |
+| V389 | Formulaire de contact | Claude | — | `scripts/build-public-site.mjs` (bloc contact) | — | PROD_VERIFIED (21/12, 9f048ac) | #940, #943 | — |
+| V390 | Parcours contact → CRM | Claude | `feat/final99-v390-langue-crm` / `dsig-wt/cap85` | `contact_import.py`, `server.py` (colonne `language`), tests | V388, V389 | TESTED_LOCAL (22/12, images réelles isolées) | `V390_CONTACT_CRM.md` | transfert réel après activation REC |
 | V391 | Dossier MineFleet 360 (22/12) | Claude | dossier privé | aucun fichier de la démo | — | TODO | — | approbation nominative |
 | V392 | Dossier Gestion Scolaire (26/12) | Claude | dossier privé | aucun fichier de la démo | — | TODO | — | approbation nominative |
 | V393 | Dossier Kora Finance | Claude | dossier privé | — | — | TODO | — | approbation nominative |

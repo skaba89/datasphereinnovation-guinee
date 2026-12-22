@@ -10,7 +10,8 @@ carries an encrypted, authenticated bundle one way and its encrypted receipt bac
 - Idempotent: the public reference is the primary key of the CRM request. Importing the same
   bundle again, or a bundle interrupted half-way, never creates a second request or prospect.
 - One transaction per request: request, CRM prospect, assignment and audit are stored together or not at all.
-- No e-mail is queued or sent: the visitor already received the reference from the public service.
+- No e-mail is queued or sent: the public service already acknowledged the request to the visitor.
+- The visitor's language (fr/en) is kept, so the commercial answers in that language (V390).
 - Qualification stays a human action (request_conversion).
 """
 import argparse
@@ -63,6 +64,8 @@ def validated(item):
     form = {key: value for key, value in item.items() if key not in ('id', 'created_at')}
     values = contact_form.validate(form | {'consent': True, 'website': ''}, needs=contact_form.PUBLIC_NEEDS,
                                    demo_requires_solution=False)
+    if item['language'] not in ('fr', 'en'):
+        raise ValueError('Langue invalide.')
     return values, created.date()
 
 
@@ -76,8 +79,8 @@ def import_item(db, item):
         if existing[0] and existing != (values['email'], values['message']):
             raise ValueError('Référence déjà utilisée par une autre demande.')
         return 'ALREADY_IMPORTED'
-    db.execute('INSERT INTO requests(id,created_at,nom,org,email,besoin,solution,message,telephone) VALUES (?,?,?,?,?,?,?,?,?)',
-               (rid, item['created_at'], *(values[k] for k in contact_form.SIZES), values['telephone']))
+    db.execute('INSERT INTO requests(id,created_at,nom,org,email,besoin,solution,message,telephone,language) VALUES (?,?,?,?,?,?,?,?,?,?)',
+               (rid, item['created_at'], *(values[k] for k in contact_form.SIZES), values['telephone'], item['language']))
     # The 48 h follow-up runs from the reception date, so a late transfer shows up as overdue.
     lead_automation.on_request(db, rid, values, received)
     accounts.event(db, ACTOR, 'DEMANDE_IMPORTEE', rid)

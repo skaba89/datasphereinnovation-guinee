@@ -79,7 +79,8 @@ class ContactServiceTests(unittest.TestCase):
     def test_accepts_valid_request_encrypted_at_rest(self):
         status, body = self.post(FORM)
         self.assertEqual(status, 201)
-        self.assertTrue(body['message'].endswith(body['id']))
+        self.assertEqual(body['message'], 'Votre demande est enregistrée.')  # no UUID in the visitor-facing text
+        self.assertNotIn(body['id'], body['message'])
         raw = Path(os.environ['DSIG_CONTACT_DB']).read_bytes()
         for secret in (b'awa@example.invalid', b'Awa Fictive', b'620 00 00', b'Besoin fictif'):
             self.assertNotIn(secret, raw)  # nothing personal in clear in the database file
@@ -87,6 +88,12 @@ class ContactServiceTests(unittest.TestCase):
         self.assertEqual((shown['email'], shown['telephone'], shown['besoin']), ('awa@example.invalid', '+224 620 00 00 00', 'Demande de devis'))
         with contact_service.connect() as db:
             self.assertEqual([r[0] for r in db.execute('SELECT action FROM contact_audit ORDER BY id')], ['DEMANDE_RECUE', 'DEMANDE_CONSULTEE'])
+
+    def test_english_request_is_acknowledged_in_english(self):
+        status, body = self.post({**FORM, 'language': 'en'})
+        self.assertEqual((status, body['message']), (201, 'Your request has been recorded.'))
+        with contact_service.connect() as db:
+            self.assertEqual(db.execute('SELECT language FROM contact_requests WHERE id=?', (body['id'],)).fetchone()[0], 'en')
 
     def test_gates_and_validation(self):
         with patch.dict(os.environ, {'DSIG_CONTACT_ENABLED': '0'}):
