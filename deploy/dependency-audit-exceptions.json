@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "exceptions": [
+    {
+      "id": "GHSA-rr9w-vmjp-9cg9",
+      "package": "pillow",
+      "version": "13.0.0",
+      "expires": "2027-01-31",
+      "reason": "Aucune version corrigée publiée au 2026-12-26 (13.0.0 est la dernière). La faille touche ImageMath, que DSIG n'utilise pas ; Pillow ne sert qu'à préparer les médias publics. Retirer l'exception dès qu'une version corrigée existe."
+    }
+  ]
+}
