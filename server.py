@@ -140,6 +140,12 @@ def ensure_schema(db):
             db.execute('BEGIN IMMEDIATE')
             if 'telephone' not in {row[1] for row in db.execute('PRAGMA table_info(requests)')}:
                 db.execute("ALTER TABLE requests ADD COLUMN telephone TEXT NOT NULL DEFAULT ''")
+    # V390: language of the visitor (fr/en), so the commercial answers in it (additive column; older images ignore it).
+    if 'language' not in {row[1] for row in db.execute('PRAGMA table_info(requests)')}:
+        with db:
+            db.execute('BEGIN IMMEDIATE')
+            if 'language' not in {row[1] for row in db.execute('PRAGMA table_info(requests)')}:
+                db.execute("ALTER TABLE requests ADD COLUMN language TEXT NOT NULL DEFAULT 'fr'")
     db.execute("""CREATE TABLE IF NOT EXISTS request_events (
         id INTEGER PRIMARY KEY, request_id TEXT NOT NULL REFERENCES requests(id),
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,

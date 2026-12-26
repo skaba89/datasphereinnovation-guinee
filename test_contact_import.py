@@ -69,10 +69,21 @@ class ContactImportTests(unittest.TestCase):
         out, _ = self.run_main(contact_service, ['--confirm-crm'], receipt)
         self.assertEqual(json.loads(out), {'transferred': 1, 'already_confirmed': 0, 'rejected': 0})
         self.assertEqual(self.states(), {rid: 'TRANSFERRED'})
-        self.assertEqual(self.crm('SELECT id,nom,telephone,status FROM requests'), [(rid, 'Awa Fictive', '+224 620 00 00 00', 'NOUVELLE')])
+        self.assertEqual(self.crm('SELECT id,nom,telephone,status,language FROM requests'), [(rid, 'Awa Fictive', '+224 620 00 00 00', 'NOUVELLE', 'fr')])
         self.assertEqual(self.crm('SELECT status FROM opportunities'), [('PROSPECT',)])
         self.assertEqual(self.crm("SELECT actor,resource FROM access_events WHERE action='DEMANDE_IMPORTEE'"), [(contact_import.ACTOR, rid)])
         self.assertEqual(self.crm('SELECT count(*) FROM contact_mail'), [(0,)])  # no notification queued
+
+    def test_visitor_language_reaches_the_crm(self):
+        rid = contact_service.store(VALUES | {'email': 'carla@example.invalid'}, 'en', Fernet(self.store_key.encode()))[0]
+        self.run_main(contact_import, ['--apply'], self.export())
+        self.assertEqual(self.crm('SELECT language FROM requests WHERE id=?', (rid,)), [('en',)])
+
+    def test_unknown_language_is_rejected_by_the_crm(self):
+        rid = contact_service.store(VALUES, 'de', Fernet(self.store_key.encode()))[0]  # the public form refuses it; the CRM checks again
+        _, summary = self.run_main(contact_import, ['--apply'], self.export())
+        self.assertEqual(json.loads(summary)['REJECTED'], 1)
+        self.assertEqual(self.crm('SELECT count(*) FROM requests WHERE id=?', (rid,)), [(0,)])
 
     def test_reception_date_drives_the_follow_up(self):
         rid = self.receive()
