@@ -50,7 +50,9 @@ class OfferChangeTests(unittest.TestCase):
         offer = self.offer(unit_price='250')
         options = self.api.ok('GET', self.path)
         self.assertEqual((options['blocked'], [o['id'] for o in options['offers']]), ('', [offer]))
-        self.assertEqual((options['boundaries'][0], options['boundaries'][-1]), (shift(1), shift(9)))
+        # On the first of a month, the period ending today is still a valid change date.
+        first = shift(0 if date.today().day == 1 else 1)
+        self.assertEqual((options['boundaries'][0], options['boundaries'][-1]), (first, shift(9)))
         new = self.change(offer)['id']
         with self.api.db() as db:
             rows = {r[0]: tuple(r)[1:] for r in db.execute('SELECT id,starts_on,ends_on,offer_id FROM saas_subscriptions')}
