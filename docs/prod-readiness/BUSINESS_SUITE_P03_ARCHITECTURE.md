@@ -35,3 +35,9 @@ Tests: `python3 -m unittest -v test_business_prod_review test_prod_compose test_
 Données fictives, aucune exécution du serveur PROD. Une preuve réelle de
 séparation des secrets et des ressources reste une action privée distincte.
 **NO-GO PROD**, aucun déploiement.
+
+## Point du 2 janvier 2027
+
+Les tests du lot, `test_prod_compose`, `test_prod_config` et `test_prod_lock`
+ont été rejoués ensemble sur l'assemblage local des huit lots : verrou inchangé,
+démarrage PROD toujours refusé. Aucune revue d'une configuration réelle n'a été faite.
