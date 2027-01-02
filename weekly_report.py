@@ -44,10 +44,13 @@ def compute(db, today):
     report['qualified'] = one("""SELECT count(*) FROM (SELECT created_at FROM request_opportunities
         UNION ALL SELECT created_at FROM request_attachments) WHERE date(created_at)>=? AND date(created_at)<?""", period)
     report['pipeline'] = dict(db.execute('SELECT status,count(*) FROM opportunities GROUP BY status').fetchall())
-    report['won'] = one("""SELECT count(DISTINCT opportunity_id) FROM opportunity_events
-        WHERE status='GAGNE' AND date(created_at)>=? AND date(created_at)<?""", period)
-    report['lost'] = one("""SELECT count(DISTINCT opportunity_id) FROM opportunity_events
-        WHERE status='PERDU' AND date(created_at)>=? AND date(created_at)<?""", period)
+    # Every edit of an opportunity stores an event: only a change into the status counts, not later edits.
+    entered = """SELECT count(DISTINCT e.opportunity_id) FROM opportunity_events e
+        WHERE e.status=? AND date(e.created_at)>=? AND date(e.created_at)<?
+        AND e.status IS NOT (SELECT p.status FROM opportunity_events p
+            WHERE p.opportunity_id=e.opportunity_id AND p.id<e.id ORDER BY p.id DESC LIMIT 1)"""
+    report['won'] = one(entered, ('GAGNE', *period))
+    report['lost'] = one(entered, ('PERDU', *period))
     report['quotes_sent'] = one("SELECT count(*) FROM quote_transmissions WHERE date(created_at)>=? AND date(created_at)<?", period)
     report['untreated_48h'] = one("""SELECT count(*) FROM requests r WHERE r.status='NOUVELLE'
         AND datetime(r.created_at,'+2 days')<=datetime(?) AND NOT EXISTS(SELECT 1 FROM request_events e WHERE e.request_id=r.id)""", (end,))

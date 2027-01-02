@@ -25,3 +25,13 @@ Additional acceptance before requesting GO (record actual evidence, operator and
 - Record uncovered cells in the existing business coverage matrix and resolve release-blocking defects.
 - Re-run the complete reference CI on the integrated candidate only after confirming runner budget/approval.
 - No production credentials, no real customer data, no external messages, no paid calls.
+
+## Corrections du 2 janvier 2027
+
+| Défaut reproduit | Correction | Test |
+| --- | --- | --- |
+| Une créance ou un paiement de mission était accepté avec une référence déjà enregistrée, écrite avec une autre casse. Les avoirs, décaissements et factures SaaS le refusaient déjà. | Refus 409, même règle partout. Aucune migration, aucune donnée existante modifiée. | `test_references_differing_only_by_case_are_duplicates` |
+| Le rapport hebdomadaire comptait comme gagnée ou perdue une opportunité simplement modifiée après sa clôture. | Seul le passage au statut compte. | `test_won_and_lost_count_the_change_not_later_edits` |
+
+Chaque test a échoué avant la correction. SQLite ignore la casse des lettres
+non accentuées seulement, comme pour les autres registres.
