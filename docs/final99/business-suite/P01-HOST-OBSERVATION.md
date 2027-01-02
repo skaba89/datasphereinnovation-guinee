@@ -1,8 +1,8 @@
 # P01 — Audit OVH, préparation du relevé expurgé
 
-**État : outil local prêt ; audit du serveur distant NON EXÉCUTÉ.** Le relevé
+**État : outil prêt, exécuté une fois sur l'hôte (voir en fin de page).** Le relevé
 historique de V383 (voir [CAP 85](../cap85/VPS_AUDIT_REDACTED.md)) n'établit
-pas l'état actuel du serveur. Aucun accès SSH ni relevé réel OVH ne sont présumés.
+pas l'état actuel du serveur : refaire la mesure avant toute décision.
 
 Sur un hôte identifié et autorisé par le responsable, à partir de la copie
 vérifiée du dépôt :
@@ -36,3 +36,12 @@ python3 -B -m unittest -v test_business_suite_host_audit
 
 Les tests synthétiques et l'essai sur un poste de travail ne qualifient
 ni OVH, ni REC, ni PROD.
+
+## Exécution du 2 janvier 2027
+
+L'outil a été exécuté en lecture seule sur l'hôte OVH, option `--local-docker`
+comprise : les quatre familles de mesures sont `OBSERVED`, aucun conteneur en
+mauvaise santé. Les valeurs restent dans le dossier privé d'exploitation.
+
+Limite constatée : l'espace libre est arrondi au Gio inférieur. Près du seuil
+de 15 % de la supervision REC, seule la sonde officielle fait foi.
