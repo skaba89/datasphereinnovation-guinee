@@ -52,5 +52,21 @@ du métier. L'absence DNS peut être correcte tant que PROD est verrouillé.
   par ce script.
 
 Tests: `python3 -m unittest -v test_business_edge_review`. Les réponses DNS/TLS
-sont injectées pour éprouver les refus; ni Caddy, ni une observation réseau
-réelle ne sont exécutés ici. `production_authorized=false` en toute circonstance.
+sont injectées pour éprouver les refus; ces tests n'exécutent ni Caddy, ni une
+observation réseau réelle. `production_authorized=false` en toute circonstance.
+
+## Exécution isolée du 2 janvier 2027
+
+La maquette a été exécutée avec l'image `caddy:2.11.6-alpine` déjà présente :
+conteneur jetable, sans réseau, racine en lecture seule, aucun port publié.
+
+- Premier essai : 503 pour `business-suite.invalid`, mais **200 vide pour tout
+  autre hôte**. Le contrôle statique ne pouvait pas le voir. Corrigé par une
+  adresse sans nom d'hôte ; test de non-régression ajouté.
+- Après correction : 503 pour les deux hôtes, écoute sur 127.0.0.1 seulement,
+  `caddy validate` et `caddy fmt` sans écart.
+- DNS public observé en lecture seule : `app.dsig-consulting.com` n'a aucun
+  enregistrement A, AAAA ou CNAME. Aucun certificat n'existe donc pour ce nom.
+  C'est l'état attendu tant que PROD est verrouillé ; le portail n'est pas joignable.
+
+Cette maquette ne valide ni le routage futur, ni TLS, ni les cookies.

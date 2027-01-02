@@ -35,6 +35,11 @@ class BusinessEdgeReviewTests(unittest.TestCase):
         self.resolver.assert_not_called()
         self.tls.assert_not_called()
 
+    def test_every_host_is_denied(self):
+        self.assertIn(b'http://business-suite.invalid:18089, http://:18089 {', self.fixture)
+        self.fixture = self.fixture.replace(b', http://:18089', b'')
+        self.assertEqual(self.check()['status'], 'FAIL')
+
     def test_approved_dns_and_tls(self):
         result = self.check(['8.8.8.8'], True)
         self.assertEqual(result['status'], 'PASS')

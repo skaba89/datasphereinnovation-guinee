@@ -13,20 +13,22 @@ CANDIDATE = Path(__file__).resolve().parent / 'deploy/prod-review/Caddyfile.offl
 MAX_INPUT = 8192
 MAX_ADDRESSES = 8
 EXPECTED = b'''{
-    admin off
-    auto_https off
-    persist_config off
+	admin off
+	auto_https off
+	persist_config off
 }
+
 # Standalone offline rehearsal only; never import into a shared proxy.
-http://business-suite.invalid:18089 {
-    bind 127.0.0.1
-    header {
-        -Server
-        Cache-Control no-store
-        X-Content-Type-Options nosniff
-        X-Frame-Options DENY
-    }
-    respond "Production locked" 503
+# The second address refuses every other Host: without it Caddy answers 200 with an empty body.
+http://business-suite.invalid:18089, http://:18089 {
+	bind 127.0.0.1
+	header {
+		-Server
+		Cache-Control no-store
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+	}
+	respond "Production locked" 503
 }
 '''
 
