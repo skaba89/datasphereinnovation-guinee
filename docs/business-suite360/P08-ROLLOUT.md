@@ -23,3 +23,18 @@ JSON shape: candidate (40-character SHA), environment (isolated-rehearsal or pro
     python3 -m unittest discover -p test_business_suite_observation.py
 
 The result never confers production authorization. No network calls, deployment, scheduled monitoring or account change performed by this helper.
+
+## Première connexion et téléphone (à constater en séance, comptes fictifs d'abord)
+
+Rien ci-dessous n'est réalisable aujourd'hui : le portail cible n'est pas publié.
+
+1. Ouvrir l'adresse officielle, vérifier le cadenas et le nom de domaine. Ne jamais ignorer une alerte de certificat.
+2. Activer le compte avec la clé remise en privé ; choisir un mot de passe d'au moins 12 caractères.
+3. Activer la double authentification, puis garder les codes de secours hors du téléphone.
+4. Se déconnecter, se reconnecter avec un code, puis vérifier que seuls les modules du rôle s'affichent.
+5. Essayer un code de secours une fois ; vérifier qu'il est refusé la seconde.
+6. Sur iPhone (Safari) : connexion, menu, saisie du code, rotation de l'écran, retour après verrouillage,
+   session expirée après 30 minutes, déconnexion. Noter le modèle et la version d'iOS.
+7. Téléphone perdu : un second administrateur réinitialise l'accès ; les anciennes sessions doivent être refusées.
+
+Arrêter et noter l'écart dès qu'une étape échoue.
