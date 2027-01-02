@@ -59,3 +59,13 @@ python3 -B -m unittest -v test_business_suite_rec_progress
 
 Les rapports fictifs testent le format, la cohérence, la séparation entre
 observation et décision et la redaction. Pas de preuve réelle de REC.
+
+## Point du 2 janvier 2027
+
+- Base du lot : `d4cde29f66886ba54c613c0305d109fb029b0dd2`, CI complète verte sur ce commit.
+- Le gate officiel n'a pas été évalué sur ce commit : aucun GO, aucun chiffre à citer.
+- Une fusion des lots P01 à P08 crée un nouveau commit : image, CI, admission,
+  sauvegarde, restauration et signatures sont alors à refaire pour ce commit.
+- Les contrôles `local_backup`, `remote_backup`, `independent_restore`,
+  `authorization_readiness` et `supervision` demandent une séance avec l'opérateur
+  et des clés hors serveur. Ils ne peuvent pas être produits par la CI.
