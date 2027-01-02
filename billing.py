@@ -473,6 +473,7 @@ def handle(h,connect,method):
                 if set(v)!={'mission_id','reference','amount','due_date'} or not v['reference'] or date.fromisoformat(v['due_date']).isoformat()!=v['due_date']:raise ValueError()
                 m=mission(db,v['mission_id'])
                 if not m:raise ValueError()
+                if db.execute('SELECT 1 FROM invoices WHERE reference=? COLLATE NOCASE',(v['reference'],)).fetchone():return h.json_response(409,{'error':'Référence déjà enregistrée.'})
                 a=amount(v['amount'],m['currency']);used=total(db.execute('SELECT amount FROM invoices WHERE mission_id=?',(v['mission_id'],)))-credit_notes.mission_credited(db,v['mission_id'])
                 if used+a>billable(db,m):return h.json_response(409,{'error':'Montant supérieur au disponible facturable validé.'})
                 db.execute('INSERT INTO invoices(id,mission_id,reference,amount,due_date) VALUES(?,?,?,?,?)',(oid,v['mission_id'],v['reference'],str(a),v['due_date']));event='CREANCE_ENREGISTREE'
@@ -480,6 +481,7 @@ def handle(h,connect,method):
                 if set(v)!={'invoice_id','reference','amount','paid_date'} or not v['reference'] or date.fromisoformat(v['paid_date']).isoformat()!=v['paid_date'] or v['paid_date']>date.today().isoformat():raise ValueError()
                 i=db.execute('SELECT * FROM invoices WHERE id=?',(v['invoice_id'],)).fetchone()
                 if not i:raise ValueError()
+                if db.execute('SELECT 1 FROM payments WHERE reference=? COLLATE NOCASE',(v['reference'],)).fetchone():return h.json_response(409,{'error':'Référence déjà enregistrée.'})
                 m=mission(db,i['mission_id']);a=amount(v['amount'],m['currency'])
                 if a>credit_notes.balance(db,i['id'],i['amount']):return h.json_response(409,{'error':'Paiement supérieur au solde.'})
                 db.execute('INSERT INTO payments(id,invoice_id,reference,amount,paid_date) VALUES(?,?,?,?,?)',(oid,i['id'],v['reference'],str(a),v['paid_date']));event='PAIEMENT_ENREGISTRE'

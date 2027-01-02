@@ -69,6 +69,18 @@ class ConcurrencyTests(Base):
         pay = dict(invoice_id=self.o['invoice'], reference='SAME', amount='10', paid_date='2020-02-01')
         self.assertEqual(self.race('POST', '/api/admin/billing/payments', pay), [201, 409, 409, 409])
 
+    def test_references_differing_only_by_case_are_duplicates(self):
+        known = self.rows('SELECT reference FROM invoices')[0][0]
+        self.assertNotEqual(known, known.swapcase())
+        inv = dict(mission_id=self.o['mission'], reference=known.swapcase(), amount='1', due_date='2020-02-01')
+        pay = dict(invoice_id=self.o['invoice'], reference='Vir-9', amount='10', paid_date='2020-02-01')
+        self.assertEqual(self.s.call('POST', '/api/admin/billing/invoices', inv, admin=True)[0], 409)
+        self.assertEqual(self.s.call('POST', '/api/admin/billing/payments', pay, admin=True)[0], 201)
+        code, body = self.s.call('POST', '/api/admin/billing/payments', pay | {'reference': 'VIR-9'}, admin=True)
+        self.assertEqual((code, json.loads(body)['error']), (409, 'Référence déjà enregistrée.'))
+        self.assertEqual(self.rows('SELECT count(*) FROM invoices'), [(1,)])
+        self.assertEqual(self.rows('SELECT count(*) FROM payments'), [(1,)])
+
     def test_invoice_ceiling(self):
         inv = dict(mission_id=self.o['mission'], amount='100', due_date='2020-02-01')
         self.assertEqual(self.race('POST', '/api/admin/billing/invoices', lambda i: inv | {'reference': f'X{i}'}), [201, 409, 409, 409])

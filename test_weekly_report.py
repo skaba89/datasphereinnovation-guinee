@@ -57,6 +57,21 @@ class WeeklyReportTests(unittest.TestCase):
         # r-in and r-old are NOUVELLE without events and older than 48 h at the period end.
         self.assertEqual(r['untreated_48h'], 2)
 
+    def test_won_and_lost_count_the_change_not_later_edits(self):
+        event = 'INSERT INTO opportunity_events(opportunity_id,status,version,created_at) VALUES (?,?,?,?)'
+        with server.connect() as db:
+            # o4 was lost before the period, then only edited during it: not a new loss.
+            db.execute(event, ('o4', 'PERDU', 3, '2026-11-19 10:00:00'))
+            r = weekly_report.compute(db, TODAY)
+            self.assertEqual((r['won'], r['lost']), (1, 0))
+            # Reopened then lost again during the period: counted once.
+            db.execute(event, ('o4', 'NEGOCIATION', 4, '2026-11-20 10:00:00'))
+            db.execute(event, ('o4', 'PERDU', 5, '2026-11-21 10:00:00'))
+            self.assertEqual(weekly_report.compute(db, TODAY)['lost'], 1)
+            # The following week, a simple edit of the won opportunity counts nothing.
+            db.execute(event, ('o2', 'GAGNE', 3, '2026-11-24 10:00:00'))
+            self.assertEqual(weekly_report.compute(db, date(2026, 11, 30))['won'], 0)
+
     def test_render_contains_no_private_contact_data(self):
         with server.connect() as db:
             subject, text, body = weekly_report.render(weekly_report.compute(db, TODAY))
