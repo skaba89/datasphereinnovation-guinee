@@ -36,3 +36,10 @@ audit d'infrastructure. Ne pas l'utiliser comme preuve de la Release Gate.
 
 Aucune clé réelle utilisée, aucun stockage distant contacté, aucune archive
 live restaurée, ni déploiement, ni autorisation de production.
+
+## Ce qui reste à mesurer
+
+L'exercice synthétique est rejoué par la CI. Il ne donne ni RPO ni RTO réels :
+ces valeurs viennent seulement de `scripts/qualify-rec-restore.py`, sur une
+archive réelle, en séance autorisée, avec les clés saisies par l'opérateur.
+Une sauvegarde envoyée et contrôlée par empreinte n'est pas une restauration réussie.
