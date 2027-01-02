@@ -35,3 +35,19 @@ humaines et la recette navigateur restent requises.
 
 Ne pas publier le dossier privé d'habilitation. Ne pas supprimer l'accès
 de secours hors d'une opération approuvée et réversible.
+
+## Preuves existantes à réutiliser pour la recette des accès
+
+| Exigence | Test existant |
+| --- | --- |
+| Connexion, MFA, anti-rejeu, codes de secours | `test_server` (MFA et session partagée), `browser_e2e` (`admin_mfa_all_modules`) |
+| Expiration, révocation, changement de mot de passe | `test_business_integrity.SessionTests` |
+| Anti-CSRF sur toutes les routes d'écriture | `test_business_routes` (`test_csrf_on_every_mutating_route`) |
+| Droits par rôle, rôle sans MFA, anonyme, jeton forgé | `test_business_routes` (`test_rbac_matrix_over_http`) |
+| Isolation entre organisations | `test_business_routes.TenantIsolationTests` |
+| Dernier administrateur protégé | `test_business_admin_preparation`, `test_server` |
+| Ordinateur, tablette, téléphone | `browser_e2e` (360, 390, 768, 1280 et 1440 pixels, Chromium) |
+
+Non couvert par ces tests : Safari sur un iPhone réel, la remise des accès aux
+personnes et l'essai de récupération par chaque titulaire. Ces points restent
+à constater en séance, avec des comptes fictifs d'abord.
